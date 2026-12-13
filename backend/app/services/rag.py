@@ -50,26 +50,39 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 
 
 def _stem(word: str) -> str:
-    for suffix in ("ing", "ed", "s"):
-        if len(word) > 4 and word.endswith(suffix):
+    """Tiny stemmer so 'costs'/'cost', 'parking'/'park', 'approval'/'approved' match."""
+    if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+        word = word[:-1]  # plurals first: weddings -> wedding
+    for suffix in ("ing", "al", "ed"):
+        if len(word) > len(suffix) + 3 and word.endswith(suffix):
             return word[: -len(suffix)]
     return word
 
 
+# Everyday question words that say nothing about the topic ("how LONG does it TAKE", "your NUMBER").
+_FILLER = frozenset(
+    "long take takes taking get gets give gives need needs want wants know tell please way "
+    "number possible able kind sort thing things like usually exactly really".split()
+)
+_STOP = ENGLISH_STOP_WORDS | _FILLER
+
+
 def _analyze(text: str) -> list[str]:
-    tokens = [_stem(t) for t in _TOKEN.findall(text.lower()) if len(t) > 1 and t not in ENGLISH_STOP_WORDS]
+    tokens = [_stem(t) for t in _TOKEN.findall(text.lower()) if len(t) > 1 and t not in _STOP]
     return tokens + [f"{a} {b}" for a, b in zip(tokens, tokens[1:], strict=False)]
 
 
-def _coverage(question: str, heading: str, text: str) -> float:
-    q_words = {t for t in _analyze(question) if " " not in t}
-    if not q_words:
-        return 0.0
-    c_words = {t for t in _analyze(f"{heading} {text}") if " " not in t}
-    return len(q_words & c_words) / len(q_words)
-
-
-def _extractive(text: str, max_chars: int = 600) -> str:
+def _extractive(text: str, max_chars: int = 600, question: str = "") -> str:
+    """Offline answer. Short sections are read back whole; for long ones, keep the sentences
+    that best match the question (in their original order)."""
+    if question and len(text) > max_chars:
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.replace("\n", " ")) if s.strip()]
+        q = {t for t in _analyze(question) if " " not in t}
+        scored = [(len(q & {t for t in _analyze(s) if " " not in t}), i) for i, s in enumerate(sentences)]
+        best = sorted(i for score, i in sorted(scored, reverse=True)[:3] if score > 0)
+        picked = " ".join(sentences[i] for i in best)
+        if picked:
+            return picked[: max_chars + 200]
     lines = [ln.strip("-* ").strip() for ln in text.splitlines() if ln.strip()]
     out = ""
     for ln in lines:
@@ -124,6 +137,15 @@ class OrgIndex:
         if embeddings.is_enabled() and all(vectors):
             m = np.array([json.loads(v) for v in vectors], dtype=np.float32)
             self.emb = m / np.linalg.norm(m, axis=1, keepdims=True)
+
+    def coverage(self, question: str, heading: str, text: str) -> float:
+        """Share of the question's key words that appear in the section. A single shared word
+        ('book' in 'book me a flight') is not enough to answer confidently."""
+        q_words = {t for t in _analyze(question) if " " not in t}
+        if not q_words:
+            return 0.0
+        c_words = {t for t in _analyze(f"{heading} {text}") if " " not in t}
+        return len(q_words & c_words) / len(q_words)
 
     def search(self, question: str, k: int) -> tuple[list[Hit], str]:
         if not self.items:
@@ -184,7 +206,7 @@ def answer(db: Session, org: Organization, question: str) -> Answer:
     else:
         confident = (
             top.score >= config.CONFIDENCE_THRESHOLD
-            and _coverage(question, top.heading, top.text) >= config.MIN_COVERAGE
+            and index.coverage(question, top.heading, top.text) >= config.MIN_COVERAGE
         )
     if not confident:
         return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
@@ -197,4 +219,5 @@ def answer(db: Session, org: Organization, question: str) -> Answer:
         if generated.strip().upper().startswith("UNKNOWN"):
             return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
         return Answer(question, generated, top.score, False, sources, context, mode)
-    return Answer(question, _extractive(top.text), top.score, False, sources, context, mode)
+    offline = _extractive(top.text, question=question)
+    return Answer(question, offline, top.score, False, sources, context, mode)

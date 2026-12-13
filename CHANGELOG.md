@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 — 2026-12-13 — Better answers from real documents
+- PDFs: section titles are detected from font size/bold, so each section is searched separately
+  (a 2-page FAQ went from 4 mixed blocks to 15 clean sections).
+- Offline answers pick the most relevant sentences of long sections.
+- Smarter word matching (approval/approved, wedding/weddings) and filler question words ignored.
+- Sample business PDF + 15 test questions in docs/samples (14/15 offline; the miss safely hands off).
+
 ## 0.4.0 — 2026-12-13 — Production on a VPS
 - `docker-compose.prod.yml`: AskOwl + PostgreSQL + Caddy (automatic HTTPS), auto-restart.
 - `scripts/server-setup.sh`: one-command VPS setup (Docker, firewall, random secrets, DNS + port checks, daily backups).

@@ -1,0 +1,99 @@
+[
+ {
+  "question": "What is the minimum order amount?",
+  "expected_keywords": [
+   "5,000"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "Is delivery free?",
+  "expected_keywords": [
+   "10,000"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "If I order at 6 PM when will it be delivered?",
+  "expected_keywords": [
+   "two working days"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "Do you accept UPI payment?",
+  "expected_keywords": [
+   "UPI"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "What time are you open on Sunday?",
+  "expected_keywords": [
+   "9 AM"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "A milk packet was leaking, what should I do?",
+  "expected_keywords": [
+   "24 hours"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "How can I track my order?",
+  "expected_keywords": [
+   "Track Orders"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "Do you give a discount for wedding orders?",
+  "expected_keywords": [
+   "2 percent"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "How long does account approval take?",
+  "expected_keywords": [
+   "1 business day"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "Can I get credit?",
+  "expected_keywords": [
+   "7-day credit"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "What is your helpline number?",
+  "expected_keywords": [
+   "90000 22222"
+  ],
+  "should_handoff": false
+ },
+ {
+  "question": "Can you book me a train ticket?",
+  "expected_keywords": [],
+  "should_handoff": true
+ },
+ {
+  "question": "I want to talk to the manager",
+  "expected_keywords": [],
+  "should_handoff": true
+ },
+ {
+  "question": "What is the weather today?",
+  "expected_keywords": [],
+  "should_handoff": true
+ },
+ {
+  "question": "Do you sell car insurance?",
+  "expected_keywords": [],
+  "should_handoff": true
+ }
+]

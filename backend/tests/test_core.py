@@ -158,3 +158,23 @@ def test_empty_secret_key_env_uses_default(monkeypatch):
     assert reloaded.SECRET_KEY.startswith("dev-only")
     monkeypatch.delenv("SECRET_KEY")
     importlib.reload(cfg)
+
+
+def test_pdf_headings_become_sections(client):
+    """PDF section titles (bigger/bold font) must split the document into separate sections."""
+    pdf = config.REPO_DIR / "docs" / "samples" / "FreshCart Wholesale FAQ - sample.pdf"
+    shop = signup(client, "FreshCart sample", "owner@freshcart-sample.in")
+    h = shop["headers"]
+    files = [("files", (pdf.name, pdf.read_bytes(), "application/pdf"))]
+    up = client.post("/api/documents", files=files, headers=h)
+    assert up.status_code == 201, up.text
+    assert up.json()["added"][0]["chunk_count"] >= 14
+    for question, expected in [
+        ("What is the minimum order amount?", "5,000"),
+        ("How long does account approval take?", "1 business day"),
+        ("What is your helpline number?", "90000 22222"),
+    ]:
+        r = client.post("/api/ask", json={"question": question}, headers=h).json()
+        assert not r["handoff"] and expected in r["answer"], (question, r)
+    off_topic = {"question": "Can you book me a train ticket?"}
+    assert client.post("/api/ask", json=off_topic, headers=h).json()["handoff"]

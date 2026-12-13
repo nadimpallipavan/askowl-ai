@@ -44,13 +44,60 @@ class _HTMLText(HTMLParser):
             self.parts.append(data)
 
 
+def _pdf_text(data: bytes) -> str:
+    """PDF text with headings recovered from font size / bold, written as Markdown headings,
+    so each section becomes its own searchable chunk."""
+    from collections import Counter
+
+    import pdfplumber
+
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        lines = []
+        for page in pdf.pages:
+            for ln in page.extract_text_lines() or []:
+                chars = [c for c in ln.get("chars", []) if c.get("text", "").strip()]
+                if not chars:
+                    continue
+                size = sum(c["size"] for c in chars) / len(chars)
+                bold = sum("bold" in (c.get("fontname") or "").lower() for c in chars) > len(chars) / 2
+                lines.append((ln["text"].strip(), round(size, 1), bold))
+    if not lines:
+        return ""
+    weights = Counter()
+    for text, size, _ in lines:
+        weights[size] += len(text)
+    body = weights.most_common(1)[0][0]
+    biggest = max(size for _, size, _ in lines)
+
+    out, para, title_done = [], [], False
+
+    def flush():
+        if para:
+            out.append(" ".join(para))  # re-join lines that wrapped mid-sentence
+            para.clear()
+
+    for text, size, bold in lines:
+        short = len(text) <= 80 and not text.endswith((".", ",", ";", ":"))
+        is_heading = short and (size >= body * 1.12 or (bold and size >= body))
+        if is_heading:
+            flush()
+            if not title_done and size == biggest and biggest > body * 1.3:
+                out.append(f"# {text}")
+                title_done = True
+            else:
+                out.append(f"## {text}")
+        else:
+            para.append(text)
+            if text.endswith((".", "!", "?", ":")) and len(text) < 60:  # short last line ends a paragraph
+                flush()
+    flush()
+    return "\n\n".join(out)
+
+
 def extract_text(filename: str, data: bytes) -> str:
     name = filename.lower()
     if name.endswith(".pdf"):
-        import pdfplumber
-
-        with pdfplumber.open(io.BytesIO(data)) as pdf:
-            return "\n\n".join(page.extract_text() or "" for page in pdf.pages)
+        return _pdf_text(data)
     if name.endswith(".docx"):
         import docx
 
