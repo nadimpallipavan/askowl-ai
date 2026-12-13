@@ -39,7 +39,8 @@ chmod 600 deploy/.env
 
 echo "==> 4/6 Checking DNS for ${DOMAIN}"
 SERVER_IP="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || true)"
-DNS_IP="$(getent ahostsv4 "$DOMAIN" | awk '{print $1; exit}' || true)"
+# Ask public DNS (not /etc/hosts, which maps the server's own hostname to 127.0.1.1)
+DNS_IP="$(curl -fsS --max-time 5 "https://dns.google/resolve?name=${DOMAIN}&type=A" 2>/dev/null | grep -o '"data":"[0-9.]*"' | head -1 | cut -d'"' -f4 || true)"
 if [[ -n "$SERVER_IP" && "$DNS_IP" != "$SERVER_IP" ]]; then
   echo "   WARNING: ${DOMAIN} points to '${DNS_IP:-nothing}', this server is ${SERVER_IP}."
   echo "   Add a DNS A record (${DOMAIN} -> ${SERVER_IP}) in Hostinger; HTTPS starts once it matches."
