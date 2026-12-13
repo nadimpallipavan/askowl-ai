@@ -69,6 +69,10 @@ async function refreshBadge() {
     const n = st.tickets.open_handoffs;
     $("openBadge").textContent = n;
     $("openBadge").classList.toggle("hidden", !n);
+    const a = await api("/api/analytics?days=30");
+    const g = a.knowledge_gaps.filter(x => x.open).length;
+    $("gapBadge").textContent = g;
+    $("gapBadge").classList.toggle("hidden", !g);
   } catch {}
 }
 
@@ -93,6 +97,88 @@ loaders.overview = async () => {
   $("st-test").classList.toggle("done", !!e && cases.length > 0);
   $("st-live").classList.toggle("done", recent.some(x => x.channel === "web" || x.channel === "voice"));
 };
+
+// ---------------- Insights ----------------
+let insightDays = 30;
+
+function chartSVG(series) {
+  const W = 760, H = 200, pad = 26, n = series.length;
+  const max = Math.max(1, ...series.map(d => d.ai_resolved + d.handed_off));
+  const bw = (W - pad) / n;
+  const y = v => (H - 20) - (v / max) * (H - 34);
+  let bars = "";
+  series.forEach((d, i) => {
+    const x = pad + i * bw + bw * 0.15, w = Math.max(1, bw * 0.7);
+    const yAi = y(d.ai_resolved), yAll = y(d.ai_resolved + d.handed_off);
+    const tip = `${d.date}: ${d.ai_resolved} solved by AI, ${d.handed_off} to your team`;
+    bars += `<g><title>${tip}</title>`
+      + `<rect class="bar-ai" x="${x}" y="${yAi}" width="${w}" height="${(H - 20) - yAi}" rx="2"></rect>`
+      + `<rect class="bar-ho" x="${x}" y="${yAll}" width="${w}" height="${yAi - yAll}" rx="2"></rect></g>`;
+  });
+  const step = Math.ceil(n / 8);
+  const labels = series.map((d, i) => i % step === 0
+    ? `<text class="axis" x="${pad + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${d.date.slice(5)}</text>` : "").join("");
+  const grid = `<text class="axis" x="0" y="${y(max) + 4}">${max}</text><text class="axis" x="0" y="${H - 20}">0</text>`
+    + `<line x1="${pad}" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="var(--line)"></line>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Conversations per day">${grid}${bars}${labels}</svg>`;
+}
+
+loaders.insights = async () => {
+  const a = await api(`/api/analytics?days=${insightDays}`);
+  $("i-total").textContent = a.total;
+  $("i-channels").textContent = Object.entries(a.channels).map(([k, v]) => `${v} ${k}`).join(" · ") || "no conversations yet";
+  $("i-res").textContent = a.total ? pct(a.ai_resolution_rate) : "–";
+  $("i-res-sub").textContent = a.total ? `${a.ai_resolved} of ${a.total}` : " ";
+  const open = a.knowledge_gaps.filter(g => g.open).length;
+  $("i-gaps").textContent = open;
+  $("i-saved").textContent = usd(a.estimated_savings);
+  $("i-saved-sub").textContent = `${usd(a.cost.human_cost_per_call)} human vs ${usd(a.cost.ai_cost_per_call)} AI per call`;
+  $("chart").innerHTML = a.total ? chartSVG(a.series) : `<div class="empty">No conversations in this period yet.</div>`;
+
+  $("gaps").innerHTML = a.knowledge_gaps.length ? a.knowledge_gaps.map((g, i) => `
+    <div class="gap" data-gap="${i}">
+      <div class="gap-head"><div><b>${esc(g.question)}</b>
+        <div class="reply">Asked ${g.count}× · last ${when(g.last_seen)}</div></div>
+        ${g.open ? `<button class="ghost" data-answer="${i}">Answer this</button>` : `<span class="tag ok">Answered</span>`}</div>
+      <form class="hidden" data-answer-form="${i}">
+        <textarea name="answer" placeholder="Write the answer your customers should get…" maxlength="5000"></textarea>
+        <div class="row"><button class="primary">Save answer</button><button type="button" class="link" data-cancel="${i}">Cancel</button>
+          <span class="err" data-err="${i}"></span></div>
+      </form>
+    </div>`).join("")
+    : `<div class="empty">No gaps. Every question in this period was answered.</div>`;
+  $("gaps").dataset.questions = JSON.stringify(a.knowledge_gaps.map(g => g.question));
+
+  $("sectionsTable").querySelector("tbody").innerHTML = a.top_sections.length ? a.top_sections.map(t =>
+    `<tr><td>${esc(t.section.split(" > ").pop())}</td><td class="muted small">${esc(t.source)}</td><td>${t.count}</td></tr>`).join("")
+    : `<tr><td colspan="3" class="muted">Nothing yet.</td></tr>`;
+  refreshBadge();
+};
+
+$("gaps").addEventListener("click", (e) => {
+  const open = e.target.closest("[data-answer]"), cancel = e.target.closest("[data-cancel]");
+  if (open) { const f = document.querySelector(`[data-answer-form="${open.dataset.answer}"]`); f.classList.remove("hidden"); f.answer.focus(); open.classList.add("hidden"); }
+  if (cancel) { const i = cancel.dataset.cancel; document.querySelector(`[data-answer-form="${i}"]`).classList.add("hidden"); document.querySelector(`[data-answer="${i}"]`).classList.remove("hidden"); }
+});
+$("gaps").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, i = f.dataset.answerForm, err = document.querySelector(`[data-err="${i}"]`);
+  const answer = f.answer.value.trim();
+  if (answer.length < 2) return (err.textContent = "Write an answer first.");
+  const question = JSON.parse($("gaps").dataset.questions)[i];
+  f.querySelector("button").disabled = true;
+  try {
+    const r = await api("/api/documents/quick-answer", {method: "POST", json: {question, answer}});
+    toast(`Saved. ${r.tickets_closed} open ticket(s) closed. The assistant now answers this.`);
+    loaders.insights();
+  } catch (ex) { err.textContent = ex.message; f.querySelector("button").disabled = false; }
+});
+$("gaps").addEventListener("input", (e) => { const f = e.target.closest("form"); if (f) document.querySelector(`[data-err="${f.dataset.answerForm}"]`).textContent = ""; });
+document.querySelectorAll("#rangeSeg button").forEach(b => (b.onclick = () => {
+  insightDays = +b.dataset.days;
+  document.querySelectorAll("#rangeSeg button").forEach(x => x.classList.toggle("on", x === b));
+  loaders.insights();
+}));
 
 // ---------------- Knowledge base ----------------
 loaders.knowledge = async () => {

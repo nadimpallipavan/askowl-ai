@@ -178,3 +178,41 @@ def test_pdf_headings_become_sections(client):
         assert not r["handoff"] and expected in r["answer"], (question, r)
     off_topic = {"question": "Can you book me a train ticket?"}
     assert client.post("/api/ask", json=off_topic, headers=h).json()["handoff"]
+
+
+def test_insights_and_quick_answer_close_the_gap(client):
+    shop = signup(client, "Gap Shop", "owner@gapshop.com")
+    h = shop["headers"]
+    doc = "# Gap Shop FAQ\n\n## Opening hours\nWe are open every day from 9 AM to 9 PM.\n"
+    client.post("/api/documents", files=[("files", ("faq.md", doc.encode(), "text/markdown"))], headers=h)
+
+    # Customers ask something the documents don't cover (twice, different wording) + one answered question
+    for q in ["Do you deliver to Riverside?", "do you deliver to riverside", "When are you open?"]:
+        client.post("/api/public/gap-shop/ask", json={"question": q})
+    client.post("/api/ask", json={"question": "I want a real person"}, headers=h)  # not a knowledge gap
+
+    data = client.get("/api/analytics?days=7", headers=h).json()
+    assert data["total"] == 4 and data["ai_resolved"] == 1
+    assert data["channels"] == {"web": 3, "playground": 1}
+    assert len(data["series"]) == 7 and sum(d["ai_resolved"] for d in data["series"]) == 1
+    gaps = data["knowledge_gaps"]
+    assert len(gaps) == 1 and gaps[0]["count"] == 2 and gaps[0]["open"] == 2
+    assert data["top_sections"][0]["section"].endswith("Opening hours")
+
+    # Owner answers the gap once -> AI answers it from now on, open tickets get closed
+    r = client.post(
+        "/api/documents/quick-answer",
+        json={
+            "question": gaps[0]["question"],
+            "answer": "Yes, we deliver to Riverside every Tuesday and Friday.",
+        },
+        headers=h,
+    )
+    assert r.status_code == 201 and r.json()["tickets_closed"] == 2
+    a = client.post("/api/public/gap-shop/ask", json={"question": "Do you deliver to Riverside?"}).json()
+    assert not a["handoff"] and "Tuesday" in a["answer"]
+    assert client.get("/api/analytics?days=7", headers=h).json()["knowledge_gaps"][0]["open"] == 0
+
+    # Other businesses can't read this business's insights
+    other = signup(client, "Other Gap", "o@othergap.com")
+    assert client.get("/api/analytics", headers=other["headers"]).json()["total"] == 0

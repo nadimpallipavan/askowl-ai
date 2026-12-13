@@ -39,3 +39,8 @@ class EvalCaseIn(BaseModel):
 
 class InvoiceRequest(BaseModel):
     text: str = Field(..., min_length=1)
+
+
+class QuickAnswerIn(BaseModel):
+    question: str = Field(..., min_length=3, max_length=500)
+    answer: str = Field(..., min_length=2, max_length=5000)

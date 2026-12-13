@@ -6,6 +6,7 @@ from app.api.deps import Current, current
 from app.core import config
 from app.db.models import Chunk, Document
 from app.db.session import get_db
+from app.schemas import QuickAnswerIn
 from app.services import documents, ingest
 
 router = APIRouter(prefix="/api/documents", tags=["knowledge base"])
@@ -52,6 +53,13 @@ async def upload(
     if not added and errors:
         raise HTTPException(400, errors[0]["error"])
     return {"added": added, "errors": errors}
+
+
+@router.post("/quick-answer", status_code=201)
+def quick_answer(body: QuickAnswerIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """Answer a question the AI couldn't: saved to the knowledge base and used immediately."""
+    doc, closed = documents.add_quick_answer(db, cur.org, body.question, body.answer)
+    return {"document": _doc(doc), "tickets_closed": closed}
 
 
 @router.get("/{doc_id}/chunks")

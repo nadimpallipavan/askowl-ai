@@ -7,6 +7,7 @@ A business signs up, uploads its FAQs, price lists and policies, and gets:
 - a **phone line** answered by AI (Twilio),
 - **tickets** for everything the AI couldn't handle, for staff to close,
 - **accuracy tests** that prove the AI is right before customers see it,
+- **insights**: what customers ask, what the AI couldn't answer, and a one-click way to fill those gaps,
 - an **invoice auditor** (beta).
 
 Every business's data is fully separated. Works offline with no API keys; plug in Claude/OpenAI for natural answers and meaning-based search.
@@ -66,6 +67,7 @@ askowl-ai/
 | Website widget | `GET /api/public/{slug}/config`, `POST /api/public/{slug}/ask` |
 | Phone (Twilio) | `POST /voice/{slug}/incoming`, `POST /voice/{slug}/respond` |
 | Tickets | `GET /api/tickets`, `PATCH /api/tickets/{id}`, `GET /api/stats` |
+| Insights | `GET /api/analytics?days=30`, `POST /api/documents/quick-answer` |
 | Accuracy tests | `GET/POST /api/eval/cases`, `POST /api/eval/run`, `GET /api/eval/latest` |
 | Settings | `GET/PATCH /api/settings` |
 | Invoices (beta) | `POST /api/invoice/check`, `POST /api/invoice/upload` |

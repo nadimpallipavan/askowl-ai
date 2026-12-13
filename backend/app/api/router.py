@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    analytics,
     assistant,
     auth,
     documents,
@@ -16,5 +17,17 @@ from app.api.routes import (
 )
 
 api_router = APIRouter()
-for module in (health, auth, documents, assistant, public, tickets, evals, settings, invoices, voice):
+for module in (
+    health,
+    auth,
+    analytics,
+    documents,
+    assistant,
+    public,
+    tickets,
+    evals,
+    settings,
+    invoices,
+    voice,
+):
     api_router.include_router(module.router)

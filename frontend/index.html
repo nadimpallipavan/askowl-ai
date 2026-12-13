@@ -36,6 +36,7 @@
     <div class="org" id="orgName"></div>
     <nav id="nav">
       <a data-view="overview" class="on">Overview</a>
+      <a data-view="insights">Insights <span class="badge hidden" id="gapBadge"></span></a>
       <a data-view="knowledge">Knowledge base</a>
       <a data-view="playground">Try it</a>
       <a data-view="tickets">Tickets <span class="badge hidden" id="openBadge"></span></a>
@@ -70,6 +71,27 @@
           <li id="st-live">Paste the chat widget on your website or connect your phone line in <a data-go="install">Website &amp; phone</a></li>
         </ol>
       </div>
+    </div>
+
+
+    <!-- Insights -->
+    <div class="view hidden" data-view="insights">
+      <div class="title-row"><h1>Insights</h1>
+        <div class="seg left" id="rangeSeg"><button data-days="7">7 days</button><button data-days="30" class="on">30 days</button><button data-days="90">90 days</button></div></div>
+      <div class="kpis four">
+        <div class="kpi"><div class="label">Conversations</div><div class="value" id="i-total">–</div><div class="sub" id="i-channels">&nbsp;</div></div>
+        <div class="kpi"><div class="label">Solved by AI</div><div class="value" id="i-res">–</div><div class="sub" id="i-res-sub">&nbsp;</div></div>
+        <div class="kpi"><div class="label">Questions to answer</div><div class="value" id="i-gaps">–</div><div class="sub">knowledge gaps</div></div>
+        <div class="kpi"><div class="label">Est. support cost saved</div><div class="value" id="i-saved">–</div><div class="sub" id="i-saved-sub">&nbsp;</div></div>
+      </div>
+      <div class="card"><h2>Conversations per day</h2>
+        <div class="legend"><span><i class="sw ai"></i>Solved by AI</span><span><i class="sw ho"></i>Went to your team</span></div>
+        <div id="chart"></div></div>
+      <div class="card"><h2>Knowledge gaps</h2>
+        <p class="muted small">Questions customers asked that your documents don't answer yet. Write the answer once and the assistant uses it from now on.</p>
+        <div id="gaps"></div></div>
+      <div class="card"><h2>Most-used answers</h2>
+        <table id="sectionsTable"><thead><tr><th>Section</th><th>Document</th><th>Questions answered</th></tr></thead><tbody></tbody></table></div>
     </div>
 
     <!-- Knowledge base -->

@@ -51,3 +51,25 @@ def delete_document(db: Session, org: Organization, doc: Document) -> None:
     db.delete(doc)
     org.kb_version += 1
     db.commit()
+
+
+def add_quick_answer(db: Session, org: Organization, question: str, answer: str) -> tuple[Document, int]:
+    """Save an owner-written answer as a small document (so the AI uses it immediately) and close
+    the open handoff tickets that asked the same question. Returns (document, tickets_closed)."""
+    from sqlalchemy import select
+
+    from app.db.models import Ticket
+    from app.services.analytics import _key
+
+    question, answer = question.strip(), answer.strip()
+    title = question.rstrip("?").strip()[:120]
+    text = f"# Quick answers\n\n## {question}\n{answer}\n"
+    doc = add_document(db, org, f"Quick answer - {title}.md", text.encode(), "text/markdown")
+
+    key, closed = _key(question), 0
+    for t in db.scalars(select(Ticket).where(Ticket.org_id == org.id, Ticket.status == "handoff")):
+        if _key(t.question) == key:
+            t.status, t.note = "closed", "Answered by adding a quick answer to the knowledge base."
+            closed += 1
+    db.commit()
+    return doc, closed

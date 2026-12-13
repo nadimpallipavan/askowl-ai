@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 — 2026-12-13 — Insights
+- New Insights screen: conversations per day (AI vs team), channels, estimated cost saved.
+- Knowledge gaps: unanswered questions grouped and ranked; "Answer this" saves the answer to the
+  knowledge base, closes the matching open tickets, and the AI uses it immediately.
+- Most-used answers: which document sections answer the most questions.
+- API: `GET /api/analytics`, `POST /api/documents/quick-answer`.
+
 ## 0.4.1 — 2026-12-13 — Better answers from real documents
 - PDFs: section titles are detected from font size/bold, so each section is searched separately
   (a 2-page FAQ went from 4 mixed blocks to 15 clean sections).
