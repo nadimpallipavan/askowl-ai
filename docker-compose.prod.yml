@@ -1,0 +1,63 @@
+# Production stack for a single VPS (e.g. Hostinger KVM):
+#   caddy    → HTTPS on ports 80/443 (free automatic certificates), forwards to the app
+#   backend  → AskOwl API + dashboard + widget (not exposed directly)
+#   db       → PostgreSQL with data on a persistent volume (not exposed to the internet)
+#
+# Start/update:  docker compose -f docker-compose.prod.yml --env-file deploy/.env up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: askowl
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: askowl
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U askowl -d askowl"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: deploy/.env
+    environment:
+      APP_ENV: production
+      SEED_DEMO: "false"
+      DATABASE_URL: postgresql+psycopg://askowl:${POSTGRES_PASSWORD}@db:5432/askowl
+      PUBLIC_BASE_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+    command:
+      [
+        "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000",
+        "--workers", "2", "--proxy-headers", "--forwarded-allow-ips", "*",
+      ]
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

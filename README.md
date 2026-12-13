@@ -22,7 +22,7 @@ make dev
 Open http://localhost:8000 → log in with the demo business `demo@askowl.ai` / `demo1234`, or **Create account** for your own.
 
 - Every command, step by step: **[docs/TERMINAL_GUIDE.md](docs/TERMINAL_GUIDE.md)**
-- Going live on the internet: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**
+- Going live on your Hostinger VPS (one command): **[docs/DEPLOY_HOSTINGER_VPS.md](docs/DEPLOY_HOSTINGER_VPS.md)**
 
 ## Repository layout
 
@@ -48,7 +48,9 @@ askowl-ai/
 │   ├── assets/                styles and app code
 │   └── widget/                embeddable chat widget + test page
 ├── docs/                      terminal guide, deployment, architecture, demo script
-├── render.yaml                one-click deploy (app + Postgres) on Render
+├── docker-compose.prod.yml    production: app + Postgres + HTTPS (Caddy) on a VPS
+├── deploy/                    Caddyfile + production settings template
+├── render.yaml                alternative one-click deploy on Render
 ├── docker-compose.yml         Postgres + app locally
 ├── Makefile                   every command (`make help`)
 └── .github/workflows/ci.yml   lint + tests on every push
@@ -69,4 +71,4 @@ askowl-ai/
 | Invoices (beta) | `POST /api/invoice/check`, `POST /api/invoice/upload` |
 
 ## Docs
-[Terminal guide](docs/TERMINAL_GUIDE.md) · [Deployment](docs/DEPLOYMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Terminal guide](docs/TERMINAL_GUIDE.md) · [Hostinger VPS](docs/DEPLOY_HOSTINGER_VPS.md) · [Other hosting](docs/DEPLOYMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

@@ -2,7 +2,11 @@
 
 AskOwl's backend is **Python (FastAPI)**. It needs a host that runs a Python server 24/7.
 
-## Recommended: Render (app) + your Hostinger domain
+## Recommended if you have a Hostinger VPS: run everything on it
+Lowest cost: app, Postgres database, HTTPS and backups on the VPS you already pay for.
+Step-by-step: **[DEPLOY_HOSTINGER_VPS.md](DEPLOY_HOSTINGER_VPS.md)** — one command does the setup.
+
+## Alternative: Render (app) + your Hostinger domain
 
 ### 1. Deploy on Render (about 10 minutes)
 1. Push the latest code to GitHub (`git push`).

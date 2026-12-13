@@ -9,8 +9,11 @@ from app.db import session
 
 @pytest.fixture(scope="session")
 def client(tmp_path_factory):
+    import os
+
     config.DB_PATH = tmp_path_factory.mktemp("db") / "test.db"
-    config.DATABASE_URL = ""
+    # Set TEST_DATABASE_URL to run the suite against Postgres (as in production).
+    config.DATABASE_URL = os.getenv("TEST_DATABASE_URL", "")
     config.SEED_DEMO = True
     session.reset_engine()
     from app.main import app

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core import config
@@ -60,7 +60,18 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
+_INIT_LOCK_ID = 724113  # any constant; identifies the "create tables" lock in Postgres
+
+
 def init_db() -> None:
     from app.db import models  # noqa: F401  (register tables)
 
-    Base.metadata.create_all(get_engine())
+    engine = get_engine()
+    if engine.dialect.name == "postgresql":
+        # Several server processes start at once; a transaction-level advisory lock makes
+        # them create tables one at a time instead of colliding.
+        with engine.begin() as conn:
+            conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _INIT_LOCK_ID})
+            Base.metadata.create_all(conn)
+    else:
+        Base.metadata.create_all(engine)
