@@ -88,6 +88,15 @@ tr:last-child td { border-bottom:0 }
 .gap textarea { margin-top:10px; min-height:70px }
 .empty { text-align:center; padding:24px; color:var(--muted) }
 
+.kpis.three { grid-template-columns:repeat(3,1fr) }
+.contract-form { margin-top:14px; border-top:1px solid var(--line); padding-top:14px }
+table.rates input { padding:7px 9px }
+.contract-row { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--line) }
+.contract-row:last-child { border-bottom:0 }
+label.inline { flex-direction:row; align-items:center; gap:8px; margin:0; color:var(--ink) } label.inline select { width:auto }
+.upload { color:#fff; background:var(--brand); border:0 }
+select.status { width:auto; padding:5px 8px; font-size:13px }
+
 @media (max-width:900px) {
-  #app { grid-template-columns:1fr } .side { position:static; height:auto } .kpis, .kpis.four { grid-template-columns:repeat(2,1fr) } .content { padding:20px }
+  #app { grid-template-columns:1fr } .side { position:static; height:auto } .kpis, .kpis.four, .kpis.three { grid-template-columns:repeat(2,1fr) } .content { padding:20px }
 }

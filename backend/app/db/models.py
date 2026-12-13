@@ -102,3 +102,38 @@ class EvalRun(Base):
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     report: Mapped[str] = mapped_column(Text)  # JSON
+
+
+class Contract(Base):
+    """A vendor contract: agreed unit prices, optionally our own measured usage per item."""
+
+    __tablename__ = "contracts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    vendor: Mapped[str] = mapped_column(String(200))
+    rates: Mapped[str] = mapped_column(Text, default="{}")  # JSON {item: unit price}
+    usage: Mapped[str] = mapped_column(Text, default="{}")  # JSON {item: quantity we actually used}
+    tolerance: Mapped[float] = mapped_column(Float, default=0.01)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class InvoiceAudit(Base):
+    __tablename__ = "invoice_audits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    contract_id: Mapped[int | None] = mapped_column(
+        ForeignKey("contracts.id", ondelete="SET NULL"), default=None
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    filename: Mapped[str] = mapped_column(String(300), default="")
+    vendor: Mapped[str] = mapped_column(String(200), default="")
+    invoice_number: Mapped[str] = mapped_column(String(100), default="")
+    billed_total: Mapped[float] = mapped_column(Float, default=0.0)
+    potential_savings: Mapped[float] = mapped_column(Float, default=0.0)
+    status: Mapped[str] = mapped_column(
+        String(20), default="review"
+    )  # review | approved | disputed | resolved
+    result: Mapped[str] = mapped_column(Text, default="{}")  # full audit JSON

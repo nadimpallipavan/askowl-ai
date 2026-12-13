@@ -37,10 +37,6 @@ class EvalCaseIn(BaseModel):
     should_handoff: bool = False
 
 
-class InvoiceRequest(BaseModel):
-    text: str = Field(..., min_length=1)
-
-
 class QuickAnswerIn(BaseModel):
     question: str = Field(..., min_length=3, max_length=500)
     answer: str = Field(..., min_length=2, max_length=5000)
@@ -48,3 +44,20 @@ class QuickAnswerIn(BaseModel):
 
 class CloseQuestionIn(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
+
+
+class ContractIn(BaseModel):
+    vendor: str = Field(..., min_length=2, max_length=200)
+    rates: dict[str, float] = Field(..., min_length=1)
+    usage: dict[str, float] = Field(default_factory=dict)
+    tolerance: float = Field(0.01, ge=0, le=0.5)
+    notes: str = Field("", max_length=2000)
+
+
+class InvoiceCheckIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=200_000)
+    contract_id: int | None = None
+
+
+class AuditStatusIn(BaseModel):
+    status: str = Field(..., pattern=r"^(review|approved|disputed|resolved)$")

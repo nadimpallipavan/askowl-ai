@@ -3,7 +3,6 @@
 from conftest import signup
 
 from app.core import config
-from app.services import invoice
 
 
 def test_health(client):
@@ -140,12 +139,69 @@ def test_eval_cases_and_run(client, demo):
     assert client.get("/api/stats", headers=h).json()["eval"]["accuracy"] == report["accuracy"]
 
 
-def test_invoice_audit(client, demo):
-    text = (config.TENANTS_DIR / "demo_streaming" / "invoices" / "sample_cdn_invoice.txt").read_text()
-    r = client.post("/api/invoice/check", json={"text": text}, headers=demo["headers"]).json()
-    assert r["potential_savings"] == 2789.0
-    clean = "Vendor: EdgeFast CDN Inc.\nOrigin Shield (monthly) | 1 | 250.00 | 250.00\nTOTAL | | | 250.00"
-    assert invoice.audit(clean, invoice.load_contract())["status"] == "approved"
+def test_invoice_audit_per_business(client):
+    shop = signup(client, "Invoice Co", "owner@invoiceco.com")
+    h = shop["headers"]
+    sample = (config.TENANTS_DIR / "demo_streaming" / "invoices" / "sample_cdn_invoice.txt").read_text()
+
+    # No contracts yet -> clear message
+    r = client.post("/api/invoice/check", json={"text": sample}, headers=h)
+    assert r.status_code == 400 and "contract" in r.json()["detail"].lower()
+
+    contract = client.post("/api/contracts/sample", headers=h).json()
+    client.post(
+        "/api/contracts",
+        json={"vendor": "Other Telecom Ltd", "rates": {"SIP trunk": 25.0}},
+        headers=h,
+    )
+    # Vendor picked automatically from the invoice text
+    r = client.post("/api/invoice/check", json={"text": sample}, headers=h).json()
+    assert r["contract_vendor"] == "EdgeFast CDN Inc." and r["potential_savings"] == 2789.0
+
+    # Real PDF invoice with a table, slightly different item names, 4 planted problems
+    pdf = config.REPO_DIR / "docs" / "samples" / "Sample vendor invoice - EdgeFast.pdf"
+    up = client.post(
+        "/api/invoice/upload", files={"file": (pdf.name, pdf.read_bytes(), "application/pdf")}, headers=h
+    )
+    assert up.status_code == 200, up.text
+    res = up.json()
+    kinds = sorted(f["type"] for f in res["flags"])
+    assert kinds == ["math_error", "not_in_contract", "quantity_over_usage", "rate_overcharge"]
+    assert res["potential_savings"] == 1395.0 and res["line_count"] == 6
+
+    # Plain-text invoice with space-separated columns
+    columns = (
+        "EdgeFast CDN Inc.\nInvoice No: EF-9\n\nDescription            Qty      Rate     Amount\n"
+        "Origin Shield          1        250.00   250.00\nTOTAL                                     250.00\n"
+    )
+    r = client.post(
+        "/api/invoice/check", json={"text": columns, "contract_id": contract["id"]}, headers=h
+    ).json()
+    assert r["status"] == "approved" and r["line_count"] == 1
+
+    # History, status tracking, totals
+    hist = client.get("/api/invoice/audits", headers=h).json()
+    assert len(hist["audits"]) == 3 and hist["total_found"] == 2789.0 + 1395.0
+    client.patch(f"/api/invoice/audits/{res['audit_id']}", json={"status": "resolved"}, headers=h)
+    assert client.get("/api/invoice/audits", headers=h).json()["total_recovered"] == 1395.0
+
+    # Another business can't see or use these contracts and audits
+    other = signup(client, "Other Invoice", "o@otherinvoice.com")
+    oh = other["headers"]
+    assert client.get("/api/contracts", headers=oh).json() == []
+    assert client.get(f"/api/invoice/audits/{res['audit_id']}", headers=oh).status_code == 404
+    r = client.post("/api/invoice/check", json={"text": sample, "contract_id": contract["id"]}, headers=oh)
+    assert r.status_code == 400  # no contracts of its own
+    assert client.delete(f"/api/contracts/{contract['id']}", headers=oh).status_code == 404
+
+
+def test_unknown_vendor_asks_to_pick_contract(client):
+    shop = signup(client, "Unknown Vendor Co", "owner@unknownvendor.com")
+    h = shop["headers"]
+    client.post("/api/contracts/sample", headers=h)
+    text = "Vendor: Totally Different Corp\nWidget | 2 | 10.00 | 20.00\nTOTAL | | | 20.00"
+    r = client.post("/api/invoice/check", json={"text": text}, headers=h)
+    assert r.status_code == 400 and "which vendor" in r.json()["detail"]
 
 
 def test_empty_secret_key_env_uses_default(monkeypatch):

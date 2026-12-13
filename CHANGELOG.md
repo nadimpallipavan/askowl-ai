@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.0 — 2026-12-13 — Invoice auditing per business
+- Each business saves its own vendor contracts (agreed unit prices, optional measured usage).
+- Upload invoices as PDF (tables are read) or text (pipe or space-separated columns); the right
+  contract is picked from the vendor name, or chosen by hand.
+- Item names are matched flexibly ("Origin Shield" = "Origin Shield (monthly)", typos tolerated).
+- Flags: price above contract, more than you used, charged twice, maths error, not in contract,
+  total doesn't add up. History with status (needs review / disputed / resolved / approved),
+  total overcharges found and money recovered.
+- Sample invoice PDF with 4 planted problems: docs/samples/Sample vendor invoice - EdgeFast.pdf.
+
 ## 0.5.1 — 2026-12-13
 - Insights re-checks open knowledge gaps against the current documents. Gaps the documents now
   cover show "Your documents now answer this" with a one-click "Close tickets" button, and no

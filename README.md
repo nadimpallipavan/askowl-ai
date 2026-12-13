@@ -8,7 +8,7 @@ A business signs up, uploads its FAQs, price lists and policies, and gets:
 - **tickets** for everything the AI couldn't handle, for staff to close,
 - **accuracy tests** that prove the AI is right before customers see it,
 - **insights**: what customers ask, what the AI couldn't answer, and a one-click way to fill those gaps,
-- an **invoice auditor** (beta).
+- an **invoice auditor**: save each vendor's contract once, upload invoices (PDF or text), and get overcharges, duplicates, maths errors and extra charges flagged, with a history of money recovered.
 
 Every business's data is fully separated. Works offline with no API keys; plug in Claude/OpenAI for natural answers and meaning-based search.
 
@@ -70,7 +70,8 @@ askowl-ai/
 | Insights | `GET /api/analytics?days=30`, `POST /api/documents/quick-answer` |
 | Accuracy tests | `GET/POST /api/eval/cases`, `POST /api/eval/run`, `GET /api/eval/latest` |
 | Settings | `GET/PATCH /api/settings` |
-| Invoices (beta) | `POST /api/invoice/check`, `POST /api/invoice/upload` |
+| Contracts | `GET/POST /api/contracts`, `PUT/DELETE /api/contracts/{id}`, `POST /api/contracts/sample` |
+| Invoice audits | `POST /api/invoice/check`, `POST /api/invoice/upload`, `GET /api/invoice/audits`, `GET/PATCH /api/invoice/audits/{id}` |
 
 ## Docs
 [Terminal guide](docs/TERMINAL_GUIDE.md) · [Hostinger VPS](docs/DEPLOY_HOSTINGER_VPS.md) · [Other hosting](docs/DEPLOYMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

@@ -302,18 +302,131 @@ loaders.install = async () => {
 };
 
 // ---------------- Invoices ----------------
+let contractsCache = [];
+const AUDIT_STATUS = {review: "Needs review", disputed: "Disputed with vendor", resolved: "Resolved (money back)", approved: "Approved"};
+
 loaders.invoices = async () => {
-  if (!$("inv").value) $("inv").value = (await api("/api/invoice/sample")).text;
+  const [contracts, hist] = await Promise.all([api("/api/contracts"), api("/api/invoice/audits")]);
+  contractsCache = contracts;
+  $("a-count").textContent = hist.audits.length;
+  $("a-found").textContent = usd(hist.total_found);
+  $("a-recovered").textContent = usd(hist.total_recovered);
+  $("sampleContract").classList.toggle("hidden", contracts.some(c => c.notes === "Sample contract"));
+  $("contracts").innerHTML = contracts.length ? contracts.map(c => `
+    <div class="contract-row"><div><b>${esc(c.vendor)}</b>
+      <div class="reply">${Object.keys(c.rates).length} item(s)${Object.keys(c.usage).length ? ` · usage for ${Object.keys(c.usage).length}` : ""}${c.notes ? " · " + esc(c.notes) : ""}</div></div>
+      <div><button class="ghost" data-editc="${c.id}">Edit</button> <button class="danger" data-delc="${c.id}">Remove</button></div></div>`).join("")
+    : `<div class="empty">No contracts yet. Add one with the prices you agreed with a vendor, or try the sample.</div>`;
+  const sel = $("auditContract"), keep = sel.value;
+  sel.innerHTML = `<option value="">Detect from vendor name</option>` + contracts.map(c => `<option value="${c.id}">${esc(c.vendor)}</option>`).join("");
+  sel.value = contracts.some(c => String(c.id) === keep) ? keep : "";
+  $("auditTable").querySelector("tbody").innerHTML = hist.audits.length ? hist.audits.map(a => `
+    <tr><td class="small">${when(a.created_at)}</td><td>${esc(a.vendor)}</td><td>${esc(a.invoice_number || a.filename)}</td>
+      <td class="money">${usd(a.billed_total)}</td><td class="money">${a.potential_savings ? `<b>${usd(a.potential_savings)}</b>` : "–"}</td>
+      <td><select class="status" data-status-audit="${a.id}">${Object.entries(AUDIT_STATUS).map(([k, v]) => `<option value="${k}" ${k === a.status ? "selected" : ""}>${v}</option>`).join("")}</select></td>
+      <td><button class="link" data-viewaudit="${a.id}">View</button></td></tr>`).join("")
+    : `<tr><td colspan="7" class="muted">No invoices checked yet.</td></tr>`;
 };
 
-function renderInvoice(r) {
-  if (r.error) return ($("invOut").innerHTML = `<div class="err">${esc(r.error)}</div>`);
-  const rows = r.flags.map(f => `<tr><td><span class="tag bad">${esc(f.type.replaceAll("_", " "))}</span></td><td>${esc(f.item)}<div class="reply">${esc(f.message)}</div></td><td class="money">${usd(f.overcharge)}</td></tr>`).join("");
-  $("invOut").innerHTML = `<div class="bubble" style="white-space:normal">
-    <div class="title-row"><div>${esc(r.vendor)} · ${esc(r.invoice_number)}<div class="reply">Billed ${usd(r.billed_total)} → should be ${usd(r.expected_total)}</div></div>
-    <div style="text-align:right"><div class="savings">${usd(r.potential_savings)}</div><div class="reply">potential overcharge</div></div></div>
-    ${r.flags.length ? `<table style="margin-top:10px"><thead><tr><th>Issue</th><th>Detail</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>` : `<p><span class="tag ok">Approved</span> No issues found.</p>`}</div>`;
+function rateRow(item = "", price = "", used = "") {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><input name="item" value="${esc(item)}" placeholder="e.g. CDN Bandwidth (GB)"></td>
+    <td><input name="price" type="number" step="any" min="0" value="${esc(price)}" placeholder="0.030"></td>
+    <td><input name="used" type="number" step="any" min="0" value="${esc(used)}" placeholder="optional"></td>
+    <td><button type="button" class="danger" data-delrow>✕</button></td>`;
+  $("contractForm").querySelector("tbody").appendChild(tr);
 }
+
+function openContractForm(c) {
+  const f = $("contractForm");
+  f.reset(); f.querySelector("tbody").innerHTML = ""; $("contractErr").textContent = "";
+  f.id.value = c ? c.id : "";
+  f.vendor.value = c ? c.vendor : "";
+  const items = c ? Object.keys(c.rates) : [];
+  items.forEach(k => rateRow(k, c.rates[k], c.usage[k] ?? ""));
+  if (!items.length) { rateRow(); rateRow(); }
+  f.classList.remove("hidden"); f.vendor.focus();
+}
+
+async function saveContract(e) {
+  e.preventDefault();
+  const f = e.target, err = $("contractErr");
+  const vendor = f.vendor.value.trim(), rates = {}, usage = {};
+  for (const tr of f.querySelectorAll("tbody tr")) {
+    const item = tr.querySelector("[name=item]").value.trim();
+    const price = tr.querySelector("[name=price]").value, used = tr.querySelector("[name=used]").value;
+    if (!item && !price) continue;
+    if (!item || price === "" || +price < 0) return (err.textContent = "Every item needs a name and an agreed price.");
+    rates[item] = +price;
+    if (used !== "") usage[item] = +used;
+  }
+  if (vendor.length < 2) return (err.textContent = "Enter the vendor name.");
+  if (!Object.keys(rates).length) return (err.textContent = "Add at least one item with its agreed price.");
+  try {
+    const id = f.id.value;
+    await api(id ? `/api/contracts/${id}` : "/api/contracts", {method: id ? "PUT" : "POST", json: {vendor, rates, usage}});
+    f.classList.add("hidden"); toast("Contract saved"); loaders.invoices();
+  } catch (ex) { err.textContent = ex.message; }
+}
+
+const FLAG_LABEL = {rate_overcharge: "Price above contract", quantity_over_usage: "More than you used", duplicate: "Charged twice",
+  math_error: "Maths error", not_in_contract: "Not in contract", total_mismatch: "Total doesn't add up", vendor_mismatch: "Different vendor"};
+
+function renderInvoice(r) {
+  const rows = r.flags.map(f => `<tr><td><span class="tag bad">${FLAG_LABEL[f.type] || esc(f.type)}</span></td><td>${esc(f.item)}<div class="reply">${esc(f.message)}</div></td><td class="money">${usd(f.overcharge)}</td></tr>`).join("");
+  $("invOut").innerHTML = `<div class="bubble" style="white-space:normal">
+    <div class="title-row"><div><b>${esc(r.vendor)}</b> · ${esc(r.invoice_number || "invoice")}<div class="reply">${r.line_count} line(s) · billed ${usd(r.billed_total)} → should be ${usd(r.expected_total)}</div></div>
+    <div style="text-align:right"><div class="savings">${usd(r.potential_savings)}</div><div class="reply">to dispute</div></div></div>
+    ${r.flags.length ? `<table style="margin-top:10px"><thead><tr><th>Problem</th><th>Detail</th><th>Amount</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<p><span class="tag ok">Approved</span> Every line matches the contract.</p>`}</div>`;
+}
+
+async function runAudit(request) {
+  $("invOut").innerHTML = `<p class="muted">Checking…</p>`;
+  try { renderInvoice(await request()); loaders.invoices(); }
+  catch (ex) { $("invOut").innerHTML = `<div class="err">${esc(ex.message)}</div>`; }
+}
+
+$("newContract").onclick = () => openContractForm(null);
+$("cancelContract").onclick = () => $("contractForm").classList.add("hidden");
+$("addRateRow").onclick = () => rateRow();
+$("contractForm").onsubmit = saveContract;
+$("contractForm").addEventListener("click", e => { if (e.target.closest("[data-delrow]")) e.target.closest("tr").remove(); });
+$("contractForm").addEventListener("input", () => ($("contractErr").textContent = ""));
+$("sampleContract").onclick = async () => { try { await api("/api/contracts/sample", {method: "POST"}); toast("Sample contract added"); loaders.invoices(); } catch (ex) { toast(ex.message); } };
+$("contracts").addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-editc]"), del = e.target.closest("[data-delc]");
+  if (ed) openContractForm(contractsCache.find(c => String(c.id) === ed.dataset.editc));
+  if (del && confirm("Remove this contract? Past audits are kept.")) {
+    try { await api(`/api/contracts/${del.dataset.delc}`, {method: "DELETE"}); toast("Contract removed"); loaders.invoices(); } catch (ex) { toast(ex.message); }
+  }
+});
+$("togglePaste").onclick = () => $("pasteBox").classList.toggle("hidden");
+$("loadSampleInv").onclick = async () => ($("inv").value = (await api("/api/invoice/sample")).text);
+$("invBtn").onclick = () => {
+  const text = $("inv").value.trim();
+  if (!text) return ($("invOut").innerHTML = `<div class="err">Paste an invoice first.</div>`);
+  const contract_id = $("auditContract").value ? +$("auditContract").value : null;
+  runAudit(() => api("/api/invoice/check", {method: "POST", json: {text, contract_id}}));
+};
+$("inv").addEventListener("input", () => { if ($("invOut").querySelector(".err")) $("invOut").innerHTML = ""; });
+$("invFile").onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const form = new FormData(); form.append("file", f);
+  if ($("auditContract").value) form.append("contract_id", $("auditContract").value);
+  e.target.value = "";
+  runAudit(() => api("/api/invoice/upload", {method: "POST", form}));
+};
+$("auditTable").addEventListener("change", async (e) => {
+  const s = e.target.closest("[data-status-audit]"); if (!s) return;
+  try { await api(`/api/invoice/audits/${s.dataset.statusAudit}`, {method: "PATCH", json: {status: s.value}}); toast("Status updated"); loaders.invoices(); }
+  catch (ex) { toast(ex.message); }
+});
+$("auditTable").addEventListener("click", async (e) => {
+  const v = e.target.closest("[data-viewaudit]"); if (!v) return;
+  try { renderInvoice((await api(`/api/invoice/audits/${v.dataset.viewaudit}`)).result); $("invOut").scrollIntoView({behavior: "smooth", block: "center"}); }
+  catch (ex) { toast(ex.message); }
+});
 
 // ---------------- Settings ----------------
 loaders.settings = async () => {
@@ -376,17 +489,6 @@ $("q").addEventListener("input", () => { if ($("answer").querySelector(".err")) 
 $("caseForm").onsubmit = (e) => addCase(e).catch(ex => toast(ex.message));
 $("runEval").onclick = runEval;
 $("settingsForm").onsubmit = saveSettings;
-$("invBtn").onclick = async () => {
-  try { renderInvoice(await api("/api/invoice/check", {method: "POST", json: {text: $("inv").value}})); }
-  catch (ex) { $("invOut").innerHTML = `<div class="err">${esc(ex.message)}</div>`; }
-};
-$("invFile").onchange = async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  const form = new FormData(); form.append("file", f);
-  try { renderInvoice(await api("/api/invoice/upload", {method: "POST", form})); }
-  catch (ex) { $("invOut").innerHTML = `<div class="err">${esc(ex.message)}</div>`; }
-  e.target.value = "";
-};
 
 // Catch-all so a failed screen load shows a message instead of failing silently.
 for (const k of Object.keys(loaders)) {
