@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AskOwl AI – Dashboard</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+<header>
+  <div class="logo"><span class="dot">AI</span><span id="brand">AskOwl AI</span></div>
+  <div class="meta" id="meta">Loading…</div>
+</header>
+
+<main>
+  <section class="kpis">
+    <div class="kpi"><div class="label">Answer accuracy</div><div class="value" id="k-acc">–</div><div class="sub">on the test set</div></div>
+    <div class="kpi"><div class="label">Made-up answers</div><div class="value" id="k-hal">–</div><div class="sub">not backed by documents</div></div>
+    <div class="kpi"><div class="label">Solved by AI</div><div class="value" id="k-res">–</div><div class="sub" id="k-res-sub">no human needed</div></div>
+    <div class="kpi"><div class="label">Cost per call</div><div class="value" id="k-cost">–</div><div class="sub" id="k-cost-sub">AI vs human</div></div>
+    <div class="kpi"><div class="label">Support cost saved</div><div class="value" id="k-save">–</div><div class="sub">per call, blended</div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Try the assistant</h2>
+      <p class="hint">Same brain the phone agent uses. Every question creates a ticket.</p>
+      <input type="text" id="q" placeholder="e.g. My TV says no signal">
+      <div class="chips" id="examples"></div>
+      <div class="row"><button id="askBtn">Ask</button></div>
+      <div id="answer"></div>
+    </div>
+
+    <div class="card">
+      <h2>Invoice audit</h2>
+      <p class="hint">Paste a vendor bill. Each line is checked against the contract.</p>
+      <textarea id="inv"></textarea>
+      <div class="row">
+        <button id="invBtn">Check invoice</button>
+        <label class="ghost" style="display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer">
+          Upload PDF/TXT <input type="file" id="invFile" accept=".pdf,.txt" style="display:none">
+        </label>
+      </div>
+      <div id="invOut"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div><h2>Evaluation report</h2><p class="hint" id="evalMeta">Run the test set to score the AI.</p></div>
+      <button id="evalBtn">Run evaluation</button>
+    </div>
+    <div class="scroll"><table id="evalTable"><thead><tr><th>Question</th><th>Result</th><th>Grounded</th><th>Confidence</th><th>AI answer</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div><h2>Recent tickets</h2><p class="hint">Phone and chat conversations, newest first.</p></div>
+      <button class="ghost" id="refreshBtn">Refresh</button>
+    </div>
+    <div class="scroll"><table id="ticketTable"><thead><tr><th>#</th><th>Time</th><th>Channel</th><th>Question</th><th>Status</th><th>Confidence</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

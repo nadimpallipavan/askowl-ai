@@ -1,0 +1,16 @@
+{
+  "vendor": "EdgeFast CDN Inc.",
+  "description": "Demo CDN contract. rates = agreed unit prices; usage_reported = our own metered usage for the billing period.",
+  "rates": {
+    "CDN Bandwidth (GB)": 0.030,
+    "HTTPS Requests (per 10k)": 0.0075,
+    "Origin Shield (monthly)": 250.00,
+    "Live Transcoding (hours)": 1.20,
+    "Storage (GB-month)": 0.021
+  },
+  "usage_reported": {
+    "CDN Bandwidth (GB)": 104000,
+    "Live Transcoding (hours)": 2160
+  },
+  "tolerance": 0.01
+}

@@ -1,0 +1,18 @@
+[project]
+name = "askowl-backend"
+version = "0.2.0"
+description = "AskOwl AI backend: RAG assistant, voice receptionist, evals and invoice auditing"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N"]
+ignore = ["B008"]  # FastAPI uses function calls (File(...), Form(...)) in defaults

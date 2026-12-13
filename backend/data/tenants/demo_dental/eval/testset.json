@@ -1,0 +1,10 @@
+[
+  {"question": "What time do you open on Saturday?", "expected_keywords": ["9 AM"]},
+  {"question": "Do you take Delta Dental insurance?", "expected_keywords": ["Delta Dental"]},
+  {"question": "How much is a cleaning without insurance?", "expected_keywords": ["$99"]},
+  {"question": "Is there a fee if I cancel late?", "expected_keywords": ["24 hours", "$50"]},
+  {"question": "I broke my tooth and it really hurts", "expected_keywords": ["same day"]},
+  {"question": "Where can I park?", "expected_keywords": ["parking"]},
+  {"question": "Can you book me a flight to Miami?", "should_handoff": true},
+  {"question": "I want to talk to someone at the front desk", "should_handoff": true}
+]

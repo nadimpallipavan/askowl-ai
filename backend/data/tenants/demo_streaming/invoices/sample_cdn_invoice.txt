@@ -1,0 +1,16 @@
+INVOICE
+Vendor: EdgeFast CDN Inc.
+Invoice #: EF-2026-1107
+Billing period: November 2026
+Bill to: StreamLine TV & Internet
+
+Item | Qty | Unit Price | Amount
+CDN Bandwidth (GB) | 120000 | 0.040 | 4800.00
+HTTPS Requests (per 10k) | 85000 | 0.0075 | 637.50
+Origin Shield (monthly) | 1 | 250.00 | 250.00
+Origin Shield (monthly) | 1 | 250.00 | 250.00
+Live Transcoding (hours) | 2160 | 1.20 | 2952.00
+Storage (GB-month) | 18000 | 0.021 | 378.00
+Premium Support Plan | 1 | 499.00 | 499.00
+
+TOTAL | | | 9766.50

@@ -1,0 +1,19 @@
+# Secrets
+.env
+*.env.local
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Runtime data
+backend/data/*.db
+backend/data/eval_results_*.json
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
