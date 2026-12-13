@@ -1,18 +1,20 @@
-"""Evaluation engine: the 'report card' that proves the AI is safe to put in front of customers.
+"""Evaluation engine: each business keeps its own test questions and gets a report card.
 
-Metrics
-- accuracy:            share of test questions answered correctly (or correctly handed off)
-- hallucination_rate:  share of AI answers containing words not supported by the retrieved documents
-- ai_resolution_rate:  share of questions the AI answered without a human
-- cost per call:       AI vs human, using the cost model in config.py
+- accuracy:           share of test questions answered correctly (or correctly handed off)
+- hallucination_rate: share of AI answers containing words not supported by the retrieved documents
+- ai_resolution_rate: share of questions the AI answered without a human
+- cost:               AI vs human cost per call (assumptions in config, editable per deployment)
 """
 
 import json
 import re
-from datetime import datetime, timezone
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core import config
-from app.services import rag
+from app.db.models import EvalCase, EvalRun, Organization
+from app.services import llm, rag
 
 _STOP = set(
     "the a an and or of to in on for is are be with your you our we it this that at by from as "
@@ -26,7 +28,6 @@ def _words(text: str) -> list[str]:
 
 
 def grounding_score(answer: str, context: str) -> float:
-    """Share of the answer's content words that appear in the retrieved context (1.0 = fully grounded)."""
     words = _words(answer)
     if not words:
         return 1.0
@@ -37,7 +38,6 @@ def grounding_score(answer: str, context: str) -> float:
 def cost_model(ai_resolution_rate: float) -> dict:
     ai_call = config.AI_COST_PER_MINUTE * config.AVG_CALL_MINUTES
     human_call = config.HUMAN_HOURLY_COST / config.HUMAN_CALLS_PER_HOUR
-    # Calls the AI can't solve still cost the AI minutes plus a human.
     blended = ai_resolution_rate * ai_call + (1 - ai_resolution_rate) * (ai_call + human_call)
     return {
         "ai_cost_per_call": round(ai_call, 2),
@@ -48,38 +48,38 @@ def cost_model(ai_resolution_rate: float) -> dict:
     }
 
 
-def _results_path(tenant: str):
-    return config.DATA_DIR / f"eval_results_{tenant}.json"
+def case_to_dict(c: EvalCase) -> dict:
+    return {
+        "id": c.id,
+        "question": c.question,
+        "expected_keywords": json.loads(c.expected_keywords or "[]"),
+        "should_handoff": c.should_handoff,
+    }
 
 
-def run(tenant: str | None = None) -> dict:
-    tenant = tenant or config.TENANT
-    kb = rag.get_kb(tenant)
-    tests = json.loads((config.tenant_dir(tenant) / "eval" / "testset.json").read_text())
-
+def run(db: Session, org: Organization) -> dict:
+    cases = db.scalars(select(EvalCase).where(EvalCase.org_id == org.id).order_by(EvalCase.id)).all()
     rows, answered, ungrounded = [], 0, 0
-    for t in tests:
-        a = kb.answer(t["question"])
-        if t.get("should_handoff"):
+    for c in cases:
+        a = rag.answer(db, org, c.question)
+        keywords = json.loads(c.expected_keywords or "[]")
+        if c.should_handoff:
             correct = a.handoff
             reason = "correctly handed off" if correct else "should have handed off"
         else:
-            missing = [k for k in t.get("expected_keywords", []) if k.lower() not in a.answer.lower()]
+            missing = [k for k in keywords if k.lower() not in a.answer.lower()]
             correct = not a.handoff and not missing
             reason = "ok" if correct else ("handed off" if a.handoff else f"missing: {', '.join(missing)}")
-
         grounded = None
         if not a.handoff:
             answered += 1
-            score = grounding_score(a.answer, a.context)
-            grounded = score >= 0.8
-            if not grounded:
-                ungrounded += 1
+            grounded = grounding_score(a.answer, a.context) >= 0.8
+            ungrounded += 0 if grounded else 1
         rows.append(
             {
-                "question": t["question"],
+                "case_id": c.id,
+                "question": c.question,
                 "answer": a.answer,
-                "expected_handoff": bool(t.get("should_handoff")),
                 "handoff": a.handoff,
                 "confidence": round(a.confidence, 3),
                 "correct": correct,
@@ -87,24 +87,30 @@ def run(tenant: str | None = None) -> dict:
                 "reason": reason,
             }
         )
-
     total = len(rows)
     ai_resolution = answered / total if total else 0.0
-    result = {
-        "tenant": tenant,
-        "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "llm_mode": config.LLM_PROVIDER,
+    report = {
         "total": total,
         "accuracy": round(sum(r["correct"] for r in rows) / total, 3) if total else 0.0,
         "hallucination_rate": round(ungrounded / answered, 3) if answered else 0.0,
         "ai_resolution_rate": round(ai_resolution, 3),
+        "llm_mode": config.LLM_PROVIDER if llm.is_enabled() else "offline",
         "cost": cost_model(ai_resolution),
         "rows": rows,
     }
-    _results_path(tenant).write_text(json.dumps(result, indent=2))
-    return result
+    er = EvalRun(org_id=org.id, report=json.dumps(report))
+    db.add(er)
+    db.commit()
+    report["run_at"] = er.created_at.isoformat()
+    return report
 
 
-def latest(tenant: str | None = None) -> dict | None:
-    path = _results_path(tenant or config.TENANT)
-    return json.loads(path.read_text()) if path.exists() else None
+def latest(db: Session, org: Organization) -> dict | None:
+    er = db.scalars(
+        select(EvalRun).where(EvalRun.org_id == org.id).order_by(EvalRun.id.desc()).limit(1)
+    ).first()
+    if not er:
+        return None
+    report = json.loads(er.report)
+    report["run_at"] = er.created_at.isoformat()
+    return report

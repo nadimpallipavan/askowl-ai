@@ -1,76 +1,71 @@
-"""Support tickets in SQLite. Every question - phone or chat - becomes a ticket,
-which is also the data source for the 'solved by AI' metric."""
+"""Tickets: every phone call, widget chat and playground question is logged per business."""
 
 import json
-import sqlite3
-from datetime import datetime, timezone
 
-from app.core import config
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS tickets (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    created_at TEXT NOT NULL,
-    tenant TEXT NOT NULL,
-    channel TEXT NOT NULL,          -- voice | chat
-    caller TEXT,
-    call_id TEXT,
-    question TEXT NOT NULL,
-    answer TEXT NOT NULL,
-    confidence REAL NOT NULL,
-    status TEXT NOT NULL,           -- ai_resolved | handoff
-    sources TEXT
-);
-"""
+from app.db.models import Organization, Ticket
+from app.services.rag import Answer
 
 
-def _conn() -> sqlite3.Connection:
-    config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(config.DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute(SCHEMA)
-    return conn
+def create(
+    db: Session, org: Organization, answer: Answer, channel: str, caller: str = "", call_id: str = ""
+) -> Ticket:
+    t = Ticket(
+        org_id=org.id,
+        channel=channel,
+        caller=caller[:100],
+        call_id=call_id[:100],
+        question=answer.question,
+        answer=answer.answer,
+        confidence=answer.confidence,
+        status="handoff" if answer.handoff else "ai_resolved",
+        sources=json.dumps(answer.sources),
+    )
+    db.add(t)
+    db.commit()
+    db.refresh(t)
+    return t
 
 
-def create_ticket(answer, channel: str, caller: str = "", call_id: str = "", tenant: str = "") -> int:
-    with _conn() as conn:
-        cur = conn.execute(
-            "INSERT INTO tickets (created_at, tenant, channel, caller, call_id, question, answer,"
-            " confidence, status, sources) VALUES (?,?,?,?,?,?,?,?,?,?)",
-            (
-                datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                tenant or config.TENANT,
-                channel,
-                caller,
-                call_id,
-                answer.question,
-                answer.answer,
-                answer.confidence,
-                "handoff" if answer.handoff else "ai_resolved",
-                json.dumps(answer.sources),
-            ),
-        )
-        return cur.lastrowid
+def to_dict(t: Ticket) -> dict:
+    return {
+        "id": t.id,
+        "created_at": t.created_at.isoformat(),
+        "channel": t.channel,
+        "caller": t.caller,
+        "question": t.question,
+        "answer": t.answer,
+        "confidence": t.confidence,
+        "status": t.status,
+        "sources": json.loads(t.sources or "[]"),
+        "note": t.note,
+    }
 
 
-def list_tickets(limit: int = 50) -> list[dict]:
-    with _conn() as conn:
-        rows = conn.execute("SELECT * FROM tickets ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-    out = []
-    for r in rows:
-        d = dict(r)
-        d["sources"] = json.loads(d["sources"] or "[]")
-        out.append(d)
-    return out
+def list_for(db: Session, org: Organization, status: str | None = None, limit: int = 100) -> list[dict]:
+    q = select(Ticket).where(Ticket.org_id == org.id)
+    if status:
+        q = q.where(Ticket.status == status)
+    rows = db.scalars(q.order_by(Ticket.id.desc()).limit(limit)).all()
+    return [to_dict(t) for t in rows]
 
 
-def stats() -> dict:
-    with _conn() as conn:
-        total = conn.execute("SELECT COUNT(*) FROM tickets").fetchone()[0]
-        resolved = conn.execute("SELECT COUNT(*) FROM tickets WHERE status='ai_resolved'").fetchone()[0]
+def stats(db: Session, org: Organization) -> dict:
+    rows = dict(
+        db.execute(
+            select(Ticket.status, func.count()).where(Ticket.org_id == org.id).group_by(Ticket.status)
+        ).all()
+    )
+    ai = rows.get("ai_resolved", 0)
+    handoff = rows.get("handoff", 0)
+    closed = rows.get("closed", 0)
+    total = ai + handoff + closed
     return {
         "total": total,
-        "ai_resolved": resolved,
-        "handoff": total - resolved,
-        "ai_resolution_rate": round(resolved / total, 3) if total else 0.0,
+        "ai_resolved": ai,
+        "open_handoffs": handoff,
+        "closed_by_staff": closed,
+        "ai_resolution_rate": round(ai / total, 3) if total else 0.0,
     }

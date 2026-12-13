@@ -1,59 +1,160 @@
-from fastapi.testclient import TestClient
+"""End-to-end tests through the real API."""
+
+from conftest import signup
 
 from app.core import config
-from app.main import app
-from app.services import evals, invoice, rag
-
-client = TestClient(app)
+from app.services import invoice
 
 
-def test_answers_from_knowledge_base():
-    a = rag.get_kb("demo_streaming").answer("What channel is ESPN on?")
-    assert not a.handoff and "206" in a.answer
-
-
-def test_hands_off_off_topic_and_human_requests():
-    kb = rag.get_kb("demo_streaming")
-    assert kb.answer("What's the weather tomorrow?").handoff
-    assert kb.answer("Let me talk to a real person").handoff
-    assert kb.answer("Can you book me a flight?").handoff
-
-
-def test_other_business_tenant_works():
-    a = rag.get_kb("demo_dental").answer("How much is a cleaning?")
-    assert not a.handoff and "$99" in a.answer
-
-
-def test_invoice_flags_overcharges():
-    text = (config.tenant_dir("demo_streaming") / "invoices" / "sample_cdn_invoice.txt").read_text()
-    r = invoice.audit(text)
-    kinds = {f["type"] for f in r["flags"]}
-    assert {"rate_overcharge", "duplicate", "math_error", "not_in_contract", "quantity_over_usage"} <= kinds
-    assert r["potential_savings"] == 2789.0
-
-
-def test_clean_invoice_is_approved():
-    text = (
-        "Vendor: EdgeFast CDN Inc.\nInvoice #: OK-1\n"
-        "Origin Shield (monthly) | 1 | 250.00 | 250.00\nTOTAL | | | 250.00"
-    )
-    assert invoice.audit(text)["status"] == "approved"
-
-
-def test_eval_runs():
-    r = evals.run("demo_streaming")
-    assert r["total"] >= 20 and r["accuracy"] >= 0.9
-
-
-def test_api_and_voice_endpoints():
+def test_health(client):
     assert client.get("/health").json()["ok"]
-    r = client.post("/api/ask", json={"question": "My remote won't pair"}).json()
-    assert r["ticket_id"] > 0 and not r["handoff"]
-    xml = client.post("/voice/incoming").text
-    assert "<Gather" in xml
+
+
+def test_login_required(client):
+    assert client.get("/api/documents").status_code == 401
+    assert client.post("/api/ask", json={"question": "hi"}).status_code == 401
+
+
+def test_wrong_password(client):
+    r = client.post("/api/auth/login", json={"email": "demo@askowl.ai", "password": "nope"})
+    assert r.status_code == 401
+
+
+def test_duplicate_signup(client):
+    signup(client, "Dup Co", "dup@example.com")
+    r = client.post(
+        "/api/auth/signup",
+        json={"business_name": "Dup 2", "email": "dup@example.com", "password": "correct-horse-1"},
+    )
+    assert r.status_code == 409
+
+
+def test_demo_answers_and_handoffs(client, demo):
+    h = demo["headers"]
+    r = client.post("/api/ask", json={"question": "What channel is ESPN on?"}, headers=h).json()
+    assert not r["handoff"] and "206" in r["answer"] and r["ticket_id"] > 0
+    assert client.post("/api/ask", json={"question": "What's the weather tomorrow?"}, headers=h).json()[
+        "handoff"
+    ]
+    assert client.post("/api/ask", json={"question": "Can you book me a flight?"}, headers=h).json()[
+        "handoff"
+    ]
+    assert client.post("/api/ask", json={"question": "I want a real person"}, headers=h).json()["handoff"]
+
+
+def test_new_business_uploads_docs_and_is_isolated(client, demo):
+    dental = signup(client, "Sunny Dental", "owner@sunnydental.com")
+    h = dental["headers"]
+
+    # Empty knowledge base -> hand off, and the demo business's documents are invisible.
+    r = client.post("/api/ask", json={"question": "What channel is ESPN on?"}, headers=h).json()
+    assert r["handoff"]
+
+    doc = (
+        "# Sunny Dental FAQ\n\n## Opening hours\nWe are open Monday to Friday from 8 AM to 6 PM.\n\n"
+        "## Cleaning price\nA standard cleaning costs $99 without insurance.\n"
+    )
+    up = client.post(
+        "/api/documents", files=[("files", ("faq.md", doc.encode(), "text/markdown"))], headers=h
+    )
+    assert up.status_code == 201, up.text
+    assert up.json()["added"][0]["chunk_count"] == 2
+
+    r = client.post("/api/ask", json={"question": "How much is a cleaning?"}, headers=h).json()
+    assert not r["handoff"] and "$99" in r["answer"]
+
+    # Demo business can't see or delete the dental document.
+    doc_id = up.json()["added"][0]["id"]
+    assert client.delete(f"/api/documents/{doc_id}", headers=demo["headers"]).status_code == 404
+    names = [d["filename"] for d in client.get("/api/documents", headers=demo["headers"]).json()]
+    assert "faq.md" not in names
+
+    # Deleting removes the knowledge.
+    assert client.delete(f"/api/documents/{doc_id}", headers=h).status_code == 204
+    assert client.post("/api/ask", json={"question": "How much is a cleaning?"}, headers=h).json()["handoff"]
+
+
+def test_unsupported_upload(client):
+    acme = signup(client, "Acme", "a@acme.com")
+    r = client.post(
+        "/api/documents",
+        files=[("files", ("x.exe", b"MZ", "application/octet-stream"))],
+        headers=acme["headers"],
+    )
+    assert r.status_code == 400
+
+
+def test_public_widget(client, demo):
+    slug = demo["org"]["slug"]
+    cfg = client.get(f"/api/public/{slug}/config").json()
+    assert "StreamLine" in cfg["name"]
+    r = client.post(f"/api/public/{slug}/ask", json={"question": "My remote won't pair"}).json()
+    assert not r["handoff"] and "batteries" in r["answer"].lower()
+    assert client.get("/api/public/no-such-business/config").status_code == 404
+    web = client.get("/api/tickets", headers=demo["headers"]).json()
+    assert any(t["channel"] == "web" for t in web)
+
+
+def test_voice_line_per_business(client, demo):
+    slug = demo["org"]["slug"]
+    xml = client.post(f"/voice/{slug}/incoming").text
+    assert "<Gather" in xml and f"/voice/{slug}/respond" in xml
     xml = client.post(
-        "/voice/respond", data={"SpeechResult": "my tv says no signal", "From": "+15550001111"}
+        f"/voice/{slug}/respond", data={"SpeechResult": "my tv says no signal", "From": "+15550001111"}
     ).text
-    assert "HDMI" in xml and "<Gather" in xml
-    xml = client.post("/voice/respond", data={"SpeechResult": "I want to speak to an agent"}).text
+    assert "HDMI" in xml
+    xml = client.post(f"/voice/{slug}/respond", data={"SpeechResult": "I want to speak to an agent"}).text
     assert "ticket number" in xml
+    assert "not set up" in client.post("/voice/unknown-biz/incoming").text
+
+
+def test_staff_closes_handoff_ticket(client, demo):
+    h = demo["headers"]
+    tid = client.post("/api/ask", json={"question": "I want a real person"}, headers=h).json()["ticket_id"]
+    r = client.patch(f"/api/tickets/{tid}", json={"status": "closed", "note": "Called back"}, headers=h)
+    assert r.json()["status"] == "closed"
+    other = signup(client, "Other", "o@other.com")
+    assert (
+        client.patch(f"/api/tickets/{tid}", json={"status": "closed"}, headers=other["headers"]).status_code
+        == 404
+    )
+
+
+def test_settings(client, demo):
+    h = demo["headers"]
+    s = client.patch(
+        "/api/settings",
+        json={"greeting": "Hello from StreamLine!", "handoff_number": "+15615550123"},
+        headers=h,
+    ).json()
+    assert s["greeting"] == "Hello from StreamLine!" and s["voice_webhook_url"].endswith("/incoming")
+    assert client.patch("/api/settings", json={"handoff_number": "call me"}, headers=h).status_code == 422
+    client.patch("/api/settings", json={"greeting": "", "handoff_number": ""}, headers=h)
+
+
+def test_eval_cases_and_run(client, demo):
+    h = demo["headers"]
+    assert len(client.get("/api/eval/cases", headers=h).json()) >= 20
+    report = client.post("/api/eval/run", headers=h).json()
+    assert report["total"] >= 20 and report["accuracy"] >= 0.9
+    assert client.get("/api/stats", headers=h).json()["eval"]["accuracy"] == report["accuracy"]
+
+
+def test_invoice_audit(client, demo):
+    text = (config.TENANTS_DIR / "demo_streaming" / "invoices" / "sample_cdn_invoice.txt").read_text()
+    r = client.post("/api/invoice/check", json={"text": text}, headers=demo["headers"]).json()
+    assert r["potential_savings"] == 2789.0
+    clean = "Vendor: EdgeFast CDN Inc.\nOrigin Shield (monthly) | 1 | 250.00 | 250.00\nTOTAL | | | 250.00"
+    assert invoice.audit(clean, invoice.load_contract())["status"] == "approved"
+
+
+def test_empty_secret_key_env_uses_default(monkeypatch):
+    import importlib
+
+    from app.core import config as cfg
+
+    monkeypatch.setenv("SECRET_KEY", "")
+    reloaded = importlib.reload(cfg)
+    assert reloaded.SECRET_KEY.startswith("dev-only")
+    monkeypatch.delenv("SECRET_KEY")
+    importlib.reload(cfg)

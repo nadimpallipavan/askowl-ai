@@ -4,29 +4,46 @@ Development:  uvicorn app.main:app --reload --port 8000   (run inside backend/)
 API docs:     http://localhost:8000/docs
 """
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.router import api_router
 from app.core import config
+from app.db.session import SessionLocal, init_db
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    if config.SEED_DEMO:
+        from app.services.orgs import seed_demo
+
+        with SessionLocal() as db:
+            seed_demo(db)
+    if config.APP_ENV == "production" and config.SECRET_KEY.startswith("dev-only"):
+        raise RuntimeError("Set SECRET_KEY in production.")
+    yield
 
 
 def create_app() -> FastAPI:
     app = FastAPI(
         title=f"{config.BRAND_NAME} API",
-        version="0.2.0",
-        description="RAG assistant, voice receptionist, tickets, evaluations and invoice auditing.",
+        version="0.3.0",
+        description="Multi-business AI assistant: documents, chat widget, voice line, tickets, evals.",
+        lifespan=lifespan,
     )
+    # The widget runs on customers' own websites, so the public endpoints must accept any origin.
+    # Logged-in endpoints use a Bearer token (not cookies), so this does not expose accounts.
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=config.CORS_ORIGINS,
+        allow_origins=["*"],
         allow_methods=["*"],
         allow_headers=["*"],
     )
     app.include_router(api_router)
-
-    # Single-server mode: also serve the frontend at "/" so one command runs the whole demo.
     if config.FRONTEND_DIR.exists():
         app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
     return app

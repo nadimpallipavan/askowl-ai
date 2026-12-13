@@ -58,7 +58,9 @@ Takes 1–2 minutes.
 make dev
 ```
 
-Open **http://localhost:8000** in your browser → the dashboard.
+Open **http://localhost:8000** in your browser:
+- Log in to the demo business: `demo@askowl.ai` / `demo1234`, or
+- Click **Create account** to make your own business and upload your own documents.
 Open **http://localhost:8000/docs** → interactive API documentation (try every endpoint).
 
 Stop the server: press `Control + C` in Terminal.
@@ -97,31 +99,24 @@ make frontend         # dashboard on http://localhost:5173
 ## 5. Try the API from Terminal (server must be running)
 
 ```bash
-# Ask a question
-curl -s -X POST localhost:8000/api/ask \
-  -H "Content-Type: application/json" \
-  -d '{"question": "My TV says no signal"}' | python3 -m json.tool
+# Log in and keep the token
+TOKEN=$(curl -s -X POST localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{"email":"demo@askowl.ai","password":"demo1234"}' | python3 -c "import sys,json; print(json.load(sys.stdin)['token'])")
 
-# Ask something off-topic (should hand off to a human)
-curl -s -X POST localhost:8000/api/ask \
-  -H "Content-Type: application/json" \
-  -d '{"question": "What is the weather tomorrow?"}' | python3 -m json.tool
+# Ask a question as the business owner
+curl -s -X POST localhost:8000/api/ask -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"question": "My TV says no signal"}' | python3 -m json.tool
 
-# Recent tickets
-curl -s localhost:8000/api/tickets | python3 -m json.tool
+# Upload a document
+curl -s -X POST localhost:8000/api/documents -H "Authorization: Bearer $TOKEN" -F "files=@backend/data/tenants/demo_dental/kb/clinic_faq.md" | python3 -m json.tool
 
-# Run the evaluation
-curl -s -X POST localhost:8000/api/eval/run | python3 -m json.tool | head -30
-
-# Audit an invoice file
-curl -s -X POST localhost:8000/api/invoice/upload \
-  -F "file=@backend/data/tenants/demo_streaming/invoices/sample_cdn_invoice.txt" | python3 -m json.tool
+# Ask like a website visitor (no login; uses the business slug)
+curl -s -X POST localhost:8000/api/public/streamline-tv-internet-demo/ask -H "Content-Type: application/json" -d '{"question": "What channel is ESPN on?"}' | python3 -m json.tool
 
 # Simulate a phone call (what Twilio sends)
-curl -s -X POST localhost:8000/voice/respond -d "SpeechResult=my remote won't pair"
-```
+curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/respond -d "SpeechResult=my remote won't pair"
 
----
+# Tickets waiting for staff
+curl -s "localhost:8000/api/tickets?status=handoff" -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
+```
 
 ## 6. Settings (`backend/.env`)
 
@@ -132,32 +127,25 @@ open -e backend/.env       # opens it in TextEdit
 | Setting | Example | What it does |
 |---|---|---|
 | `BRAND_NAME` | `AskOwl AI` | Startup name shown everywhere |
-| `TENANT` | `demo_dental` | Which business to load |
+| `PUBLIC_BASE_URL` | `https://xyz.ngrok.app` | Address shown in widget code and phone webhook |
 | `LLM_PROVIDER` | `anthropic` | Turn on an AI model for natural answers |
 | `ANTHROPIC_API_KEY` | `sk-ant-...` | Your key (never commit it) |
 | `HUMAN_HANDOFF_NUMBER` | `+15615550123` | Phone that rings on handoff |
 
 Restart the server after editing (`Control + C`, then `make dev`).
 
-Switch to the dental clinic demo without editing the file:
-```bash
-cd backend && TENANT=demo_dental .venv/bin/uvicorn app.main:app --reload --port 8000
-```
 
 ---
 
-## 7. Edit the knowledge base
+## 7. Knowledge base
 
-```bash
-open backend/data/tenants/demo_streaming/kb/        # opens the folder in Finder
-```
-Edit any `.md` file, then reload without restarting:
-```bash
-curl -s -X POST localhost:8000/api/reload | python3 -m json.tool
-make eval
-```
+Log in → **Knowledge base** → drag in PDF, Word, Markdown, text, HTML or CSV files.
+Changes apply instantly. Then **Accuracy tests** → **Run all tests**.
 
----
+Start over with an empty database (deletes all accounts on your Mac):
+```bash
+make clean
+```
 
 ## 8. Save your work with Git and GitHub (how companies track code)
 
@@ -197,17 +185,24 @@ make dev                  # tab 1
 ngrok http 8000           # tab 2 → copy the https URL
 ```
 In Twilio: Phone Numbers → your number → **A call comes in** → Webhook →
-`https://YOUR-NGROK-URL/voice/incoming` (HTTP POST). Call your number.
+`https://YOUR-NGROK-URL/voice/<your-business-slug>/incoming` (HTTP POST).
+The exact URL is shown in the app under **Website & phone**. Set `PUBLIC_BASE_URL` in `backend/.env`
+to your ngrok URL so the app shows the right address. Call your number.
 
 ---
 
-## 10. Docker (optional, production-style)
+## 10. Docker with Postgres (production-style)
 
 Install Docker Desktop, then:
 ```bash
-make docker-up        # dashboard http://localhost:5173, API http://localhost:8000
+make docker-up        # app on http://localhost:8000 using a Postgres database
 make docker-down
 ```
+
+## 11. Put it on the internet
+
+See [DEPLOYMENT.md](DEPLOYMENT.md): Render deploys straight from your GitHub repo,
+and your Hostinger domain points to it.
 
 ---
 

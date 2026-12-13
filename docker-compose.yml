@@ -1,17 +1,31 @@
+# Production-like local stack: Postgres + API (which also serves the dashboard and widget).
+# Run: make docker-up  →  http://localhost:8000
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: askowl
+      POSTGRES_PASSWORD: askowl
+      POSTGRES_DB: askowl
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U askowl"]
+      interval: 5s
+      retries: 10
+
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     env_file: ./backend/.env
     environment:
-      CORS_ORIGINS: http://localhost:5173
+      DATABASE_URL: postgresql+psycopg://askowl:askowl@db:5432/askowl
     ports:
       - "8000:8000"
-    volumes:
-      - ./backend/data:/app/data
-
-  frontend:
-    build: ./frontend
-    ports:
-      - "5173:80"
     depends_on:
-      - backend
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

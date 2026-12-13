@@ -1,0 +1,71 @@
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import Current, current
+from app.core import config
+from app.db.models import Chunk, Document
+from app.db.session import get_db
+from app.services import documents, ingest
+
+router = APIRouter(prefix="/api/documents", tags=["knowledge base"])
+
+
+def _doc(d: Document) -> dict:
+    return {
+        "id": d.id,
+        "filename": d.filename,
+        "chars": d.chars,
+        "chunk_count": d.chunk_count,
+        "created_at": d.created_at.isoformat(),
+    }
+
+
+@router.get("")
+def list_documents(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Document).where(Document.org_id == cur.org.id).order_by(Document.id.desc()))
+    return [_doc(d) for d in rows]
+
+
+@router.post("", status_code=201)
+async def upload(
+    files: list[UploadFile] = File(...), cur: Current = Depends(current), db: Session = Depends(get_db)
+):
+    """Upload one or more PDF, Word, Markdown, text, HTML or CSV files."""
+    added, errors = [], []
+    for f in files:
+        data = await f.read()
+        if len(data) > config.MAX_UPLOAD_MB * 1024 * 1024:
+            errors.append({"filename": f.filename, "error": f"File is over {config.MAX_UPLOAD_MB} MB."})
+            continue
+        try:
+            doc = documents.add_document(db, cur.org, f.filename or "upload.txt", data, f.content_type or "")
+            added.append(_doc(doc))
+        except (ingest.UnsupportedFileError, documents.EmptyDocumentError) as e:
+            db.rollback()
+            errors.append({"filename": f.filename, "error": str(e)})
+        except Exception as e:  # corrupt file etc.
+            db.rollback()
+            errors.append(
+                {"filename": f.filename, "error": f"Could not read this file ({type(e).__name__})."}
+            )
+    if not added and errors:
+        raise HTTPException(400, errors[0]["error"])
+    return {"added": added, "errors": errors}
+
+
+@router.get("/{doc_id}/chunks")
+def chunks(doc_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    doc = db.get(Document, doc_id)
+    if not doc or doc.org_id != cur.org.id:
+        raise HTTPException(404, "Document not found.")
+    rows = db.scalars(select(Chunk).where(Chunk.document_id == doc.id).order_by(Chunk.position))
+    return [{"heading": c.heading, "text": c.text} for c in rows]
+
+
+@router.delete("/{doc_id}", status_code=204)
+def delete(doc_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    doc = db.get(Document, doc_id)
+    if not doc or doc.org_id != cur.org.id:
+        raise HTTPException(404, "Document not found.")
+    documents.delete_document(db, cur.org, doc)

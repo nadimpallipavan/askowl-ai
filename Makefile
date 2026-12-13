@@ -22,10 +22,10 @@ env: ## Create backend/.env from the example (won't overwrite)
 	@test -f backend/.env && echo "backend/.env already exists" || (cp backend/.env.example backend/.env && echo "Created backend/.env")
 
 dev: ## Run the whole app (API + dashboard) on http://localhost:8000
-	cd backend && .venv/bin/uvicorn app.main:app --reload --port $(PORT)
+	cd backend && .venv/bin/uvicorn app.main:app --reload --reload-dir app --port $(PORT)
 
 backend: ## Run only the API (docs at http://localhost:8000/docs)
-	cd backend && FRONTEND_DIR=/nonexistent .venv/bin/uvicorn app.main:app --reload --port $(PORT)
+	cd backend && FRONTEND_DIR=/nonexistent .venv/bin/uvicorn app.main:app --reload --reload-dir app --port $(PORT)
 
 frontend: ## Run only the dashboard on http://localhost:5173 (needs `make backend` in another tab)
 	cd frontend && $(PY) -m http.server $(FE_PORT)
@@ -39,13 +39,13 @@ lint: ## Check code style
 format: ## Auto-fix code style
 	cd backend && .venv/bin/ruff check --fix app tests && .venv/bin/ruff format app tests
 
-eval: ## Run the AI evaluation report from the command line
-	cd backend && .venv/bin/python -c "from app.services import evals; r = evals.run(); print({k: v for k, v in r.items() if k != 'rows'})"
+eval: ## Run the demo business accuracy tests from the command line
+	cd backend && .venv/bin/python -c "from app.db.session import init_db, SessionLocal; from app.db.models import Organization; from app.services import evals, orgs; init_db(); db = SessionLocal(); orgs.seed_demo(db); org = db.query(Organization).filter_by(slug='streamline-tv-internet-demo').first(); r = evals.run(db, org); print({k: v for k, v in r.items() if k != 'rows'})"
 
 invoice: ## Audit the sample invoice from the command line
 	cd backend && .venv/bin/python -c "import json; from app.core import config; from app.services import invoice; t = (config.tenant_dir() / 'invoices' / 'sample_cdn_invoice.txt').read_text(); print(json.dumps(invoice.audit(t), indent=2))"
 
-docker-up: ## Run backend + frontend in Docker
+docker-up: ## Run the app with Postgres in Docker
 	docker compose up --build
 
 docker-down: ## Stop Docker containers
@@ -53,4 +53,4 @@ docker-down: ## Stop Docker containers
 
 clean: ## Remove caches, local database and eval results
 	find . -name __pycache__ -prune -exec rm -rf {} + ; rm -rf backend/.pytest_cache backend/.ruff_cache
-	rm -f backend/data/*.db backend/data/eval_results_*.json
+	rm -f backend/data/*.db backend/data/*.sqlite3 backend/data/eval_results_*.json

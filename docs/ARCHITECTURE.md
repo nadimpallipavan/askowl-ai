@@ -1,50 +1,56 @@
 # Architecture
 
-## Request flow
+## Flow
 
 ```
-Caller ──► Twilio ──► /voice/*  ─┐
-                                 ├──► services/rag.py ──► answer or handoff ──► services/tickets.py
-Browser ─► frontend ─► /api/ask ─┘          │
-                                            ├── knowledge base: data/tenants/<tenant>/kb/*.md
-                                            └── services/llm.py (optional Anthropic / OpenAI)
+Website visitor ─► widget.js ─► POST /api/public/{slug}/ask ─┐
+Phone caller ───► Twilio ────► POST /voice/{slug}/respond ───┼─► services/rag.answer(org, question)
+Business owner ─► dashboard ─► POST /api/ask (logged in) ────┘        │
+                                                                       ├─ index built from THIS org's chunks only
+                                                                       ├─ search: embeddings (OpenAI) or TF-IDF keywords
+                                                                       ├─ answer: LLM grounded in sections, or best section
+                                                                       └─ handoff rules ─► services/tickets.create(org, …)
 
-Dashboard ─► /api/eval/run ──► services/evals.py ──► accuracy, made-up answers, cost per call
-Dashboard ─► /api/invoice/* ─► services/invoice.py ─► flags vs data/tenants/<tenant>/contracts/
+Owner uploads PDF/Word/MD/TXT/HTML ─► services/ingest (extract + chunk) ─► services/documents
+                                     ─► chunks (+ embeddings) stored with org_id, org.kb_version += 1
 ```
 
-## Layers (backend)
+## Multi-tenancy (how businesses stay separate)
+- Every row (`documents`, `chunks`, `tickets`, `eval_cases`, `eval_runs`) has `org_id`.
+- Logged-in routes get the org from the token (`api/deps.current`) and filter every query by it.
+  Requests for another org's IDs return 404.
+- Public routes (widget, voice) identify the business by its URL slug and only read that org.
+- The search index is cached per org and rebuilt when `kb_version` changes.
+- Tests in `tests/test_core.py` check isolation for documents, answers and tickets.
 
+## Layers
 | Layer | Folder | Rule |
 |---|---|---|
-| API | `app/api/routes/` | HTTP only: validate input, call a service, return JSON. No business logic. |
-| Schemas | `app/schemas.py` | The contract with the frontend. Change it deliberately. |
-| Services | `app/services/` | Business logic. No FastAPI imports, so it's reusable from scripts and tests. |
-| Config | `app/core/config.py` | All settings from environment variables. No secrets in code. |
-| Data | `data/tenants/` | One folder per customer. Adding a customer needs no code change. |
+| Routes | `app/api/routes/` | HTTP only: validate, call a service, return JSON |
+| Services | `app/services/` | Business logic, no FastAPI imports |
+| Data | `app/db/` | Tables and sessions; SQLite locally, Postgres in production |
+| Config | `app/core/` | Settings from env; password hashing (PBKDF2) and JWT tokens |
 
-## Answer-or-handoff rules (`services/rag.py`)
+## Answer-or-handoff rules
+1. Caller asks for a person or sounds upset → handoff.
+2. Semantic mode: similarity ≥ `EMBEDDING_THRESHOLD`.
+   Keyword mode: similarity ≥ `CONFIDENCE_THRESHOLD` **and** ≥ `MIN_COVERAGE` of the question's key words in the section.
+3. With an LLM: model must answer from the sections or reply `UNKNOWN` → handoff.
 
-An answer is given only when all hold:
-1. The caller didn't ask for a human or sound upset (`wants_human`).
-2. Best section similarity ≥ `CONFIDENCE_THRESHOLD`.
-3. ≥ `MIN_COVERAGE` (60%) of the question's key words appear in that section.
+## Security
+- Passwords: PBKDF2-SHA256, 260k iterations, random salt.
+- Sessions: signed JWT (Bearer header, not cookies), expires after `TOKEN_HOURS`.
+- App refuses to start in production without a real `SECRET_KEY`.
+- Public widget endpoint: per-IP rate limit (`PUBLIC_RATE_LIMIT` per minute).
+- Uploads: size limit and file-type allow-list.
 
-## Frontend
-
-Plain HTML/CSS/JS with no build step, so anyone can open and edit it.
-`assets/js/config.js` decides the API address:
-- served by the backend on :8000 → same origin
-- served by `make frontend` on :5173 → `http://localhost:8000`
-- production → set your API domain
-
-## Scaling path
-
-| Today | Production |
+## Next upgrades
+| Now | Next |
 |---|---|
-| TF-IDF retrieval | Embeddings + pgvector / Qdrant |
-| SQLite tickets | Postgres |
-| One tenant per server (`TENANT`) | Tenant from API key / subdomain |
-| Twilio `<Say>` voices | Deepgram + ElevenLabs via Twilio Media Streams |
-| Static frontend | React/Next.js when the UI grows |
-| `uvicorn` | Docker on AWS ECS / Cloud Run behind a load balancer |
+| Tables created at startup | Alembic migrations |
+| In-memory rate limit | Redis (needed with several server instances) |
+| Embeddings in a JSON column | pgvector index for large knowledge bases |
+| One owner login per business | Team members + roles |
+| Twilio `<Say>` | Streaming voice (Deepgram + ElevenLabs) |
+| Sample contract for invoices | Per-business contracts + LLM extraction |
+| — | Stripe billing |

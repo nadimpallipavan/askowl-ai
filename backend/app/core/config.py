@@ -46,8 +46,34 @@ TOP_K = int(os.getenv("TOP_K", "3"))
 # Voice: number a human agent answers on when the AI hands off (E.164, e.g. +15615550123).
 HUMAN_HANDOFF_NUMBER = os.getenv("HUMAN_HANDOFF_NUMBER", "")
 
-# Storage
-DB_PATH = Path(os.getenv("DB_PATH", str(DATA_DIR / "askowl.db")))
+# Storage. SQLite on your Mac; set DATABASE_URL to Postgres in production
+# (e.g. postgresql+psycopg://user:pass@host:5432/askowl).
+DB_PATH = Path(os.getenv("DB_PATH", str(DATA_DIR / "askowl.sqlite3")))
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+if DATABASE_URL.startswith("postgres://"):  # Render/Heroku style URL
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+
+# Auth. ALWAYS set SECRET_KEY in production (any long random string).
+SECRET_KEY = os.getenv("SECRET_KEY") or ("dev-only-change-me-" + "x" * 32)  # empty in .env = dev default
+TOKEN_HOURS = int(os.getenv("TOKEN_HOURS", "72"))
+
+# Uploads
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "15"))
+
+# Embeddings (semantic search). Used automatically when OPENAI_API_KEY is set.
+EMBEDDINGS_MODEL = os.getenv("EMBEDDINGS_MODEL", "text-embedding-3-small")
+EMBEDDING_THRESHOLD = float(os.getenv("EMBEDDING_THRESHOLD", "0.30"))
+
+# Public widget: max questions per visitor IP per minute.
+PUBLIC_RATE_LIMIT = int(os.getenv("PUBLIC_RATE_LIMIT", "20"))
+
+# Create a demo business + login on first start (demo@askowl.ai / demo1234).
+SEED_DEMO = os.getenv("SEED_DEMO", "true").lower() == "true"
+
+# Public base URL of this server (used to show webhook and widget snippets).
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
 
 # Cost model for the dashboard (edit with the customer's real numbers).
 AI_COST_PER_MINUTE = float(os.getenv("AI_COST_PER_MINUTE", "0.08"))  # telephony + speech + LLM

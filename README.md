@@ -1,78 +1,72 @@
 # AskOwl AI
 
-**AI operations for every business.** One knowledge base powers a 24/7 AI voice receptionist,
-chat support, an invoice auditor, and an evaluation dashboard that proves the AI is accurate.
+**An AI receptionist for any business, trained on its own documents.**
+A business signs up, uploads its FAQs, price lists and policies, and gets:
+
+- a **chat widget** for its website (one line of code),
+- a **phone line** answered by AI (Twilio),
+- **tickets** for everything the AI couldn't handle, for staff to close,
+- **accuracy tests** that prove the AI is right before customers see it,
+- an **invoice auditor** (beta).
+
+Every business's data is fully separated. Works offline with no API keys; plug in Claude/OpenAI for natural answers and meaning-based search.
 
 ![Dashboard](docs/images/dashboard.png)
 
 ## Quick start (macOS / Linux)
 
 ```bash
-make setup    # one time: virtualenv + dependencies + .env
-make dev      # http://localhost:8000  (API docs: /docs)
+make setup
+make dev
 ```
+Open http://localhost:8000 → log in with the demo business `demo@askowl.ai` / `demo1234`, or **Create account** for your own.
 
-Full step-by-step commands: **[docs/TERMINAL_GUIDE.md](docs/TERMINAL_GUIDE.md)**
+- Every command, step by step: **[docs/TERMINAL_GUIDE.md](docs/TERMINAL_GUIDE.md)**
+- Going live on the internet: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**
 
 ## Repository layout
 
 ```
 askowl-ai/
-├── backend/                      Python · FastAPI
+├── backend/                   Python · FastAPI · SQLAlchemy
 │   ├── app/
-│   │   ├── main.py               app factory, CORS, serves frontend in single-server mode
-│   │   ├── schemas.py            request/response models (API contract)
-│   │   ├── core/config.py        settings from environment / .env
+│   │   ├── main.py            app startup (creates tables, seeds demo), serves frontend
+│   │   ├── schemas.py         request/response models
+│   │   ├── core/              settings, password hashing + login tokens
+│   │   ├── db/                database engine + tables (orgs, users, documents, chunks,
+│   │   │                      tickets, eval cases/runs)
 │   │   ├── api/
-│   │   │   ├── router.py         registers all routes
-│   │   │   └── routes/           one file per feature: health, assistant, tickets,
-│   │   │                         evals, invoices, voice
-│   │   └── services/             business logic, no HTTP code
-│   │       ├── rag.py            retrieval + answering + handoff rules
-│   │       ├── llm.py            Anthropic / OpenAI client (optional)
-│   │       ├── voice.py          Twilio call flow
-│   │       ├── tickets.py        SQLite ticket store
-│   │       ├── evals.py          evaluation engine + cost model
-│   │       └── invoice.py        invoice parsing + contract checks
-│   ├── data/tenants/             one folder per customer (knowledge base, tests, contracts)
-│   ├── tests/                    pytest suite
-│   ├── requirements.txt          runtime dependencies
-│   ├── requirements-dev.txt      + pytest, ruff
-│   ├── pyproject.toml            lint + test config
-│   ├── .env.example              settings template
-│   └── Dockerfile
-├── frontend/                     HTML · CSS · JavaScript (no build step)
-│   ├── index.html
-│   ├── assets/css/styles.css
-│   ├── assets/js/config.js       API address per environment
-│   ├── assets/js/api.js          REST client + helpers
-│   ├── assets/js/app.js          dashboard logic
-│   └── Dockerfile                nginx
-├── docs/                         architecture, terminal guide, demo script
-├── scripts/                      helper scripts
-├── .github/workflows/ci.yml      lint + tests on every push
-├── docker-compose.yml            backend + frontend containers
-├── Makefile                      every command (`make help`)
-└── CONTRIBUTING.md               branch, commit and review rules
+│   │   │   ├── deps.py        "who is logged in" for every protected route
+│   │   │   └── routes/        auth, documents, assistant, public (widget), tickets,
+│   │   │                      evals, settings, voice, invoices, health
+│   │   └── services/          business logic: rag, ingest, documents, embeddings, llm,
+│   │                          voice, tickets, evals, orgs, invoice
+│   ├── data/tenants/          sample data used to seed the demo business
+│   └── tests/                 end-to-end API tests
+├── frontend/                  HTML · CSS · JS, no build step
+│   ├── index.html             login/sign-up + business dashboard
+│   ├── assets/                styles and app code
+│   └── widget/                embeddable chat widget + test page
+├── docs/                      terminal guide, deployment, architecture, demo script
+├── render.yaml                one-click deploy (app + Postgres) on Render
+├── docker-compose.yml         Postgres + app locally
+├── Makefile                   every command (`make help`)
+└── .github/workflows/ci.yml   lint + tests on every push
 ```
 
-## Features
+## API overview (full docs at `/docs`)
 
-| Module | Endpoint(s) |
+| Area | Endpoints |
 |---|---|
-| RAG assistant | `POST /api/ask`, `POST /api/reload` |
-| Voice receptionist (Twilio) | `POST /voice/incoming`, `POST /voice/respond` |
-| Tickets & stats | `GET /api/tickets`, `GET /api/stats` |
-| Evaluation | `POST /api/eval/run`, `GET /api/eval/latest` |
-| Invoice audit | `POST /api/invoice/check`, `POST /api/invoice/upload`, `GET /api/invoice/sample` |
-| System | `GET /health`, `GET /api/info` |
-
-Interactive docs for all endpoints: http://localhost:8000/docs
+| Accounts | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` |
+| Knowledge base | `GET/POST /api/documents`, `DELETE /api/documents/{id}` |
+| Assistant | `POST /api/ask` (owner playground) |
+| Website widget | `GET /api/public/{slug}/config`, `POST /api/public/{slug}/ask` |
+| Phone (Twilio) | `POST /voice/{slug}/incoming`, `POST /voice/{slug}/respond` |
+| Tickets | `GET /api/tickets`, `PATCH /api/tickets/{id}`, `GET /api/stats` |
+| Accuracy tests | `GET/POST /api/eval/cases`, `POST /api/eval/run`, `GET /api/eval/latest` |
+| Settings | `GET/PATCH /api/settings` |
+| Invoices (beta) | `POST /api/invoice/check`, `POST /api/invoice/upload` |
 
 ## Docs
-
-- [Terminal guide](docs/TERMINAL_GUIDE.md) — every command, step by step
-- [Architecture](docs/ARCHITECTURE.md) — how the pieces fit and how to scale them
-- [Demo script](docs/DEMO_SCRIPT.md) — 3-minute interview / sales demo
-- [Contributing](CONTRIBUTING.md) — branches, commits, code review
-- [Changelog](CHANGELOG.md)
+[Terminal guide](docs/TERMINAL_GUIDE.md) · [Deployment](docs/DEPLOYMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Demo script](docs/DEMO_SCRIPT.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)

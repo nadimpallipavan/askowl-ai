@@ -1,52 +1,33 @@
-"""RAG brain: load a tenant's documents, split them into chunks, retrieve the best
-matches for a question, and answer only from those chunks.
+"""RAG brain, per business.
 
-Retrieval uses TF-IDF so the demo runs offline with no API keys. Swap in embeddings
-+ a vector DB (pgvector / Qdrant) later without changing the public functions."""
+Each organization has its own index built from its own chunks in the database, so one
+business can never retrieve another's documents. The index is cached and rebuilt when
+the org's documents change (Organization.kb_version).
 
+Search: semantic embeddings when available (OPENAI_API_KEY), otherwise TF-IDF keywords.
+Answer: LLM grounded in the retrieved sections when a key is set, otherwise the best section.
+Handoff: caller asks for a person / sounds upset, low similarity, or weak keyword coverage.
+"""
+
+import json
 import re
 from dataclasses import dataclass, field
-from pathlib import Path
 
+import numpy as np
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core import config
-from app.services import llm
-
-
-@dataclass
-class Chunk:
-    id: int
-    source: str
-    heading: str
-    text: str
-
-
-@dataclass
-class Answer:
-    question: str
-    answer: str
-    confidence: float
-    handoff: bool
-    sources: list = field(default_factory=list)
-    context: str = ""
-
-    def to_dict(self) -> dict:
-        return {
-            "question": self.question,
-            "answer": self.answer,
-            "confidence": round(self.confidence, 3),
-            "handoff": self.handoff,
-            "sources": self.sources,
-        }
-
+from app.db.models import Chunk, Organization
+from app.services import embeddings, llm
 
 HANDOFF_MESSAGE = (
     "I'm not completely sure about that one, so I'll connect you with a member of our team who can help."
 )
-
 HUMAN_REQUEST_MESSAGE = "Of course. I'm connecting you with a member of our team now."
+EMPTY_KB_MESSAGE = "I don't have any information loaded yet, so I'll connect you with a member of our team."
 
 _HUMAN_PATTERNS = re.compile(
     r"\b(human|real person|live person|agent|representative|operator|speak to (someone|somebody|a person)"
@@ -55,23 +36,20 @@ _HUMAN_PATTERNS = re.compile(
     re.I,
 )
 
+SYSTEM_PROMPT = """You are the virtual assistant for {org_name}.
+Answer ONLY with facts from the CONTEXT. Be warm, short and clear, as if speaking on the phone
+(max 4 sentences, or a short numbered list of steps). Never invent prices, policies or times.
+If the CONTEXT does not contain the answer, reply with exactly: UNKNOWN"""
+
 
 def wants_human(text: str) -> bool:
-    """Caller asked for a person, or sounds upset: always hand off."""
     return bool(_HUMAN_PATTERNS.search(text or ""))
-
-
-SYSTEM_PROMPT = """You are {brand}, a friendly customer-support assistant for {tenant_name}.
-Answer ONLY with facts from the CONTEXT. Keep it short and clear, as if speaking on the phone
-(max 4 sentences or a short numbered list of steps).
-If the CONTEXT does not contain the answer, reply with exactly: UNKNOWN"""
 
 
 _TOKEN = re.compile(r"[a-z0-9]+")
 
 
 def _stem(word: str) -> str:
-    """Tiny stemmer so 'costs'/'cost', 'parking'/'park', 'visits'/'visit' match."""
     for suffix in ("ing", "ed", "s"):
         if len(word) > 4 and word.endswith(suffix):
             return word[: -len(suffix)]
@@ -83,84 +61,12 @@ def _analyze(text: str) -> list[str]:
     return tokens + [f"{a} {b}" for a, b in zip(tokens, tokens[1:], strict=False)]
 
 
-def _coverage(question: str, chunk: "Chunk") -> float:
-    """Share of the question's key words found in the matched section. One shared word
-    ('book' in 'book me a flight') is not enough to answer confidently."""
+def _coverage(question: str, heading: str, text: str) -> float:
     q_words = {t for t in _analyze(question) if " " not in t}
     if not q_words:
         return 0.0
-    c_words = {t for t in _analyze(f"{chunk.heading} {chunk.text}") if " " not in t}
+    c_words = {t for t in _analyze(f"{heading} {text}") if " " not in t}
     return len(q_words & c_words) / len(q_words)
-
-
-def _split_markdown(path: Path, start_id: int) -> list[Chunk]:
-    """One chunk per '## ' section, prefixed with the document title for context."""
-    raw = path.read_text(encoding="utf-8")
-    title_match = re.search(r"^# (.+)$", raw, flags=re.M)
-    title = title_match.group(1).strip() if title_match else path.stem
-    sections = re.split(r"^## ", raw, flags=re.M)
-    chunks = []
-    for sec in sections[1:]:
-        heading, _, body = sec.partition("\n")
-        body = body.strip()
-        if body:
-            chunks.append(Chunk(start_id + len(chunks), path.name, f"{title} > {heading.strip()}", body))
-    if not chunks:  # document without sections
-        chunks.append(Chunk(start_id, path.name, title, raw.strip()))
-    return chunks
-
-
-class KnowledgeBase:
-    def __init__(self, tenant: str | None = None):
-        self.tenant = tenant or config.TENANT
-        self.dir = config.tenant_dir(self.tenant) / "kb"
-        self.tenant_name = self._read_tenant_name()
-        self.chunks: list[Chunk] = []
-        self.reload()
-
-    def _read_tenant_name(self) -> str:
-        name_file = config.tenant_dir(self.tenant) / "name.txt"
-        return name_file.read_text().strip() if name_file.exists() else self.tenant
-
-    def reload(self) -> None:
-        self.chunks = []
-        for path in sorted(self.dir.glob("*.md")):
-            self.chunks.extend(_split_markdown(path, len(self.chunks)))
-        if not self.chunks:
-            raise RuntimeError(f"No .md documents found in {self.dir}")
-        corpus = [f"{c.heading}\n{c.heading}\n{c.text}" for c in self.chunks]  # heading weighted x2
-        self.vectorizer = TfidfVectorizer(analyzer=_analyze, sublinear_tf=True)
-        self.matrix = self.vectorizer.fit_transform(corpus)
-
-    def retrieve(self, question: str, k: int | None = None) -> list[tuple[Chunk, float]]:
-        k = k or config.TOP_K
-        scores = cosine_similarity(self.vectorizer.transform([question]), self.matrix)[0]
-        ranked = scores.argsort()[::-1][:k]
-        return [(self.chunks[i], float(scores[i])) for i in ranked]
-
-    def answer(self, question: str) -> Answer:
-        if wants_human(question):
-            return Answer(question, HUMAN_REQUEST_MESSAGE, 1.0, True, [], "")
-        hits = self.retrieve(question)
-        top_score = hits[0][1] if hits else 0.0
-        sources = [{"source": c.source, "section": c.heading, "score": round(s, 3)} for c, s in hits]
-        context = "\n\n".join(f"[{c.heading}]\n{c.text}" for c, _ in hits)
-
-        coverage = _coverage(question, hits[0][0]) if hits else 0.0
-        if top_score < config.CONFIDENCE_THRESHOLD or coverage < config.MIN_COVERAGE:
-            return Answer(question, HANDOFF_MESSAGE, top_score, True, sources, context)
-
-        generated = llm.generate(
-            SYSTEM_PROMPT.format(brand=config.BRAND_NAME, tenant_name=self.tenant_name),
-            f"CONTEXT:\n{context}\n\nQUESTION: {question}",
-        )
-        if generated is not None:
-            if generated.strip().upper().startswith("UNKNOWN"):
-                return Answer(question, HANDOFF_MESSAGE, top_score, True, sources, context)
-            return Answer(question, generated, top_score, False, sources, context)
-
-        # Offline mode: read back the best-matching section, trimmed for the phone.
-        return Answer(question, _extractive(hits[0][0].text), top_score, False, sources, context)
 
 
 def _extractive(text: str, max_chars: int = 600) -> str:
@@ -173,11 +79,122 @@ def _extractive(text: str, max_chars: int = 600) -> str:
     return out.strip() or text[:max_chars]
 
 
-_kb_cache: dict[str, KnowledgeBase] = {}
+@dataclass
+class Hit:
+    chunk_id: int
+    source: str
+    heading: str
+    text: str
+    score: float
 
 
-def get_kb(tenant: str | None = None) -> KnowledgeBase:
-    key = tenant or config.TENANT
-    if key not in _kb_cache:
-        _kb_cache[key] = KnowledgeBase(key)
-    return _kb_cache[key]
+@dataclass
+class Answer:
+    question: str
+    answer: str
+    confidence: float
+    handoff: bool
+    sources: list = field(default_factory=list)
+    context: str = ""
+    mode: str = "keyword"
+
+    def to_dict(self) -> dict:
+        return {
+            "question": self.question,
+            "answer": self.answer,
+            "confidence": round(self.confidence, 3),
+            "handoff": self.handoff,
+            "sources": self.sources,
+            "mode": self.mode,
+        }
+
+
+class OrgIndex:
+    def __init__(self, rows: list[tuple[Chunk, str]]):
+        self.items = [(c.id, src, c.heading, c.text) for c, src in rows]
+        self.vectorizer = None
+        self.matrix = None
+        self.emb = None
+        if not self.items:
+            return
+        corpus = [f"{h}\n{h}\n{t}" for _, _, h, t in self.items]
+        self.vectorizer = TfidfVectorizer(analyzer=_analyze, sublinear_tf=True)
+        self.matrix = self.vectorizer.fit_transform(corpus)
+        vectors = [c.embedding for c, _ in rows]
+        if embeddings.is_enabled() and all(vectors):
+            m = np.array([json.loads(v) for v in vectors], dtype=np.float32)
+            self.emb = m / np.linalg.norm(m, axis=1, keepdims=True)
+
+    def search(self, question: str, k: int) -> tuple[list[Hit], str]:
+        if not self.items:
+            return [], "keyword"
+        mode, scores = "keyword", None
+        if self.emb is not None:
+            q = embeddings.embed([question])
+            if q:
+                qv = np.array(q[0], dtype=np.float32)
+                scores, mode = self.emb @ (qv / np.linalg.norm(qv)), "semantic"
+        if scores is None:
+            scores = cosine_similarity(self.vectorizer.transform([question]), self.matrix)[0]
+        ranked = np.argsort(scores)[::-1][:k]
+        hits = []
+        for i in ranked:
+            cid, src, heading, text = self.items[i]
+            hits.append(Hit(cid, src, heading, text, float(scores[i])))
+        return hits, mode
+
+
+_cache: dict[int, tuple[int, bool, OrgIndex]] = {}
+
+
+def get_index(db: Session, org: Organization) -> OrgIndex:
+    key = (org.kb_version, embeddings.is_enabled())
+    cached = _cache.get(org.id)
+    if cached and (cached[0], cached[1]) == key:
+        return cached[2]
+    from app.db.models import Document
+
+    rows = db.execute(
+        select(Chunk, Document.filename)
+        .join(Document, Chunk.document_id == Document.id)
+        .where(Chunk.org_id == org.id)
+        .order_by(Chunk.document_id, Chunk.position)
+    ).all()
+    index = OrgIndex([(c, f) for c, f in rows])
+    _cache[org.id] = (key[0], key[1], index)
+    return index
+
+
+def answer(db: Session, org: Organization, question: str) -> Answer:
+    question = question.strip()
+    if wants_human(question):
+        return Answer(question, HUMAN_REQUEST_MESSAGE, 1.0, True)
+
+    index = get_index(db, org)
+    hits, mode = index.search(question, config.TOP_K)
+    if not hits:
+        return Answer(question, EMPTY_KB_MESSAGE, 0.0, True, mode=mode)
+
+    top = hits[0]
+    sources = [{"source": h.source, "section": h.heading, "score": round(h.score, 3)} for h in hits]
+    context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
+
+    if mode == "semantic":
+        confident = top.score >= config.EMBEDDING_THRESHOLD
+    else:
+        confident = (
+            top.score >= config.CONFIDENCE_THRESHOLD
+            and _coverage(question, top.heading, top.text) >= config.MIN_COVERAGE
+        )
+    if not confident:
+        return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
+
+    generated = llm.generate(
+        SYSTEM_PROMPT.format(org_name=org.name),
+        f"CONTEXT:\n{context}\n\nQUESTION: {question}",
+    )
+    if generated is not None:
+        if generated.strip().upper().startswith("UNKNOWN"):
+            return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
+        return Answer(question, generated, top.score, False, sources, context, mode)
+    return Answer(question, _extractive(top.text), top.score, False, sources, context, mode)
