@@ -216,3 +216,26 @@ def test_insights_and_quick_answer_close_the_gap(client):
     # Other businesses can't read this business's insights
     other = signup(client, "Other Gap", "o@othergap.com")
     assert client.get("/api/analytics", headers=other["headers"]).json()["total"] == 0
+
+
+def test_stale_gap_is_flagged_when_documents_now_answer_it(client):
+    shop = signup(client, "Stale Shop", "owner@staleshop.com")
+    h = shop["headers"]
+    client.post("/api/ask", json={"question": "What is the minimum order amount?"}, headers=h)  # empty KB
+    gap = client.get("/api/analytics", headers=h).json()["knowledge_gaps"][0]
+    assert gap["open"] == 1 and gap["answerable_now"] is False
+
+    doc = "# Stale Shop FAQ\n\n## Minimum order\nThe minimum order amount is Rs. 5,000.\n"
+    client.post("/api/documents", files=[("files", ("faq.md", doc.encode(), "text/markdown"))], headers=h)
+    gap = client.get("/api/analytics", headers=h).json()["knowledge_gaps"][0]
+    assert gap["answerable_now"] is True
+
+    r = client.post("/api/tickets/close-question", json={"question": gap["question"]}, headers=h).json()
+    assert r["tickets_closed"] == 1
+    gap = client.get("/api/analytics", headers=h).json()["knowledge_gaps"][0]
+    assert gap["open"] == 0 and gap["answerable_now"] is False
+    other = signup(client, "Stale Other", "o@staleother.com")
+    r = client.post(
+        "/api/tickets/close-question", json={"question": gap["question"]}, headers=other["headers"]
+    )
+    assert r.json()["tickets_closed"] == 0

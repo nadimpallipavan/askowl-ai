@@ -84,6 +84,7 @@ tr:last-child td { border-bottom:0 }
 #chart .axis { font-size:10px; fill:var(--muted) }
 .gap { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:10px }
 .gap-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start }
+.gap-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:flex-end }
 .gap textarea { margin-top:10px; min-height:70px }
 .empty { text-align:center; padding:24px; color:var(--muted) }
 

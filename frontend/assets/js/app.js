@@ -70,7 +70,7 @@ async function refreshBadge() {
     $("openBadge").textContent = n;
     $("openBadge").classList.toggle("hidden", !n);
     const a = await api("/api/analytics?days=30");
-    const g = a.knowledge_gaps.filter(x => x.open).length;
+    const g = a.knowledge_gaps.filter(x => x.open && !x.answerable_now).length;
     $("gapBadge").textContent = g;
     $("gapBadge").classList.toggle("hidden", !g);
   } catch {}
@@ -129,7 +129,7 @@ loaders.insights = async () => {
   $("i-channels").textContent = Object.entries(a.channels).map(([k, v]) => `${v} ${k}`).join(" · ") || "no conversations yet";
   $("i-res").textContent = a.total ? pct(a.ai_resolution_rate) : "–";
   $("i-res-sub").textContent = a.total ? `${a.ai_resolved} of ${a.total}` : " ";
-  const open = a.knowledge_gaps.filter(g => g.open).length;
+  const open = a.knowledge_gaps.filter(g => g.open && !g.answerable_now).length;
   $("i-gaps").textContent = open;
   $("i-saved").textContent = usd(a.estimated_savings);
   $("i-saved-sub").textContent = `${usd(a.cost.human_cost_per_call)} human vs ${usd(a.cost.ai_cost_per_call)} AI per call`;
@@ -139,7 +139,10 @@ loaders.insights = async () => {
     <div class="gap" data-gap="${i}">
       <div class="gap-head"><div><b>${esc(g.question)}</b>
         <div class="reply">Asked ${g.count}× · last ${when(g.last_seen)}</div></div>
-        ${g.open ? `<button class="ghost" data-answer="${i}">Answer this</button>` : `<span class="tag ok">Answered</span>`}</div>
+        ${!g.open ? `<span class="tag ok">Answered</span>`
+          : g.answerable_now ? `<div class="gap-actions"><span class="tag ok">Your documents now answer this</span>
+              <button class="ghost" data-closeq="${i}">Close ${g.open} ticket${g.open > 1 ? "s" : ""}</button></div>`
+          : `<button class="ghost" data-answer="${i}">Answer this</button>`}</div>
       <form class="hidden" data-answer-form="${i}">
         <textarea name="answer" placeholder="Write the answer your customers should get…" maxlength="5000"></textarea>
         <div class="row"><button class="primary">Save answer</button><button type="button" class="link" data-cancel="${i}">Cancel</button>
@@ -155,7 +158,18 @@ loaders.insights = async () => {
   refreshBadge();
 };
 
-$("gaps").addEventListener("click", (e) => {
+$("gaps").addEventListener("click", async (e) => {
+  const closeq = e.target.closest("[data-closeq]");
+  if (closeq) {
+    closeq.disabled = true;
+    try {
+      const question = JSON.parse($("gaps").dataset.questions)[closeq.dataset.closeq];
+      const r = await api("/api/tickets/close-question", {method: "POST", json: {question}});
+      toast(`${r.tickets_closed} ticket(s) closed.`);
+      loaders.insights();
+    } catch (ex) { toast(ex.message); closeq.disabled = false; }
+    return;
+  }
   const open = e.target.closest("[data-answer]"), cancel = e.target.closest("[data-cancel]");
   if (open) { const f = document.querySelector(`[data-answer-form="${open.dataset.answer}"]`); f.classList.remove("hidden"); f.answer.focus(); open.classList.add("hidden"); }
   if (cancel) { const i = cancel.dataset.cancel; document.querySelector(`[data-answer-form="${i}"]`).classList.add("hidden"); document.querySelector(`[data-answer="${i}"]`).classList.remove("hidden"); }

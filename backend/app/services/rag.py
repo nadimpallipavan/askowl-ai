@@ -187,6 +187,25 @@ def get_index(db: Session, org: Organization) -> OrgIndex:
     return index
 
 
+def _confident(index: OrgIndex, question: str, top: Hit, mode: str) -> bool:
+    if mode == "semantic":
+        return top.score >= config.EMBEDDING_THRESHOLD
+    return (
+        top.score >= config.CONFIDENCE_THRESHOLD
+        and index.coverage(question, top.heading, top.text) >= config.MIN_COVERAGE
+    )
+
+
+def can_answer(db: Session, org: Organization, question: str) -> bool:
+    """Would the current documents answer this question? Retrieval check only (no LLM call),
+    so it is cheap enough to run for every open knowledge gap."""
+    if wants_human(question):
+        return False
+    index = get_index(db, org)
+    hits, mode = index.search(question, 1)
+    return bool(hits) and _confident(index, question, hits[0], mode)
+
+
 def answer(db: Session, org: Organization, question: str) -> Answer:
     question = question.strip()
     if wants_human(question):
@@ -201,14 +220,7 @@ def answer(db: Session, org: Organization, question: str) -> Answer:
     sources = [{"source": h.source, "section": h.heading, "score": round(h.score, 3)} for h in hits]
     context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
 
-    if mode == "semantic":
-        confident = top.score >= config.EMBEDDING_THRESHOLD
-    else:
-        confident = (
-            top.score >= config.CONFIDENCE_THRESHOLD
-            and index.coverage(question, top.heading, top.text) >= config.MIN_COVERAGE
-        )
-    if not confident:
+    if not _confident(index, question, top, mode):
         return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
 
     generated = llm.generate(

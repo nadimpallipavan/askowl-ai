@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1 — 2026-12-13
+- Insights re-checks open knowledge gaps against the current documents. Gaps the documents now
+  cover show "Your documents now answer this" with a one-click "Close tickets" button, and no
+  longer count as questions to answer. API: `POST /api/tickets/close-question`.
+
 ## 0.5.0 — 2026-12-13 — Insights
 - New Insights screen: conversations per day (AI vs team), channels, estimated cost saved.
 - Knowledge gaps: unanswered questions grouped and ranked; "Answer this" saves the answer to the

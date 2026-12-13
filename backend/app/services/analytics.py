@@ -55,8 +55,11 @@ def build(db: Session, org: Organization, days: int = 30) -> dict:
         if _aware(t.created_at) >= _aware(g["last_seen"]):
             g["last_seen"], g["question"] = t.created_at, t.question
     gap_list = sorted(gaps.values(), key=lambda g: (-g["count"], -_aware(g["last_seen"]).timestamp()))
+    gap_list = gap_list[:25]
     for g in gap_list:
         g["last_seen"] = _aware(g["last_seen"]).isoformat()
+        # Documents may have been updated since: flag gaps they now cover
+        g["answerable_now"] = bool(g["open"]) and rag.can_answer(db, org, g["question"])
 
     # Which document sections answer the most questions
     sections = Counter()
@@ -79,6 +82,6 @@ def build(db: Session, org: Organization, days: int = 30) -> dict:
         "cost": cost,
         "series": series,
         "channels": dict(channels),
-        "knowledge_gaps": gap_list[:25],
+        "knowledge_gaps": gap_list,
         "top_sections": [{"section": s, "source": f, "count": n} for (s, f), n in sections.most_common(10)],
     }
