@@ -57,6 +57,14 @@ elif DATABASE_URL.startswith("postgresql://"):
 # Auth. ALWAYS set SECRET_KEY in production (any long random string).
 SECRET_KEY = os.getenv("SECRET_KEY") or ("dev-only-change-me-" + "x" * 32)  # empty in .env = dev default
 HANDOFF_ALERTS_PER_HOUR = int(os.getenv("HANDOFF_ALERTS_PER_HOUR", "10"))  # per business, protects email limits
+
+# Webhooks: AskOwl sends handoffs and bookings to addresses a business adds (Zapier, Make, Slack, a CRM).
+WEBHOOKS_PER_BUSINESS = int(os.getenv("WEBHOOKS_PER_BUSINESS", "5"))
+WEBHOOK_TIMEOUT_SECONDS = float(os.getenv("WEBHOOK_TIMEOUT_SECONDS", "10"))
+WEBHOOK_EVENTS_PER_HOUR = int(os.getenv("WEBHOOK_EVENTS_PER_HOUR", "500"))  # per business
+WEBHOOK_DISABLE_AFTER = int(os.getenv("WEBHOOK_DISABLE_AFTER", "15"))  # failed deliveries in a row
+# Only for local testing: allow http:// and private network addresses. Never true in production.
+WEBHOOK_ALLOW_PRIVATE = os.getenv("WEBHOOK_ALLOW_PRIVATE", "false").lower() == "true"
 RESET_MINUTES = int(os.getenv("RESET_MINUTES", "60"))  # "forgot password" links stop working after this
 INVITE_DAYS = int(os.getenv("INVITE_DAYS", "7"))  # invite links stop working after this
 TOKEN_HOURS = int(os.getenv("TOKEN_HOURS", "72"))

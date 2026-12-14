@@ -51,6 +51,16 @@ Meaning vectors are stored per section as `model|base64 float32` (`chunks.semant
 at upload or on first use, and recalculated if the model changes. About 430 MB of memory and
 ~0.2 s per question per server process.
 
+## Webhooks (Connections page)
+`services/webhooks.emit()` is called after tickets and appointments change (handoff.created, handoff.updated,
+appointment.booked, appointment.cancelled). It builds the event once and queues one send per subscribed
+connection in a background pool, so requests never wait. Each send: https + public-address check (again at
+send time), signed body (`X-AskOwl-Signature: t=..,v1=HMAC-SHA256(secret, "t.body")`), no redirects,
+10 s timeout, retries after 5 s and 30 s on timeouts/5xx/408/429, result stored (last 50 per connection),
+paused after 15 failures in a row. Slack/Discord addresses get `{"text"}`/`{"content"}` messages.
+Known limits: retries waiting in memory are lost on restart; a DNS answer could change between the
+address check and the connection (a dedicated egress proxy would close that gap at scale).
+
 ## Security
 - Passwords: PBKDF2-SHA256, 260k iterations, random salt.
 - Sessions: signed JWT (Bearer header, not cookies), expires after `TOKEN_HOURS`.

@@ -46,7 +46,7 @@ function showAuth() {
 const loaders = {};
 let current = "overview";
 
-const ADMIN_VIEWS = new Set(["research", "install", "invoices", "team", "settings"]);  // appointments: everyone
+const ADMIN_VIEWS = new Set(["research", "install", "connections", "invoices", "team", "settings"]);  // appointments: everyone
 const isAgent = () => session.get()?.user?.role === "agent";
 
 function go(view) {
@@ -707,6 +707,114 @@ document.addEventListener("click", async e => {
       await api(`/api/team/invites/${cx.dataset.cancelinv}`, {method: "DELETE"}); toast("Invite cancelled"); loaders.team();
     }
   } catch (ex) { toast(ex.message); }
+});
+
+// ---------------- Connections (webhooks) ----------------
+const HOOK_STYLE = {slack: "Slack", discord: "Discord", json: "Any tool"};
+const HOOK_EVENT_NAMES = {
+  "handoff.created": "New handoff", "handoff.updated": "Handoff changed",
+  "appointment.booked": "Appointment booked", "appointment.cancelled": "Appointment cancelled", "test": "Test",
+};
+const hookResult = d => !d ? `<span class="muted">Nothing sent yet</span>`
+  : d.ok ? `<span class="tag ok">Delivered</span> <span class="muted small">${esc(HOOK_EVENT_NAMES[d.event] || d.event)} · ${when(d.at)}</span>`
+  : `<span class="tag bad">Failed</span> <span class="small">${esc(d.error)}</span> <span class="muted small">${esc(HOOK_EVENT_NAMES[d.event] || d.event)} · ${when(d.at)}</span>`;
+
+loaders.connections = async () => {
+  const r = await api("/api/webhooks");
+  const box = $("hookEvents");
+  if (!box.dataset.ready) {
+    box.innerHTML = `<legend>Send these events</legend>` + r.events.map((e, i) =>
+      `<label class="check"><input type="checkbox" name="events" value="${esc(e.name)}" ${i < 3 ? "checked" : ""}>
+        <span><b>${esc(HOOK_EVENT_NAMES[e.name] || e.name)}</b> <span class="muted small">${esc(e.description)}</span></span></label>`).join("");
+    box.dataset.ready = "1";
+  }
+  $("hookAdd").disabled = r.webhooks.length >= r.limit;
+  $("hookErr").textContent = r.webhooks.length >= r.limit ? `You have the maximum of ${r.limit} connections.` : "";
+  $("hookSample").textContent = JSON.stringify({
+    id: "evt_8f2c…", event: "handoff.created", created_at: "2026-12-14T15:04:05+00:00",
+    summary: "Ticket #42: Ana Diaz (ana@example.com) needs a person. Question: “Do you take walk-ins?”",
+    business: {id: 3, name: session.get().org.name, slug: session.get().org.slug},
+    data: {id: 42, channel: "web", question: "Do you take walk-ins?", contact_name: "Ana Diaz", contact: "ana@example.com",
+           status: "handoff", assigned_to: "", change: "created", link: "https://…/app/#tickets"},
+  }, null, 2);
+  $("hookList").innerHTML = r.webhooks.map(w => `
+    <div class="card" data-hook="${w.id}">
+      <div class="hook-head">
+        <h2>${esc(w.description || (w.style === "json" ? "Connection" : HOOK_STYLE[w.style] + " connection"))}
+          ${w.active ? `<span class="tag ok">On</span>` : `<span class="tag warn">Paused</span>`}
+          <span class="pill">${HOOK_STYLE[w.style]}</span></h2>
+      </div>
+      <div class="hook-url">${esc(w.url)}</div>
+      ${w.disabled_reason ? `<p class="err small">${esc(w.disabled_reason)} Fix the address or the receiving tool, then turn it back on.</p>` : ""}
+      <p class="small">Sends: ${w.events.map(e => esc(HOOK_EVENT_NAMES[e] || e)).join(", ")}</p>
+      <p class="small">Last send: ${hookResult(w.last)}</p>
+      <div class="row wrap">
+        <button class="ghost" data-hooktest="${w.id}">Send test</button>
+        <button class="ghost" data-hooktoggle="${w.id}" data-on="${w.active}">${w.active ? "Pause" : "Turn on"}</button>
+        <button class="ghost" data-hooklog="${w.id}">Recent sends</button>
+        <button class="ghost" data-hooksecret="${w.id}">Show secret</button>
+        <button class="danger" data-hookdel="${w.id}">Remove</button>
+      </div>
+      <div class="hidden mt-s" data-secretbox="${w.id}">
+        <p class="small">Signing secret (for developers checking <code>X-AskOwl-Signature</code>):
+          <span class="hook-secret">${esc(w.secret)}</span>
+          <button class="link" data-hooknewsecret="${w.id}">Make a new secret</button></p>
+      </div>
+      <div class="hidden mt-s" data-logbox="${w.id}"></div>
+    </div>`).join("") || `<div class="card empty muted">No connections yet. Add an address above.</div>`;
+};
+
+async function addHook(e) {
+  e.preventDefault();
+  const f = e.target, err = $("hookErr");
+  const events = [...f.querySelectorAll('input[name="events"]:checked')].map(x => x.value);
+  err.textContent = "";
+  if (!/^https?:\/\/\S+$/.test(f.url.value.trim())) return (err.textContent = "Paste the address, starting with https://");
+  if (!events.length) return (err.textContent = "Pick at least one event to send.");
+  $("hookAdd").disabled = true;
+  try {
+    await api("/api/webhooks", {method: "POST", json: {url: f.url.value.trim(), description: f.description.value, events}});
+    f.url.value = ""; f.description.value = "";
+    toast("Connection added. Press “Send test” to try it.");
+    await loaders.connections();
+  } catch (ex) { err.textContent = ex.message; $("hookAdd").disabled = false; }
+}
+$("hookForm").onsubmit = addHook;
+
+$("hookList").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  try {
+    if (d.hooktest) {
+      b.disabled = true; b.textContent = "Sending…";
+      const r = await api(`/api/webhooks/${d.hooktest}/test`, {method: "POST"});
+      toast(r.ok ? `Test delivered (answer ${r.status_code}).` : `Test failed: ${r.error}`);
+      await loaders.connections();
+    } else if (d.hooktoggle) {
+      await api(`/api/webhooks/${d.hooktoggle}`, {method: "PATCH", json: {active: d.on !== "true"}});
+      toast(d.on === "true" ? "Paused" : "Turned on"); await loaders.connections();
+    } else if (d.hooksecret) {
+      const box = document.querySelector(`[data-secretbox="${d.hooksecret}"]`);
+      box.classList.toggle("hidden"); b.textContent = box.classList.contains("hidden") ? "Show secret" : "Hide secret";
+    } else if (d.hooknewsecret) {
+      if (!confirm("Make a new secret? Anything checking the old one will start rejecting AskOwl's requests until you update it.")) return;
+      await api(`/api/webhooks/${d.hooknewsecret}/secret`, {method: "POST"});
+      toast("New secret made"); await loaders.connections();
+      document.querySelector(`[data-secretbox="${d.hooknewsecret}"]`)?.classList.remove("hidden");
+    } else if (d.hooklog) {
+      const box = document.querySelector(`[data-logbox="${d.hooklog}"]`);
+      if (!box.classList.contains("hidden")) return box.classList.add("hidden");
+      const rows = await api(`/api/webhooks/${d.hooklog}/deliveries`);
+      box.innerHTML = rows.length ? `<table><thead><tr><th>Time</th><th>Event</th><th>Result</th><th>Tries</th></tr></thead><tbody>${rows.map(x =>
+        `<tr><td class="small">${when(x.at)}</td><td>${esc(HOOK_EVENT_NAMES[x.event] || x.event)}</td>
+          <td>${x.ok ? `<span class="tag ok">${x.status_code}</span>` : `<span class="tag bad">${x.status_code || "–"}</span> <span class="small">${esc(x.error)}</span>`}</td>
+          <td>${x.attempts}</td></tr>`).join("")}</tbody></table>` : `<p class="muted small">Nothing sent yet.</p>`;
+      box.classList.remove("hidden");
+    } else if (d.hookdel) {
+      if (!confirm("Remove this connection? AskOwl will stop sending to it.")) return;
+      await api(`/api/webhooks/${d.hookdel}`, {method: "DELETE"}); toast("Removed"); await loaders.connections();
+    }
+  } catch (ex) { toast(ex.message); await loaders.connections().catch(() => {}); }
 });
 
 // ---------------- My account ----------------

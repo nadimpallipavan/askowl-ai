@@ -17,6 +17,7 @@ from app.api.routes import (
     team,
     tickets,
     voice,
+    webhooks,
 )
 
 api_router = APIRouter()
@@ -35,6 +36,7 @@ modules = (
     invoices,
     team,
     voice,
+    webhooks,
 )
 for module in modules:
     api_router.include_router(module.router)

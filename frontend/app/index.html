@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AskOwl AI</title>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.13.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.15.0">
 </head>
 <body>
 
@@ -87,6 +87,7 @@
       <a data-view="appointments">Appointments</a>
       <a data-view="evals">Accuracy tests</a>
       <a data-view="install" class="admin-only">Website &amp; phone</a>
+      <a data-view="connections" class="admin-only">Connections</a>
       <a data-view="invoices" class="admin-only">Invoice audit</a>
       <a data-view="team" class="admin-only">Team</a>
       <a data-view="settings" class="admin-only">Settings</a>
@@ -301,6 +302,45 @@
       </div>
     </div>
 
+    <!-- Connections (webhooks) -->
+    <div class="view hidden" data-view="connections">
+      <h1>Connections</h1>
+      <div class="card">
+        <h2>Send handoffs and bookings to your other tools</h2>
+        <p class="muted">When something happens, AskOwl sends it straight away to an address you add here.
+          Use it to post new handoffs in a Slack channel, add bookings to your CRM or a Google Sheet with Zapier or Make,
+          or feed your own system.</p>
+        <form id="hookForm" class="stack" novalidate>
+          <label>Address (webhook URL)
+            <input name="url" type="url" placeholder="https://hooks.zapier.com/hooks/catch/…" autocomplete="off"></label>
+          <label>Name (optional)
+            <input name="description" maxlength="100" placeholder="e.g. Slack #front-desk"></label>
+          <fieldset class="events" id="hookEvents"><legend>Send these events</legend></fieldset>
+          <div class="row"><button class="primary" id="hookAdd">Add connection</button></div>
+        </form>
+        <div id="hookErr" class="err"></div>
+      </div>
+      <div id="hookList"></div>
+      <div class="card">
+        <h2>How to get an address</h2>
+        <ul class="howto">
+          <li><b>Slack:</b> create an app at api.slack.com/apps, turn on <i>Incoming Webhooks</i>, add one for your channel and paste the address. AskOwl sends a short message.</li>
+          <li><b>Discord:</b> channel settings → Integrations → Webhooks → New webhook → Copy webhook URL.</li>
+          <li><b>Zapier:</b> new Zap → trigger <i>Webhooks by Zapier</i> → <i>Catch Hook</i> → copy the address, then press <b>Send test</b> here so Zapier sees the fields.</li>
+          <li><b>Make:</b> new scenario → <i>Webhooks</i> → <i>Custom webhook</i> → copy the address.</li>
+        </ul>
+        <details>
+          <summary>For developers: what AskOwl sends</summary>
+          <p class="small">A <code>POST</code> with JSON, retried twice (after 5 and 30 seconds) if your server doesn't answer
+            or answers with an error 5xx. Answer with any 2xx code. The same <code>id</code> is used on retries, so you can ignore repeats.</p>
+          <pre id="hookSample"></pre>
+          <p class="small">Check that it came from AskOwl: the <code>X-AskOwl-Signature</code> header is
+            <code>t=&lt;unix time&gt;,v1=&lt;signature&gt;</code>, where the signature is the hex HMAC-SHA256 of
+            <code>&lt;t&gt;.&lt;raw body&gt;</code> using the connection's secret. Reject requests older than 5 minutes.</p>
+        </details>
+      </div>
+    </div>
+
     <!-- Team -->
     <div class="view hidden" data-view="team">
       <h1>Team</h1>
@@ -464,6 +504,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.13.0"></script>
+<script src="/assets/js/app.js?v=0.15.0"></script>
 </body>
 </html>

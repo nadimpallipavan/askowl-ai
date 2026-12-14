@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.15.0 — 2026-12-14 — Connections (webhooks)
+- New Connections page (admins): add an address and AskOwl sends events to it the moment they happen:
+  new handoff, handoff changed (contact details left, assigned, closed, reopened), appointment booked,
+  appointment cancelled. Works with Zapier, Make, Slack, Discord or the business's own system.
+- Slack and Discord addresses are recognised and get a short readable message; everything else gets
+  JSON with a one-line `summary` plus the full details.
+- Each request is signed (`X-AskOwl-Signature`, HMAC-SHA256 with the connection's secret); secrets can
+  be renewed. Send test button, last-send status and the last 50 sends with results.
+- Safe sending: https only, public internet addresses only (checked when saved and before each send),
+  redirects not followed, 10-second timeout. Failed sends are retried after 5 and 30 seconds; a
+  connection is paused after 15 failures in a row and can be turned back on. Up to 5 per business.
+- Sending happens in the background, so customers and the team never wait for it.
+
 ## 0.14.0 — 2026-12-14 — Answers reworded questions (meaning-based search)
 - Questions are now matched by meaning as well as by keywords, on the server itself: no API key and
   no cost per question. "Do you do hygiene visits?" finds the section about cleanings.

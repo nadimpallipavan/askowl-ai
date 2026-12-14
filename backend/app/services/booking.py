@@ -249,15 +249,25 @@ def book(
     from app.services import notifications
 
     notifications.dispatch_booking(appt.id)
+    _webhook(db, appt, org, "appointment.booked")
     return appt
+
+
+def _webhook(db: Session, appt: Appointment, org: Organization, event: str) -> None:
+    from app.services import webhooks
+
+    webhooks.emit(db, org.id, event, webhooks.appointment_data(appt, org))
 
 
 def cancel(db: Session, org: Organization, appt_id: int) -> Appointment:
     appt = db.get(Appointment, appt_id)
     if not appt or appt.org_id != org.id:
         raise LookupError
+    was_booked = appt.status == "booked"
     appt.status = "cancelled"
     db.commit()
+    if was_booked:
+        _webhook(db, appt, org, "appointment.cancelled")
     return appt
 
 

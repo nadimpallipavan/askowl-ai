@@ -40,7 +40,15 @@ def create(db: Session, org: Organization, answer: Answer, channel: str, caller:
         from app.services import notifications
 
         notifications.dispatch(t.id)  # email the team in the background
+        _webhook(db, t, "handoff.created", "created")
     return t
+
+
+def _webhook(db: Session, t: Ticket, event: str, change: str, user: User | None = None) -> None:
+    from app.services import webhooks
+
+    by = (user.name or user.email) if user else ""
+    webhooks.emit(db, t.org_id, event, webhooks.ticket_data(db, t, change, by))
 
 
 def contact_key(ticket_id: int) -> str:
@@ -75,6 +83,7 @@ def add_contact(db: Session, org: Organization, ticket_id: int, key: str, name: 
     t.contact_name, t.contact = name, contact
     _event(db, t, "contact", f"{name} · {contact}" if name else contact)
     db.commit()
+    _webhook(db, t, "handoff.updated", "contact")
     return t
 
 
@@ -96,6 +105,7 @@ def assign(db: Session, actor: User, t: Ticket, user_id: int | None) -> Ticket:
     t.assigned_to_id = member.id if member else None
     _event(db, t, "assigned", (member.name or member.email) if member else "", actor)
     db.commit()
+    _webhook(db, t, "handoff.updated", "assigned", actor)
     return t
 
 
@@ -109,7 +119,8 @@ def add_note(db: Session, actor: User, t: Ticket, body: str) -> Ticket:
 
 
 def set_status(db: Session, actor: User, t: Ticket, status: str, note: str = "") -> Ticket:
-    if t.status != status:
+    changed = t.status != status
+    if changed:
         _event(db, t, "closed" if status == "closed" else "reopened", note.strip()[:2000], actor)
     elif note.strip():
         _event(db, t, "note", note.strip()[:2000], actor)
@@ -117,6 +128,8 @@ def set_status(db: Session, actor: User, t: Ticket, status: str, note: str = "")
     if note.strip():
         t.note = note.strip()[:2000]
     db.commit()
+    if changed and status in ("closed", "handoff"):
+        _webhook(db, t, "handoff.updated", "closed" if status == "closed" else "reopened", actor)
     return t
 
 

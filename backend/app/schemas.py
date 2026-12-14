@@ -154,3 +154,16 @@ class BookIn(BaseModel):
 
 class StaffBookIn(BookIn):
     outside_hours: bool = False  # staff may book outside opening hours (no overlap allowed)
+
+
+class WebhookIn(BaseModel):
+    url: str = Field(..., min_length=8, max_length=500)
+    events: list[str] = Field(..., min_length=1, max_length=10)
+    description: str = Field("", max_length=100)
+
+
+class WebhookUpdate(BaseModel):
+    url: str | None = Field(None, min_length=8, max_length=500)
+    events: list[str] | None = Field(None, min_length=1, max_length=10)
+    description: str | None = Field(None, max_length=100)
+    active: bool | None = None
