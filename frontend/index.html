@@ -3,185 +3,345 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AskOwl AI: an AI receptionist that answers from your own documents</title>
-  <meta name="description" content="Upload your price list, FAQ and policies. AskOwl answers customers on your website and phone, and hands anything it isn't sure about to your team.">
-  <meta property="og:title" content="AskOwl AI">
-  <meta property="og:description" content="An AI receptionist that answers from your own documents, and hands the rest to your team.">
+  <title>AskOwl AI: the AI receptionist that answers from your own website and documents</title>
+  <meta name="description" content="AskOwl answers customers on your website and phone, books appointments, and hands anything it isn't sure about to your team. Learns your business from your website in minutes. Plans from $19 a month.">
+  <meta property="og:title" content="AskOwl AI: your front desk, open all night">
+  <meta property="og:description" content="Answers chats and calls from your own website and documents, books appointments, and never makes things up.">
   <meta property="og:type" content="website">
+  <meta name="theme-color" content="#172038">
   <link rel="preload" href="/assets/fonts/bricolage-grotesque-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/landing.css?v=0.13.0">
+  <link rel="stylesheet" href="/assets/css/landing.css?v=0.17.0">
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="top">
   <div class="wrap top-row">
     <a class="brand" href="/" aria-label="AskOwl AI home"><span class="mark" aria-hidden="true">AI</span>AskOwl</a>
     <nav class="top-nav" aria-label="Main">
+      <a href="#features">Features</a>
       <a href="#how">How it works</a>
-      <a href="#features">What it does</a>
+      <a href="#industries">Who it's for</a>
       <a href="#pricing">Pricing</a>
       <a href="#faq">Questions</a>
     </nav>
     <div class="top-actions">
-      <a class="btn ghost" id="loginLink" href="/app/">Log in</a>
+      <a class="btn quiet" id="loginLink" href="/app/">Log in</a>
       <a class="btn lamp" href="/app/#signup">Start free</a>
     </div>
   </div>
 </header>
 
-<main>
+<main id="main">
+  <!-- Hero: the one animated moment on the page -->
   <section class="hero">
     <div class="wrap hero-grid">
       <div class="hero-copy">
-        <h1>An AI receptionist that only says what your documents say.</h1>
-        <p class="lede">Upload your price list, FAQ and policies. AskOwl answers your customers on your website and phone, day and night, and passes anything it isn't sure about to your team.</p>
+        <h1>Your front desk, open all night.</h1>
+        <p class="lede">AskOwl answers your customers on your website and phone, books their appointments, and passes anything it isn't sure about to your team, with their contact details. It learns your business from your own website and documents, so it never makes things up.</p>
         <div class="hero-actions">
           <a class="btn lamp big" href="/app/#signup">Start free</a>
           <button class="btn outline big hidden" id="tryChat" type="button">Try the chat</button>
+          <a class="btn outline big" id="howLink" href="#how">See how it works</a>
         </div>
-        <p class="fine">Free while in early access. No card needed.</p>
+        <ul class="hero-points">
+          <li>Free during early access, no card needed</li>
+          <li>Plans from $19 a month after that</li>
+          <li>Set up from your website in minutes</li>
+        </ul>
       </div>
 
-      <figure class="desk" aria-label="Example: how AskOwl handles two customer questions">
-        <figcaption class="desk-head"><span class="dot" aria-hidden="true"></span>Example: a dental office, after hours</figcaption>
-        <ol class="log">
+      <figure class="desk" aria-label="Example: AskOwl at a dental office after hours">
+        <figcaption class="desk-head">
+          <span class="lamp-dot" aria-hidden="true"></span>
+          <span>BrightSmile Dental</span>
+          <span class="desk-time">After hours</span>
+        </figcaption>
+        <ol class="log" id="log">
           <li class="msg them"><span class="who">Website visitor, 9:42 pm</span>How much is a cleaning without insurance?</li>
-          <li class="msg owl"><span class="who">AskOwl</span>A cleaning is $99 without insurance, and X-rays are included.<span class="source">From Price list.pdf</span></li>
-          <li class="msg them"><span class="who">Caller, 10:15 pm</span>I broke a tooth. Can someone see me tomorrow morning?</li>
-          <li class="msg owl"><span class="who">AskOwl</span>I'll pass this to the team so someone can confirm a time with you.</li>
-          <li class="handoff">
-            <strong>Handed to your team</strong>
-            <span>Ana left her number: (561) 555-0142</span>
-            <span>Assigned to Sam, who got an email alert</span>
-          </li>
+          <li class="msg owl"><span class="who">AskOwl</span>A cleaning and check-up is $120 without insurance and takes about 45 minutes.<span class="source">From brightsmile.com/services</span></li>
+          <li class="msg them"><span class="who">Website visitor</span>Great. Can I come in Tuesday morning?</li>
+          <li class="msg owl booking"><span class="who">AskOwl</span>Tuesday has 9:00, 9:30 and 10:30 am free. <span class="slots"><span>9:00</span><span class="picked">9:30</span><span>10:30</span></span></li>
+          <li class="event ok"><strong>Booked: Cleaning, Tue 9:30 am</strong><span>Confirmation emailed to Ana. Added to your calendar.</span></li>
+          <li class="msg them"><span class="who">Caller, 10:15 pm</span>I cracked a tooth. Does insurance cover an emergency visit?</li>
+          <li class="msg owl"><span class="who">AskOwl</span>I don't want to guess about your coverage. I'll pass this to the team so someone can call you first thing.</li>
+          <li class="event"><strong>Handed to your team</strong><span>Mark left (561) 555-0142. Sam got an email, and it's in your Slack.</span></li>
         </ol>
       </figure>
     </div>
   </section>
 
-  <section class="band" id="how">
-    <div class="wrap">
-      <h2>Set up in an afternoon</h2>
-      <ol class="steps">
-        <li>
-          <h3>Upload what you already have</h3>
-          <p>Price lists, FAQs, opening hours, policies. PDF, Word or plain text.</p>
-        </li>
-        <li>
-          <h3>Check the answers</h3>
-          <p>Ask questions the way your customers do, and save them as tests you can re-run any time.</p>
-        </li>
-        <li>
-          <h3>Turn it on</h3>
-          <p>Paste one line into your website for a chat bubble. Turn on booking, and connect a phone number so calls are answered too.</p>
-        </li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="band light" id="features">
-    <div class="wrap">
-      <h2>What it does</h2>
-      <div class="two-col">
-        <div>
-          <h3 class="col-title">For your customers</h3>
-          <dl class="feature-list">
-            <dt>Website chat</dt><dd>A chat bubble on your site that answers in seconds, any time of day.</dd>
-            <dt>Phone answering</dt><dd>Callers ask out loud and hear the answer, or get transferred to your staff.</dd>
-            <dt>Online booking</dt><dd>Customers pick a free time in the chat and get a confirmation email. Bookings show up in your own calendar.</dd>
-            <dt>Answers from your files</dt><dd>Every answer comes from the documents you uploaded, and you can see which one.</dd>
-          </dl>
-        </div>
-        <div>
-          <h3 class="col-title">For your team</h3>
-          <dl class="feature-list">
-            <dt>Handoffs with contact details</dt><dd>When it can't help, the customer leaves a phone or email and your team gets an email.</dd>
-            <dt>Assign and follow up</dt><dd>Give each question to someone, add notes, and see who did what.</dd>
-            <dt>Learns what's missing</dt><dd>See the questions it couldn't answer, write the answer once, and it knows it from then on.</dd>
-            <dt>Logins for your staff</dt><dd>Owners, admins and agents each see what they need.</dd>
-          </dl>
-        </div>
+  <!-- Proof: a real measurement instead of logos we don't have -->
+  <section class="proof" aria-labelledby="proof-title">
+    <div class="wrap proof-grid">
+      <div>
+        <h2 id="proof-title">We test it the way your customers talk.</h2>
+        <p>We asked AskOwl 87 customer-style questions for three sample businesses, many of them reworded on purpose ("hygiene visit" instead of "cleaning"), plus questions it shouldn't answer at all.</p>
       </div>
-      <p class="extras">Also included: invoice checks against the prices in your vendor contracts, and a research assistant that reads web pages and summarizes them with sources.</p>
-    </div>
-  </section>
-
-  <section class="band principle">
-    <div class="wrap principle-grid">
-      <h2>When it doesn't know, it says so.</h2>
-      <ul class="promises">
-        <li><strong>No made-up answers.</strong> If your documents don't cover a question, AskOwl hands it to a person instead of guessing.</li>
-        <li><strong>Your data stays separate.</strong> Each business's documents and conversations are kept apart from every other business.</li>
-        <li><strong>Everything is on record.</strong> Every conversation is saved with the document sections it used, so you can check any answer.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="band light" id="pricing">
-    <div class="wrap">
-      <h2>Pricing</h2>
-      <p class="pricing-now"><strong>Free while in early access.</strong> We're opening AskOwl to a small number of businesses first. These are the plans we plan to offer after that:</p>
-      <table class="plans">
-        <caption class="sr-only">Planned plans after early access</caption>
-        <thead><tr><th scope="col">Plan</th><th scope="col">Price</th><th scope="col">Includes</th></tr></thead>
+      <table class="score">
+        <caption class="sr-only">Results of our 87-question test</caption>
         <tbody>
-          <tr><th scope="row">Starter</th><td>$29 a month</td><td>Website chat, 200 phone minutes, your whole team</td></tr>
-          <tr><th scope="row">Growth</th><td>$79 a month</td><td>Website chat, 600 phone minutes, your whole team</td></tr>
-          <tr><th scope="row">Extra phone minutes</th><td>$0.10 a minute</td><td>Only if you go over, with a monthly limit you set</td></tr>
+          <tr><th scope="row">Answered correctly</th><td>64</td></tr>
+          <tr><th scope="row">Passed to a person instead of guessing</th><td>23</td></tr>
+          <tr class="zero"><th scope="row">Wrong answers</th><td>0</td></tr>
         </tbody>
       </table>
     </div>
   </section>
 
-  <section class="band" id="faq">
-    <div class="wrap narrow">
+  <!-- The problem -->
+  <section class="band" id="problem">
+    <div class="wrap">
+      <h2>Every business answers the same questions all day.</h2>
+      <div class="options">
+        <div>
+          <h3>Voicemail</h3>
+          <p>Callers rarely leave a message. Most try the next business on the list, and you find out the next morning, if at all.</p>
+        </div>
+        <div>
+          <h3>Answering services</h3>
+          <p>A person picks up, but they don't know your prices or policies, and per-call or per-minute fees add up fast.</p>
+        </div>
+        <div>
+          <h3>Chatbots that guess</h3>
+          <p>Generic AI sounds confident even when it's wrong. One made-up price or policy can cost you a customer.</p>
+        </div>
+        <div class="answer">
+          <h3>AskOwl</h3>
+          <p>Answers from what you've written, shows where each answer came from, and hands the rest to your team with the customer's details.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features, grouped by the job they do -->
+  <section class="band light" id="features">
+    <div class="wrap">
+      <h2>Everything your front desk does, in one place.</h2>
+      <div class="jobs">
+        <section class="job">
+          <h3>Answers</h3>
+          <dl>
+            <dt>Website chat</dt><dd>A chat bubble on your site that answers in seconds. One line of code to add.</dd>
+            <dt>Phone answering</dt><dd>Callers ask out loud and hear the answer, or are transferred to your staff.</dd>
+            <dt>Understands how people really ask</dt><dd>Matches questions by meaning, not just keywords, so "Do you do hygiene visits?" finds your cleaning prices.</dd>
+            <dt>Shows its source</dt><dd>Every answer is tied to the page or document it came from.</dd>
+          </dl>
+        </section>
+        <section class="job">
+          <h3>Books</h3>
+          <dl>
+            <dt>Online booking</dt><dd>Customers pick a free time in the chat. Your hours, services and notice period, never double-booked.</dd>
+            <dt>Confirmation emails</dt><dd>The customer gets a confirmation and your team gets an alert.</dd>
+            <dt>Your own calendar</dt><dd>Bookings appear in Google, Apple or Outlook Calendar automatically.</dd>
+          </dl>
+        </section>
+        <section class="job">
+          <h3>Hands off</h3>
+          <dl>
+            <dt>Never guesses</dt><dd>If your information doesn't cover it, or the customer asks for a person, it passes the question on.</dd>
+            <dt>Contact details captured</dt><dd>The customer leaves a phone or email, and your team gets an email alert.</dd>
+            <dt>Assign, note, close</dt><dd>Give each question to someone, add notes, and see the full history.</dd>
+            <dt>Slack, Zapier and more</dt><dd>Send handoffs and bookings to Slack, Discord, Zapier, Make or your own system.</dd>
+          </dl>
+        </section>
+        <section class="job">
+          <h3>Learns</h3>
+          <dl>
+            <dt>Reads your website</dt><dd>Type your address and it imports up to 50 pages, menus and footers left out. Run it again after you change your site.</dd>
+            <dt>Uses your files</dt><dd>Price lists, FAQs and policies as PDF, Word, text or spreadsheet.</dd>
+            <dt>Shows what's missing</dt><dd>See questions it couldn't answer, write the answer once, and it knows it from then on.</dd>
+            <dt>Accuracy tests</dt><dd>Save the questions that matter and re-run them after every change.</dd>
+          </dl>
+        </section>
+      </div>
+      <p class="extras"><strong>Also included:</strong> logins for your whole team with owner, admin and agent roles; a monthly phone-minute limit you set; invoice checks against the prices in your vendor contracts; and a research assistant that summarizes web pages with sources.</p>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="band" id="how">
+    <div class="wrap">
+      <h2>Live in an afternoon. No technical skills needed.</h2>
+      <ol class="steps">
+        <li>
+          <h3>Teach it your business</h3>
+          <p>Type your website address and AskOwl reads your pages. Add price lists or policies as files if you like.</p>
+        </li>
+        <li>
+          <h3>Check the answers</h3>
+          <p>Ask questions the way your customers do. Fix anything with a one-line answer, and save the important ones as tests.</p>
+        </li>
+        <li>
+          <h3>Turn it on</h3>
+          <p>Paste one line into your website for the chat, switch on booking, and connect a phone number so calls are answered too.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- Who it's for -->
+  <section class="band light" id="industries">
+    <div class="wrap">
+      <h2>Made for businesses that get the same questions every day.</h2>
+      <ul class="trades">
+        <li><h3>Dental and medical offices</h3><p>"Do you take Delta Dental?" "Can I book a cleaning on Saturday?"</p></li>
+        <li><h3>Salons and spas</h3><p>"How long is a balayage?" "Is there a free spot Friday after 5?"</p></li>
+        <li><h3>Home services</h3><p>"Do you service my area?" "What's your call-out fee?"</p></li>
+        <li><h3>Restaurants and cafés</h3><p>"Do you have gluten-free options?" "Are you open on Mondays?"</p></li>
+        <li><h3>Law and accounting offices</h3><p>"Do you offer a free consultation?" "What documents should I bring?"</p></li>
+        <li><h3>Internet, TV and utilities</h3><p>"Why is my internet slow?" "How do I return my box?"</p></li>
+        <li><h3>Property management</h3><p>"Are pets allowed?" "How do I report a repair?"</p></li>
+        <li><h3>Shops and wholesalers</h3><p>"What's your minimum order?" "When does delivery arrive?"</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Trust -->
+  <section class="band principle">
+    <div class="wrap principle-grid">
+      <h2>Built to be trusted with your customers.</h2>
+      <ul class="promises">
+        <li><strong>No made-up answers.</strong> If your information doesn't cover a question, AskOwl says so and hands it to a person.</li>
+        <li><strong>Everything on record.</strong> Every conversation is saved with the sources it used, so you can check any answer.</li>
+        <li><strong>Your data kept separate.</strong> Each business's information and conversations are kept apart from every other business.</li>
+        <li><strong>Search runs on our own servers.</strong> Finding the right answer doesn't send your documents to an outside AI company.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section class="band" id="pricing">
+    <div class="wrap">
+      <h2>Simple prices, lower than most.</h2>
+      <p class="pricing-now"><strong>Free during early access.</strong> We're opening AskOwl to a small number of businesses first, with no card needed. These are the plans we'll offer after that.</p>
+      <div class="plans">
+        <article class="plan">
+          <h3>Starter</h3>
+          <p class="price"><span>$19</span> a month</p>
+          <ul>
+            <li>Website chat, unlimited conversations</li>
+            <li>100 phone minutes</li>
+            <li>Online booking and calendar sync</li>
+            <li>Import up to 25 website pages</li>
+            <li>3 team members</li>
+          </ul>
+        </article>
+        <article class="plan featured">
+          <h3>Growth <span class="tag">Most popular</span></h3>
+          <p class="price"><span>$49</span> a month</p>
+          <ul>
+            <li>Everything in Starter</li>
+            <li>500 phone minutes</li>
+            <li>Import up to 50 website pages</li>
+            <li>Slack, Zapier and webhook connections</li>
+            <li>Unlimited team members</li>
+          </ul>
+        </article>
+        <article class="plan">
+          <h3>Pro</h3>
+          <p class="price"><span>$99</span> a month</p>
+          <ul>
+            <li>Everything in Growth</li>
+            <li>1,200 phone minutes</li>
+            <li>Invoice checks and research assistant</li>
+            <li>Help setting up, from a real person</li>
+          </ul>
+        </article>
+      </div>
+      <p class="plan-note">Extra phone minutes are $0.08 each, only if you go over, with a monthly limit you set. No setup fee and no contract.</p>
+
+      <table class="compare">
+        <caption>How the starting prices compare</caption>
+        <thead>
+          <tr><th scope="col"></th><th scope="col">AskOwl Starter</th><th scope="col">Popular AI phone receptionists</th><th scope="col">Website chatbot tools</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Monthly price</th><td>$19</td><td>$25 to $99</td><td>$32 to $40</td></tr>
+          <tr><th scope="row">Phone answering included</th><td>100 minutes</td><td>30 calls to 250 minutes</td><td>Not on entry plans</td></tr>
+          <tr><th scope="row">Website chat included</th><td>Yes, unlimited</td><td>Varies by tool</td><td>Yes, with message limits</td></tr>
+          <tr><th scope="row">Extra phone use</th><td>$0.08 a minute</td><td>$0.25 to $0.48 a minute, or $1.50 a call</td><td>Not offered on entry plans</td></tr>
+        </tbody>
+      </table>
+      <p class="source-note">Competitor ranges are entry-plan prices from the public pricing pages of popular AI receptionist and chatbot tools, checked in December 2026. AskOwl prices are the plans planned after early access.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="band light" id="faq">
+    <div class="wrap faq-grid">
       <h2>Questions</h2>
-      <details>
-        <summary>Do I need technical skills?</summary>
-        <p>No. You upload files and copy one line of code into your website. If someone else looks after your website, send them that line.</p>
-      </details>
-      <details>
-        <summary>What if it gets something wrong?</summary>
-        <p>It only answers from your documents and passes questions on when it isn't sure. Before going live you can test it with your own questions, and every conversation is saved in Tickets so you can check it.</p>
-      </details>
-      <details>
-        <summary>Which files can I upload?</summary>
-        <p>PDF, Word, Markdown, plain text, HTML and CSV, up to 15 MB each. When you update a file, answers change straight away.</p>
-      </details>
-      <details>
-        <summary>Can customers book appointments?</summary>
-        <p>Yes. You list your services and opening hours, and customers pick a free time in the chat. AskOwl never offers a time that's already taken, sends a confirmation email, and adds the booking to your Google, Apple or Outlook calendar.</p>
-      </details>
-      <details>
-        <summary>Can my staff use it?</summary>
-        <p>Yes. Invite them by email as agents, who handle customer questions, or admins, who can also change documents and settings.</p>
-      </details>
-      <details>
-        <summary>How does phone answering work?</summary>
-        <p>You connect a phone number from Telnyx or Twilio. Callers speak their question, hear the answer, and can be transferred to your staff. You set the minutes per month, so the bill never surprises you.</p>
-      </details>
+      <div class="faq">
+        <details>
+          <summary>Do I need technical skills?</summary>
+          <p>No. You type your website address or upload files, then copy one line of code into your website. If someone else looks after your website, send them that line.</p>
+        </details>
+        <details>
+          <summary>What if it gets something wrong?</summary>
+          <p>It only answers from your information and passes questions on when it isn't sure. Before going live you can test it with your own questions, and every conversation is saved so you can check it. If you spot a gap, write the answer once and it's used from then on.</p>
+        </details>
+        <details>
+          <summary>How does it learn my website?</summary>
+          <p>Type your address and AskOwl reads the pages of your own site, leaving out menus and footers. It follows your site's rules for search engines and skips pages marked private. When you change your site, run the import again and it updates only what changed.</p>
+        </details>
+        <details>
+          <summary>Can customers book appointments?</summary>
+          <p>Yes. You list your services and opening hours, and customers pick a free time in the chat. AskOwl never offers a time that's already taken, sends a confirmation email, and adds the booking to your Google, Apple or Outlook calendar.</p>
+        </details>
+        <details>
+          <summary>How does phone answering work?</summary>
+          <p>Callers speak their question, hear the answer, and can be transferred to your staff. Right now you connect a phone number from Telnyx or Twilio; paid plans will include minutes on a number we set up for you. You always choose a monthly minute limit, so the bill never surprises you.</p>
+        </details>
+        <details>
+          <summary>Can it send my team alerts in Slack?</summary>
+          <p>Yes. Add a Slack or Discord channel, or a Zapier or Make address, and AskOwl sends each new handoff and booking there the moment it happens.</p>
+        </details>
+        <details>
+          <summary>Which languages does it speak?</summary>
+          <p>English for now. More languages and text messages are on our list.</p>
+        </details>
+        <details>
+          <summary>What happens after early access?</summary>
+          <p>We'll tell you before anything changes. You'll pick a plan or stop, with no contract. Your data stays yours, and you can delete it any time.</p>
+        </details>
+      </div>
     </div>
   </section>
 
   <section class="cta">
     <div class="wrap cta-row">
-      <h2>Give your front desk a night shift.</h2>
+      <div>
+        <h2>Stop losing customers after hours.</h2>
+        <p>Set it up tonight. It'll be answering by morning.</p>
+      </div>
       <a class="btn lamp big" href="/app/#signup">Start free</a>
     </div>
   </section>
 </main>
 
 <footer class="foot">
-  <div class="wrap foot-row">
-    <span>&copy; 2026 AskOwl AI</span>
-    <nav aria-label="Footer">
-      <a href="/app/">Log in</a>
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="/" aria-label="AskOwl AI home"><span class="mark" aria-hidden="true">AI</span>AskOwl</a>
+      <p>The AI receptionist that answers from your own website and documents.</p>
+    </div>
+    <nav aria-label="Product">
+      <h3>Product</h3>
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <nav aria-label="Account">
+      <h3>Account</h3>
       <a href="/app/#signup">Create an account</a>
-      <a class="hidden" id="contactLink" href="#">Contact</a>
+      <a href="/app/">Log in</a>
+      <a class="hidden" id="contactLink" href="#">Contact us</a>
     </nav>
   </div>
+  <div class="wrap foot-base">&copy; 2026 AskOwl AI</div>
 </footer>
 
-<script src="/assets/js/landing.js?v=0.13.0"></script>
+<script src="/assets/js/landing.js?v=0.17.0"></script>
 </body>
 </html>

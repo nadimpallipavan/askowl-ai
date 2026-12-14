@@ -16,6 +16,17 @@
     }
   } catch (e) { /* storage blocked: keep "Log in" */ }
 
+  // The one animated moment: the example conversation plays in once (skipped with reduced motion).
+  var log = document.getElementById("log");
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (log && !still) {
+    document.documentElement.classList.add("js-play");
+    var items = log.children;
+    for (var i = 0; i < items.length; i++) {
+      (function (el, n) { setTimeout(function () { el.classList.add("in"); }, 300 + n * 650); })(items[i], i);
+    }
+  }
+
   fetch("/api/info")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (info) {
@@ -33,6 +44,7 @@
       document.body.appendChild(s);
       var tryBtn = document.getElementById("tryChat");
       tryBtn.classList.remove("hidden");
+      document.getElementById("howLink").classList.add("hidden");
       tryBtn.onclick = function () { if (window.AskOwlChat) window.AskOwlChat.open(); };
     })
     .catch(function () { /* the homepage works without the API */ });

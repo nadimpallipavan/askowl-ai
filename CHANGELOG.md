@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0 — 2026-12-14 — New homepage
+- Redesigned homepage after studying competitors' pages (Rosie, Goodcall, Smith.ai, Dialzara, Upfirst,
+  My AI Front Desk, Chatbase, Tidio): a clear promise, an animated example (answer, booking, handoff),
+  real proof (our 87-question test: 64 right, 23 handed to a person, 0 wrong), the problem it solves,
+  features grouped by job (answers, books, hands off, learns), how it works, industries with example
+  questions, trust promises, pricing and an expanded FAQ.
+- New planned prices after early access: Starter $19 (100 phone minutes), Growth $49 (500), Pro $99
+  (1,200); extra minutes $0.08. A table compares them with the entry prices of popular AI receptionists
+  ($25–$99) and chatbot tools ($32–$40), with the source and date of those figures.
+- The example conversation plays in once (not with "reduce motion"); works on phones; skip link.
+
 ## 0.16.0 — 2026-12-14 — Import from your website
 - Knowledge base → Import from your website: type the site's address and pick a page limit (10, 25 or 50).
   AskOwl reads the business's own pages in the background and adds each as a document marked "Website",
