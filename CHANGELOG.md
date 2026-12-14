@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 — 2026-12-13
+- Browsers load the new screens right after an update (version tag on scripts and styles;
+  bump `?v=` in frontend/index.html with each release).
+
 ## 0.8.0 — 2026-12-13 — Lower-cost phone line, call limits and minutes counter
 - Phone lines can run on **Telnyx** as well as Twilio (chosen per business under Website & phone).
   Telnyx's TeXML uses the same XML, so one call flow serves both; Telnyx calls use the speech
