@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1 — 2026-12-14
+- Handoff replies no longer promise "I'm connecting you … now" when nobody may be free; they say the
+  question is passed to the team ("I'll let our team know you'd like to talk to a person").
+
 ## 0.19.0 — 2026-12-14 — Live chat takeover
 - New Live chats page (every role): website conversations from the last two days, people who want a
   person first, with "On the website now" when the visitor's page is open.

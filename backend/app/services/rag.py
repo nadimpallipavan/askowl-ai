@@ -27,9 +27,10 @@ from app.core import config
 from app.db.models import Chunk, Organization
 from app.services import embeddings, llm, semantic
 
-HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll connect you with a member of our team who can help."
-HUMAN_REQUEST_MESSAGE = "Of course. I'm connecting you with a member of our team now."
-EMPTY_KB_MESSAGE = "I don't have any information loaded yet, so I'll connect you with a member of our team."
+# Worded so they're true whether or not someone from the team is free right now.
+HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll pass it to our team so the right person can help."
+HUMAN_REQUEST_MESSAGE = "Of course. I'll let our team know you'd like to talk to a person."
+EMPTY_KB_MESSAGE = "I don't have any information loaded yet, so I'll pass this to our team."
 
 _HUMAN_PATTERNS = re.compile(
     r"\b(human|real person|live person|agent|representative|operator|speak to (someone|somebody|a person)"
