@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import Current, current
+from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
 from app.schemas import SettingsUpdate
@@ -39,7 +39,7 @@ def get_settings(cur: Current = Depends(current)):
 
 
 @router.patch("")
-def update_settings(body: SettingsUpdate, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def update_settings(body: SettingsUpdate, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     optional = {"greeting", "handoff_number"}  # empty string clears these
     for field, value in body.model_dump(exclude_none=True).items():
         if isinstance(value, int):

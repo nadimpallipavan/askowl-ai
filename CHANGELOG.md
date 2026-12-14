@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0 — 2026-12-13 — Team members and roles
+- A business can have several logins. Roles: **owner**, **admin**, **agent**.
+  Agents handle tickets and use Overview, Insights, Try it, and view the knowledge base and test
+  results; admins and owners can change documents, settings, tests, phone, invoices and research.
+- Rules are checked on the server (403 for agents), not only hidden in the screens.
+- Team screen: invite by private link (send it yourself), change roles, remove members, cancel invites.
+  Links work once, expire after INVITE_DAYS (7), and only their SHA-256 is stored. A new invite to
+  the same email replaces the old link.
+- Owners are protected: only owners add, change or remove owners; nobody changes their own role or
+  removes themselves; a business always keeps one owner. Removing someone ends their login at once.
+- My account screen: change your password (`POST /api/auth/password`).
+- Database upgrade: existing logins become owners (new `users.role` column, added at start-up).
+
 ## 0.8.1 — 2026-12-13
 - Browsers load the new screens right after an update (version tag on scripts and styles;
   bump `?v=` in frontend/index.html with each release).

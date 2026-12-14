@@ -112,3 +112,13 @@ select.status { width:auto; padding:5px 8px; font-size:13px }
 .steps-note { margin:14px 0 6px }
 #voiceChart svg { width:100%; height:160px; margin-top:14px; display:block }
 #callTable { margin-top:14px }
+
+/* Team roles: agents don't see controls they can't use (the server enforces this too). */
+body.role-agent .admin-only,
+body.role-agent [data-del],
+body.role-agent [data-delcase],
+body.role-agent [data-answer],
+body.role-agent [data-closeq] { display:none !important }
+.roles td:not(:first-child), .roles th:not(:first-child) { text-align:center; width:80px }
+h2.mt { margin-top:22px }
+.stack.narrow label { max-width:360px }

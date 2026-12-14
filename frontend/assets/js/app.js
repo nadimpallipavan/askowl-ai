@@ -34,6 +34,7 @@ async function submitAuth(e) {
 
 function showAuth() {
   $("app").classList.add("hidden");
+  $("join").classList.add("hidden");
   $("auth").classList.remove("hidden");
   api("/api/info").then(i => $("demoHint").classList.toggle("hidden", !i.demo_login)).catch(() => {});
 }
@@ -42,7 +43,11 @@ function showAuth() {
 const loaders = {};
 let current = "overview";
 
+const ADMIN_VIEWS = new Set(["research", "install", "invoices", "team", "settings"]);
+const isAgent = () => session.get()?.user?.role === "agent";
+
 function go(view) {
+  if (isAgent() && ADMIN_VIEWS.has(view)) view = "overview";
   current = view;
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === view));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("hidden", v.dataset.view !== view));
@@ -50,17 +55,68 @@ function go(view) {
   loaders[view]?.();
 }
 
-function startApp() {
-  const s = session.get();
-  if (!s) return showAuth();
-  $("auth").classList.add("hidden");
-  $("app").classList.remove("hidden");
+const ROLE_NAME = {owner: "Owner", admin: "Admin", agent: "Agent"};
+
+function applyRole(s) {
+  document.body.classList.toggle("role-agent", s.user.role === "agent");
   $("orgName").textContent = s.org.name;
   $("userEmail").textContent = s.user.email;
+  $("userRole").textContent = ROLE_NAME[s.user.role] || "";
   document.title = `${s.org.name} – AskOwl AI`;
+}
+
+async function startApp() {
+  let s = session.get();
+  if (!s) return showAuth();
+  $("auth").classList.add("hidden");
+  $("join").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  // Roles can change while someone is logged in, so ask the server who we are.
+  try { const me = await api("/api/auth/me"); s = {...s, ...me}; session.set(s); } catch (ex) { if (ex.status === 401) return; }
+  applyRole(s);
   const start = location.hash.slice(1);
   go(loaders[start] ? start : "overview");
   refreshBadge();
+}
+
+// ---------------- Join a team (invite link) ----------------
+let joinToken = "";
+
+async function showJoin(token) {
+  joinToken = token;
+  session.clear();  // the link is for someone new; don't mix it with another login on this browser
+  $("auth").classList.add("hidden");
+  $("app").classList.add("hidden");
+  $("join").classList.remove("hidden");
+  const f = $("joinForm");
+  try {
+    const i = await api(`/api/invites/${encodeURIComponent(token)}`);
+    $("joinInfo").innerHTML = `<p class="center">You're invited to join <b>${esc(i.business)}</b> as an <b>${esc(ROLE_NAME[i.role] || i.role)}</b>.</p>`;
+    f.email.value = i.email;
+    f.classList.remove("hidden");
+    f.name.focus();
+  } catch (ex) {
+    $("joinInfo").innerHTML = `<p class="err center">${esc(ex.message)}</p>`;
+    f.classList.add("hidden");
+  }
+}
+
+async function submitJoin(e) {
+  e.preventDefault();
+  const f = e.target, err = $("joinErr");
+  err.textContent = "";
+  if (f.password.value.length < 8) return (err.textContent = "Password must be at least 8 characters.");
+  if (f.password.value !== f.password2.value) return (err.textContent = "The two passwords don't match.");
+  $("joinBtn").disabled = true;
+  try {
+    const s = await api(`/api/invites/${encodeURIComponent(joinToken)}/accept`, {method: "POST", json: {name: f.name.value.trim(), password: f.password.value}});
+    session.set(s);
+    f.reset(); joinToken = "";
+    try { history.replaceState(null, "", "#overview"); } catch {}
+    startApp();
+    toast(`Welcome to ${s.org.name}!`);
+  } catch (ex) { err.textContent = ex.message; }
+  $("joinBtn").disabled = false;
 }
 
 async function refreshBadge() {
@@ -434,6 +490,81 @@ async function saveLimits(e) {
   } catch (ex) { $("limitsMsg").textContent = ex.message; }
 }
 
+// ---------------- Team ----------------
+loaders.team = async () => {
+  const t = await api("/api/team");
+  const mine = t.my_role, canOwner = mine === "owner";
+  $("inviteForm").role.querySelector('option[value="owner"]').disabled = !canOwner;
+  const roleSelect = m => {
+    const locked = m.id === t.me || (m.role === "owner" && !canOwner);
+    if (locked) return `<span class="role-pill">${ROLE_NAME[m.role]}${m.id === t.me ? " (you)" : ""}</span>`;
+    return `<select data-role="${m.id}">${["agent", "admin", "owner"].map(r =>
+      `<option value="${r}" ${r === m.role ? "selected" : ""} ${r === "owner" && !canOwner ? "disabled" : ""}>${ROLE_NAME[r]}</option>`).join("")}</select>`;
+  };
+  $("memberTable").querySelector("tbody").innerHTML = t.members.map(m => {
+    const removable = m.id !== t.me && (m.role !== "owner" || canOwner);
+    return `<tr><td>${esc(m.name || "–")}</td><td>${esc(m.email)}</td><td>${roleSelect(m)}</td><td class="small">${when(m.joined_at)}</td>
+      <td>${removable ? `<button class="danger" data-remove="${m.id}" data-name="${esc(m.name || m.email)}">Remove</button>` : ""}</td></tr>`;
+  }).join("");
+  $("pendingTable").querySelector("tbody").innerHTML = t.invites.length ? t.invites.map(i =>
+    `<tr><td>${esc(i.email)}</td><td>${ROLE_NAME[i.role]}</td><td class="small">${when(i.expires_at)}</td>
+      <td>${i.role !== "owner" || canOwner ? `<button class="ghost" data-cancelinv="${i.id}">Cancel</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="muted">No open invites.</td></tr>`;
+};
+
+async function sendInvite(e) {
+  e.preventDefault();
+  const f = e.target, err = $("inviteErr"), email = f.email.value.trim();
+  err.textContent = ""; $("inviteResult").classList.add("hidden");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return (err.textContent = "Enter a valid email.");
+  try {
+    const r = await api("/api/team/invites", {method: "POST", json: {email, role: f.role.value}});
+    $("inviteEmail").textContent = r.email; $("inviteLink").textContent = r.link;
+    $("inviteResult").classList.remove("hidden");
+    f.email.value = "";
+    loaders.team();
+  } catch (ex) { err.textContent = ex.message; }
+}
+
+$("memberTable").addEventListener("change", async e => {
+  const sel = e.target.closest("[data-role]"); if (!sel) return;
+  try { await api(`/api/team/members/${sel.dataset.role}`, {method: "PATCH", json: {role: sel.value}}); toast("Role changed"); }
+  catch (ex) { toast(ex.message); }
+  loaders.team();
+});
+document.addEventListener("click", async e => {
+  const rm = e.target.closest("[data-remove]"), cx = e.target.closest("[data-cancelinv]");
+  try {
+    if (rm) {
+      if (!confirm(`Remove ${rm.dataset.name}? They will be logged out and can't log in again.`)) return;
+      await api(`/api/team/members/${rm.dataset.remove}`, {method: "DELETE"}); toast("Removed"); loaders.team();
+    } else if (cx) {
+      await api(`/api/team/invites/${cx.dataset.cancelinv}`, {method: "DELETE"}); toast("Invite cancelled"); loaders.team();
+    }
+  } catch (ex) { toast(ex.message); }
+});
+
+// ---------------- My account ----------------
+loaders.account = async () => {
+  const s = session.get();
+  $("accName").textContent = s.user.name || s.user.email;
+  $("accEmail").textContent = s.user.name ? s.user.email : "";
+  $("accRole").textContent = ROLE_NAME[s.user.role] || "";
+  $("accOrg").textContent = s.org.name;
+};
+
+async function changePassword(e) {
+  e.preventDefault();
+  const f = e.target, msg = $("passwordMsg");
+  msg.className = "small err";
+  if (f.new_password.value.length < 8) return (msg.textContent = "New password must be at least 8 characters.");
+  if (f.new_password.value !== f.new_password2.value) return (msg.textContent = "The new passwords don't match.");
+  try {
+    await api("/api/auth/password", {method: "POST", json: {current_password: f.current_password.value, new_password: f.new_password.value}});
+    f.reset(); msg.className = "small muted"; msg.textContent = "Password changed.";
+  } catch (ex) { msg.textContent = ex.message; }
+}
+
 // ---------------- Invoices ----------------
 let contractsCache = [];
 const AUDIT_STATUS = {review: "Needs review", disputed: "Disputed with vendor", resolved: "Resolved (money back)", approved: "Approved"};
@@ -624,6 +755,10 @@ $("runEval").onclick = runEval;
 $("settingsForm").onsubmit = saveSettings;
 $("voiceProvider").onchange = saveProvider;
 $("limitsForm").onsubmit = saveLimits;
+$("inviteForm").onsubmit = sendInvite;
+$("passwordForm").onsubmit = changePassword;
+$("joinForm").onsubmit = submitJoin;
+$("joinToLogin").onclick = () => { try { history.replaceState(null, "", "#"); } catch {} showAuth(); };
 
 // Catch-all so a failed screen load shows a message instead of failing silently.
 for (const k of Object.keys(loaders)) {
@@ -631,4 +766,10 @@ for (const k of Object.keys(loaders)) {
   loaders[k] = () => fn().catch(ex => { if (ex.status !== 401) toast(ex.message); });
 }
 
-session.get() ? startApp() : showAuth();
+function route() {
+  const m = location.hash.match(/^#invite=([A-Za-z0-9_-]+)$/);
+  if (m) return showJoin(m[1]);
+  session.get() ? startApp() : showAuth();
+}
+route();
+window.addEventListener("hashchange", () => { if (location.hash.startsWith("#invite=")) route(); });

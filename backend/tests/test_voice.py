@@ -81,3 +81,14 @@ def test_old_database_gets_new_columns(tmp_path):
     with engine.connect() as conn:
         row = conn.execute(text("SELECT name, voice_provider, voice_max_call_minutes FROM organizations")).one()
     assert tuple(row) == ("Old Biz", "twilio", 10)
+
+
+def test_existing_logins_become_owners(tmp_path):
+    engine = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE organizations (id INTEGER PRIMARY KEY, name VARCHAR(200))"))
+        conn.execute(text("CREATE TABLE users (id INTEGER PRIMARY KEY, org_id INTEGER, email VARCHAR(254))"))
+        conn.execute(text("INSERT INTO users (org_id, email) VALUES (1, 'first@biz.com')"))
+        session._add_missing_columns(conn)  # noqa: SLF001
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT role FROM users")).scalar_one() == "owner"

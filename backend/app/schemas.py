@@ -69,3 +69,25 @@ class AuditStatusIn(BaseModel):
 class ResearchIn(BaseModel):
     question: str = Field(..., min_length=5, max_length=500)
     urls: list[str] = Field(default_factory=list, max_length=5)
+
+
+_EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class InviteIn(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254, pattern=_EMAIL)
+    role: str = Field("agent", pattern=r"^(owner|admin|agent)$")
+
+
+class RoleIn(BaseModel):
+    role: str = Field(..., pattern=r"^(owner|admin|agent)$")
+
+
+class AcceptInviteIn(BaseModel):
+    name: str = Field("", max_length=200)
+    password: str = Field(..., min_length=8, max_length=200)
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(..., max_length=200)
+    new_password: str = Field(..., min_length=8, max_length=200)

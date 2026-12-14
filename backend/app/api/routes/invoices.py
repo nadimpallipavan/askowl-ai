@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import Current, current
+from app.api.deps import Current, admin
 from app.core import config
 from app.db.models import Contract, InvoiceAudit
 from app.db.session import get_db
@@ -54,13 +54,13 @@ def _owned_contract(db: Session, cur: Current, contract_id: int) -> Contract:
 
 # ---------------- Contracts ----------------
 @router.get("/contracts")
-def list_contracts(cur: Current = Depends(current), db: Session = Depends(get_db)):
+def list_contracts(cur: Current = Depends(admin), db: Session = Depends(get_db)):
     rows = db.scalars(select(Contract).where(Contract.org_id == cur.org.id).order_by(Contract.vendor))
     return [_contract(c) for c in rows]
 
 
 @router.post("/contracts", status_code=201)
-def create_contract(body: ContractIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def create_contract(body: ContractIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     c = Contract(
         org_id=cur.org.id,
         vendor=body.vendor.strip(),
@@ -75,7 +75,7 @@ def create_contract(body: ContractIn, cur: Current = Depends(current), db: Sessi
 
 
 @router.put("/contracts/{contract_id}")
-def update_contract(contract_id: int, body: ContractIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def update_contract(contract_id: int, body: ContractIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     c = _owned_contract(db, cur, contract_id)
     c.vendor = body.vendor.strip()
     c.rates = json.dumps({k.strip(): v for k, v in body.rates.items() if k.strip()})
@@ -86,13 +86,13 @@ def update_contract(contract_id: int, body: ContractIn, cur: Current = Depends(c
 
 
 @router.delete("/contracts/{contract_id}", status_code=204)
-def delete_contract(contract_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def delete_contract(contract_id: int, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     db.delete(_owned_contract(db, cur, contract_id))
     db.commit()
 
 
 @router.post("/contracts/sample", status_code=201)
-def add_sample_contract(cur: Current = Depends(current), db: Session = Depends(get_db)):
+def add_sample_contract(cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Adds the sample CDN contract so a new business can try the audit in one click."""
     s = invoice.load_sample_contract()
     return create_contract(
@@ -148,7 +148,7 @@ def _run_audit(db: Session, cur: Current, text: str, filename: str, contract_id:
 
 
 @router.post("/invoice/check")
-def invoice_check(body: InvoiceCheckIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def invoice_check(body: InvoiceCheckIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     return _run_audit(db, cur, body.text, "pasted text", body.contract_id)
 
 
@@ -156,7 +156,7 @@ def invoice_check(body: InvoiceCheckIn, cur: Current = Depends(current), db: Ses
 async def invoice_upload(
     file: UploadFile = File(...),
     contract_id: int | None = Form(None),
-    cur: Current = Depends(current),
+    cur: Current = Depends(admin),
     db: Session = Depends(get_db),
 ):
     data = await file.read()
@@ -171,7 +171,7 @@ async def invoice_upload(
 
 
 @router.get("/invoice/audits")
-def list_audits(cur: Current = Depends(current), db: Session = Depends(get_db)):
+def list_audits(cur: Current = Depends(admin), db: Session = Depends(get_db)):
     rows = db.scalars(
         select(InvoiceAudit).where(InvoiceAudit.org_id == cur.org.id).order_by(InvoiceAudit.id.desc()).limit(100)
     )
@@ -191,7 +191,7 @@ def list_audits(cur: Current = Depends(current), db: Session = Depends(get_db)):
 
 
 @router.get("/invoice/audits/{audit_id}")
-def get_audit(audit_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def get_audit(audit_id: int, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     a = db.get(InvoiceAudit, audit_id)
     if not a or a.org_id != cur.org.id:
         raise HTTPException(404, "Audit not found.")
@@ -199,9 +199,7 @@ def get_audit(audit_id: int, cur: Current = Depends(current), db: Session = Depe
 
 
 @router.patch("/invoice/audits/{audit_id}")
-def set_audit_status(
-    audit_id: int, body: AuditStatusIn, cur: Current = Depends(current), db: Session = Depends(get_db)
-):
+def set_audit_status(audit_id: int, body: AuditStatusIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Track what happened: disputed with the vendor, resolved (money back), or approved."""
     a = db.get(InvoiceAudit, audit_id)
     if not a or a.org_id != cur.org.id:
@@ -212,6 +210,6 @@ def set_audit_status(
 
 
 @router.get("/invoice/sample")
-def invoice_sample(cur: Current = Depends(current)):
+def invoice_sample(cur: Current = Depends(admin)):
     path = config.TENANTS_DIR / "demo_streaming" / "invoices" / "sample_cdn_invoice.txt"
     return {"text": path.read_text() if path.exists() else ""}

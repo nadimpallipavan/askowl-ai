@@ -13,6 +13,7 @@ from app.api.routes import (
     public,
     research,
     settings,
+    team,
     tickets,
     voice,
 )
@@ -30,6 +31,7 @@ modules = (
     evals,
     settings,
     invoices,
+    team,
     voice,
 )
 for module in modules:

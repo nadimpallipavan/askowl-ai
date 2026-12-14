@@ -66,13 +66,17 @@ _ADDED_COLUMNS = [
     ("organizations", "voice_provider", "VARCHAR(16) NOT NULL DEFAULT 'twilio'"),
     ("organizations", "voice_minutes_limit", "INTEGER NOT NULL DEFAULT 0"),
     ("organizations", "voice_max_call_minutes", "INTEGER NOT NULL DEFAULT 10"),
+    ("users", "role", "VARCHAR(16) NOT NULL DEFAULT 'owner'"),  # v0.9: everyone before teams was an owner
 ]
 
 
 def _add_missing_columns(conn) -> None:
     inspector = inspect(conn)
+    tables = set(inspector.get_table_names())
     existing: dict[str, set[str]] = {}
     for table, column, ddl in _ADDED_COLUMNS:
+        if table not in tables:
+            continue  # create_all() made it with every column already
         if table not in existing:
             existing[table] = {c["name"] for c in inspector.get_columns(table)}
         if column not in existing[table]:

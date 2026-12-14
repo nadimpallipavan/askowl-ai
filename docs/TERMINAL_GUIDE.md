@@ -116,6 +116,9 @@ curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/incoming -d "Ca
 curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/respond -d "CallSid=test-1" -d "SpeechResult=my remote won't pair"
 curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/status -d "CallSid=test-1" -d "CallStatus=completed" -d "CallDuration=95"
 
+# Invite a team member (the link is printed once; send it yourself)
+curl -s -X POST localhost:8000/api/team/invites -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"email": "sam@example.com", "role": "agent"}' | python3 -m json.tool
+
 # Minutes used this month
 curl -s localhost:8000/api/voice/usage -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
 

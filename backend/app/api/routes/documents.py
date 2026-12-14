@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import Current, current
+from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.models import Chunk, Document
 from app.db.session import get_db
@@ -29,7 +29,7 @@ def list_documents(cur: Current = Depends(current), db: Session = Depends(get_db
 
 
 @router.post("", status_code=201)
-async def upload(files: list[UploadFile] = File(...), cur: Current = Depends(current), db: Session = Depends(get_db)):
+async def upload(files: list[UploadFile] = File(...), cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Upload one or more PDF, Word, Markdown, text, HTML or CSV files."""
     added, errors = [], []
     for f in files:
@@ -52,7 +52,7 @@ async def upload(files: list[UploadFile] = File(...), cur: Current = Depends(cur
 
 
 @router.post("/quick-answer", status_code=201)
-def quick_answer(body: QuickAnswerIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def quick_answer(body: QuickAnswerIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Answer a question the AI couldn't: saved to the knowledge base and used immediately."""
     doc, closed = documents.add_quick_answer(db, cur.org, body.question, body.answer)
     return {"document": _doc(doc), "tickets_closed": closed}
@@ -68,7 +68,7 @@ def chunks(doc_id: int, cur: Current = Depends(current), db: Session = Depends(g
 
 
 @router.delete("/{doc_id}", status_code=204)
-def delete(doc_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def delete(doc_id: int, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     doc = db.get(Document, doc_id)
     if not doc or doc.org_id != cur.org.id:
         raise HTTPException(404, "Document not found.")

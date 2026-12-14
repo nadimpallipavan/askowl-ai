@@ -4,6 +4,7 @@
 A business signs up, uploads its FAQs, price lists and policies, and gets:
 
 - a **chat widget** for its website (one line of code),
+- **team logins** with roles (owner, admin, agent) and invite links,
 - a **phone line** answered by AI (Telnyx or Twilio), with monthly minute limits and a minutes counter,
 - **tickets** for everything the AI couldn't handle, for staff to close,
 - **accuracy tests** that prove the AI is right before customers see it,
@@ -66,6 +67,7 @@ askowl-ai/
 | Knowledge base | `GET/POST /api/documents`, `DELETE /api/documents/{id}` |
 | Assistant | `POST /api/ask` (owner playground) |
 | Website widget | `GET /api/public/{slug}/config`, `POST /api/public/{slug}/ask` |
+| Team | `GET /api/team`, `POST /api/team/invites`, `PATCH/DELETE /api/team/members/{id}`, `GET/POST /api/invites/{token}[/accept]` |
 | Phone (Telnyx or Twilio) | `POST /voice/{slug}/incoming`, `/respond`, `/status` (call ended); `GET /api/voice/usage` |
 | Tickets | `GET /api/tickets`, `PATCH /api/tickets/{id}`, `GET /api/stats` |
 | Research | `POST /api/research`, `GET /api/research`, `GET/DELETE /api/research/{id}`, `POST /api/research/{id}/save` |

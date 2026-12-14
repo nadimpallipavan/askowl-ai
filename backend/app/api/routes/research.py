@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import Current, current
+from app.api.deps import Current, admin
 from app.core import config
 from app.db.models import Document, ResearchReport
 from app.db.session import get_db
@@ -37,7 +37,7 @@ def _owned(db: Session, cur: Current, report_id: int) -> ResearchReport:
 
 
 @router.get("/capabilities")
-def capabilities(cur: Current = Depends(current)):
+def capabilities(cur: Current = Depends(admin)):
     web = config.LLM_PROVIDER == "anthropic" and bool(config.ANTHROPIC_API_KEY)
     return {
         "web_search": web,
@@ -48,7 +48,7 @@ def capabilities(cur: Current = Depends(current)):
 
 
 @router.post("", status_code=201)
-def create(body: ResearchIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def create(body: ResearchIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Research a question from up to 5 links (or the web, with an Anthropic key)."""
     try:
         rep = research.run(body.question, cur.org.name, body.urls)
@@ -67,7 +67,7 @@ def create(body: ResearchIn, cur: Current = Depends(current), db: Session = Depe
 
 
 @router.get("")
-def list_reports(cur: Current = Depends(current), db: Session = Depends(get_db)):
+def list_reports(cur: Current = Depends(admin), db: Session = Depends(get_db)):
     rows = db.scalars(
         select(ResearchReport).where(ResearchReport.org_id == cur.org.id).order_by(ResearchReport.id.desc()).limit(50)
     )
@@ -75,18 +75,18 @@ def list_reports(cur: Current = Depends(current), db: Session = Depends(get_db))
 
 
 @router.get("/{report_id}")
-def get_report(report_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def get_report(report_id: int, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     return _out(_owned(db, cur, report_id))
 
 
 @router.delete("/{report_id}", status_code=204)
-def delete_report(report_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def delete_report(report_id: int, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     db.delete(_owned(db, cur, report_id))
     db.commit()
 
 
 @router.post("/{report_id}/save")
-def save_to_knowledge_base(report_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+def save_to_knowledge_base(report_id: int, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Add the report to the knowledge base so the assistant can answer from it."""
     r = _owned(db, cur, report_id)
     if r.saved_document_id and db.get(Document, r.saved_document_id):
