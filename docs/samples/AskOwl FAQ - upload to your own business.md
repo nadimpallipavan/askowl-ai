@@ -18,6 +18,9 @@ No. You upload files and copy one line of code into your website. If someone els
 ## What happens when AskOwl can't answer a question?
 It tells the customer that a team member will follow up and asks for their email or phone number. Your team gets an email alert, and the question appears in Tickets, where you can assign it to someone, add notes and mark it done.
 
+## Can customers book appointments with AskOwl?
+Yes. The business lists its services, such as a 60-minute cleaning, and its opening hours. Customers pick a free time in the website chat and get a confirmation email. AskOwl never offers a time that is already taken, and bookings appear in the business's Google, Apple or Outlook calendar through a private calendar link.
+
 ## Can AskOwl answer the phone?
 Yes. You connect a phone number from Telnyx or Twilio. Callers speak their question and hear the answer, and they can be transferred to your staff. You choose the most minutes per month and the longest call, so the bill never surprises you.
 

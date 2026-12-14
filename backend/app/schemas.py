@@ -1,5 +1,7 @@
 """Request/response models (the API contract shared with the frontend)."""
 
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -119,3 +121,36 @@ class NoteIn(BaseModel):
 class ProfileIn(BaseModel):
     name: str | None = Field(None, max_length=200)
     notify_handoffs: bool | None = None
+
+
+class HoursIn(BaseModel):
+    day: int = Field(..., ge=0, le=6)
+    start: str = Field(..., pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(..., pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+class BookingSettingsIn(BaseModel):
+    enabled: bool
+    timezone: str = Field(..., max_length=64)
+    min_notice_hours: int = Field(2, ge=0, le=24 * 14)
+    days_ahead: int = Field(30, ge=1, le=365)
+    hours: list[HoursIn] = Field(default_factory=list, max_length=50)
+
+
+class ServiceIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    duration_minutes: int = Field(..., ge=5, le=8 * 60)
+    price: str = Field("", max_length=60)
+    active: bool = True
+
+
+class BookIn(BaseModel):
+    service_id: int
+    start: datetime
+    name: str = Field(..., min_length=1, max_length=100)
+    contact: str = Field(..., min_length=3, max_length=200)
+    note: str = Field("", max_length=1000)
+
+
+class StaffBookIn(BookIn):
+    outside_hours: bool = False  # staff may book outside opening hours (no overlap allowed)

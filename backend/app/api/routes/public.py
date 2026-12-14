@@ -1,15 +1,17 @@
 """Public endpoints used by the chat widget on a business's own website. No login needed."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from datetime import date
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import config
 from app.core.ratelimit import Limiter, client_ip
-from app.db.models import Organization
+from app.db.models import Organization, Service
 from app.db.session import get_db
-from app.schemas import AskRequest, ContactIn
-from app.services import rag, tickets
+from app.schemas import AskRequest, BookIn, ContactIn
+from app.services import booking, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -28,6 +30,19 @@ def _org(db: Session, slug: str) -> Organization:
     return org
 
 
+@router.get("/calendar/{token}.ics")
+def calendar_feed(token: str, db: Session = Depends(get_db)):
+    """Private calendar feed for Google Calendar, Apple Calendar or Outlook ("subscribe by URL")."""
+    org = booking.find_by_calendar_token(db, token)
+    if not org:
+        raise HTTPException(404, "Calendar not found.")
+    return Response(
+        booking.ics(db, org),
+        media_type="text/calendar; charset=utf-8",
+        headers={"Cache-Control": "no-cache", "Content-Disposition": 'inline; filename="bookings.ics"'},
+    )
+
+
 @router.get("/{slug}/config")
 def widget_config(slug: str, db: Session = Depends(get_db)):
     org = _org(db, slug)
@@ -35,6 +50,57 @@ def widget_config(slug: str, db: Session = Depends(get_db)):
         "name": org.name,
         "color": org.widget_color,
         "greeting": org.greeting or f"Hi! I'm the {org.name} assistant. How can I help?",
+        "booking": booking.is_open(db, org),
+    }
+
+
+@router.get("/{slug}/booking")
+def booking_options(slug: str, db: Session = Depends(get_db)):
+    org = _org(db, slug)
+    if not booking.is_open(db, org):
+        return {"enabled": False, "services": []}
+    return {
+        "enabled": True,
+        "timezone": org.timezone,
+        "today": booking.today(org).isoformat(),
+        "services": [booking.service_dict(s) for s in booking.services(db, org, active_only=True)],
+    }
+
+
+@router.get("/{slug}/slots")
+def booking_slots(
+    slug: str,
+    service_id: int,
+    request: Request,
+    start: date | None = None,
+    days: int = 7,
+    db: Session = Depends(get_db),
+):
+    _rate_limit(request)
+    org = _org(db, slug)
+    s = db.get(Service, service_id)
+    if not booking.is_open(db, org) or not s or s.org_id != org.id or not s.active:
+        raise HTTPException(404, "Booking isn't available.")
+    first = max(start or booking.today(org), booking.today(org))
+    return booking.availability(db, org, s, first, max(1, min(days, 14)))
+
+
+@router.post("/{slug}/appointments", status_code=201)
+def book_online(slug: str, body: BookIn, request: Request, db: Session = Depends(get_db)):
+    _rate_limit(request)
+    org = _org(db, slug)
+    if not booking.is_open(db, org):
+        raise HTTPException(404, "Booking isn't available.")
+    try:
+        a = booking.book(db, org, body.service_id, body.start, body.name, body.contact, body.note, channel="web")
+    except booking.BookingError as e:
+        raise HTTPException(400, str(e)) from e
+    return {
+        "id": a.id,
+        "service": a.service_name,
+        "when": booking.when_text(a, org),
+        "timezone": org.timezone,
+        "emailed": booking.is_email(a.customer_contact),
     }
 
 
@@ -42,6 +108,9 @@ def widget_config(slug: str, db: Session = Depends(get_db)):
 def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depends(get_db)):
     _rate_limit(request)
     org = _org(db, slug)
+    if booking.wants_booking(body.question) and booking.is_open(db, org):
+        # Booking requests open the booking form in the chat instead of searching the documents.
+        return {"answer": "Sure, let's find you a time. Pick a service below.", "handoff": False, "booking": True}
     answer = rag.answer(db, org, body.question)
     ticket = tickets.create(db, org, answer, channel="web")
     out = {"answer": answer.answer, "handoff": answer.handoff, "ticket_id": ticket.id}

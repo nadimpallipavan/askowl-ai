@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AskOwl AI</title>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.11.1">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.13.0">
 </head>
 <body>
 
@@ -84,6 +84,7 @@
       <a data-view="knowledge">Knowledge base</a>
       <a data-view="playground">Try it</a>
       <a data-view="tickets">Tickets <span class="badge hidden" id="openBadge"></span></a>
+      <a data-view="appointments">Appointments</a>
       <a data-view="evals">Accuracy tests</a>
       <a data-view="install" class="admin-only">Website &amp; phone</a>
       <a data-view="invoices" class="admin-only">Invoice audit</a>
@@ -199,6 +200,36 @@
         <select id="ticketAssigned"><option value="">Anyone</option><option value="me">Me</option><option value="none">Nobody yet</option></select></label>
       <div id="ticketDetail" class="card hidden"></div>
       <div class="card"><table id="ticketTable"><thead><tr><th>#</th><th>When</th><th>From</th><th>Question / AI reply</th><th>Assigned</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <!-- Appointments -->
+    <div class="view hidden" data-view="appointments">
+      <h1>Appointments</h1>
+      <p class="muted" id="bookingState"></p>
+      <div class="seg left" id="apptFilter">
+        <button data-scope="upcoming" class="on">Upcoming</button>
+        <button data-scope="past">Past</button>
+        <button data-scope="cancelled">Cancelled</button>
+      </div>
+      <div class="card"><table id="apptTable"><thead><tr><th>When</th><th>Service</th><th>Customer</th><th>Booked by</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="card">
+        <h2>Book for a customer</h2>
+        <p class="muted small">For someone who called or walked in. They get a confirmation email if you enter an email address.</p>
+        <form id="staffBook" class="stack" novalidate>
+          <div class="row wrap">
+            <label class="inline">Service <select name="service_id"></select></label>
+            <label class="inline">Day <input name="day" type="date"></label>
+            <label class="inline">Time <select name="slot"></select></label>
+            <label class="check"><input type="checkbox" name="outside_hours"> Outside opening hours</label>
+          </div>
+          <div class="row wrap">
+            <input name="name" placeholder="Customer name" maxlength="100" style="flex:1">
+            <input name="contact" placeholder="Email or phone" maxlength="200" style="flex:1">
+          </div>
+          <input name="note" placeholder="Note (optional)" maxlength="1000">
+          <div class="row"><button class="primary">Book</button><span id="staffBookMsg" class="small"></span></div>
+        </form>
+      </div>
     </div>
 
     <!-- Evals -->
@@ -390,6 +421,39 @@
           <div class="row"><button class="primary">Save</button><span id="settingsMsg" class="muted small"></span></div>
         </form>
       </div>
+
+      <div class="card" id="bookingCard">
+        <h2>Online booking</h2>
+        <p class="muted small">Customers pick a free time in your website chat. AskOwl only offers times inside your opening hours that don't overlap another booking.</p>
+        <form id="bookingForm" class="stack" novalidate>
+          <label class="check"><input type="checkbox" name="enabled"> Let customers book online</label>
+          <div class="row wrap">
+            <label class="inline">Time zone <input name="timezone" list="tzList" style="width:220px"></label>
+            <label class="inline">Book at least <input name="min_notice_hours" type="number" min="0" max="336" style="width:80px"> hours ahead</label>
+            <label class="inline">Up to <input name="days_ahead" type="number" min="1" max="365" style="width:80px"> days ahead</label>
+          </div>
+          <datalist id="tzList">
+            <option value="America/New_York"><option value="America/Chicago"><option value="America/Denver"><option value="America/Phoenix">
+            <option value="America/Los_Angeles"><option value="America/Anchorage"><option value="Pacific/Honolulu"><option value="America/Toronto">
+            <option value="Europe/London"><option value="Europe/Berlin"><option value="Asia/Kolkata"><option value="Asia/Dubai"><option value="Australia/Sydney">
+          </datalist>
+          <table class="hours"><thead><tr><th>Day</th><th>Open</th><th>From</th><th>To</th></tr></thead><tbody id="hoursRows"></tbody></table>
+          <div class="row"><button class="primary">Save booking settings</button><span id="bookingMsg" class="small"></span></div>
+        </form>
+        <h3 class="mt">Services customers can book</h3>
+        <table id="serviceTable"><thead><tr><th>Service</th><th>Length</th><th>Price</th><th></th></tr></thead><tbody></tbody></table>
+        <form id="serviceForm" class="row wrap mt-s" novalidate>
+          <input name="name" placeholder="e.g. Cleaning" maxlength="120" style="flex:2">
+          <label class="inline"><input name="duration_minutes" type="number" min="5" max="480" step="5" value="30" style="width:80px"> minutes</label>
+          <input name="price" placeholder="Price shown, e.g. $99 (optional)" maxlength="60" style="flex:1">
+          <button class="ghost">Add service</button>
+        </form>
+        <div id="serviceErr" class="err"></div>
+        <h3 class="mt">See bookings in your own calendar</h3>
+        <p class="muted small">In Google Calendar choose "Other calendars, From URL"; in Apple Calendar "File, New Calendar Subscription"; in Outlook "Add calendar, Subscribe from web". Paste this private link. Anyone with the link can see your bookings, so keep it private.</p>
+        <pre id="calendarUrl">Loading…</pre>
+        <div class="row"><button class="ghost" data-copy="calendarUrl">Copy link</button><button class="link" id="renewCalendar">Make a new link (the old one stops working)</button></div>
+      </div>
       <div class="card"><h2>AI engine</h2><div id="engine" class="muted"></div>
         <p class="muted small">Add <code>ANTHROPIC_API_KEY</code> (and <code>LLM_PROVIDER=anthropic</code>) for natural answers, and <code>OPENAI_API_KEY</code> for meaning-based search, in <code>backend/.env</code>, then restart.</p></div>
     </div>
@@ -398,8 +462,8 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/assets/js/config.js?v=0.11.1"></script>
-<script src="/assets/js/api.js?v=0.11.1"></script>
-<script src="/assets/js/app.js?v=0.11.1"></script>
+<script src="/assets/js/config.js?v=0.13.0"></script>
+<script src="/assets/js/api.js?v=0.13.0"></script>
+<script src="/assets/js/app.js?v=0.13.0"></script>
 </body>
 </html>

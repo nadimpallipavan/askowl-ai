@@ -6,6 +6,7 @@ from app.api.routes import (
     analytics,
     assistant,
     auth,
+    booking,
     documents,
     evals,
     health,
@@ -22,6 +23,7 @@ api_router = APIRouter()
 modules = (
     health,
     auth,
+    booking,
     analytics,
     documents,
     assistant,

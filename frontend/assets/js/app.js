@@ -46,7 +46,7 @@ function showAuth() {
 const loaders = {};
 let current = "overview";
 
-const ADMIN_VIEWS = new Set(["research", "install", "invoices", "team", "settings"]);
+const ADMIN_VIEWS = new Set(["research", "install", "invoices", "team", "settings"]);  // appointments: everyone
 const isAgent = () => session.get()?.user?.role === "agent";
 
 function go(view) {
@@ -879,7 +879,126 @@ loaders.settings = async () => {
   f.name.value = s.name; f.greeting.value = s.greeting; f.greeting.placeholder = s.default_greeting;
   f.handoff_number.value = s.handoff_number; f.widget_color.value = s.widget_color;
   $("engine").innerHTML = `Answers: <b>${esc(s.ai_mode)}</b><br>Search: <b>${esc(s.search_mode)}</b>`;
+  await loadBookingSettings();
 };
+
+// ---------------- Booking settings (admins) ----------------
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+async function loadBookingSettings() {
+  const b = await api("/api/booking/settings");
+  const f = $("bookingForm");
+  f.enabled.checked = b.enabled; f.timezone.value = b.timezone;
+  f.min_notice_hours.value = b.min_notice_hours; f.days_ahead.value = b.days_ahead;
+  $("hoursRows").innerHTML = DAYS.map((d, i) => {
+    const h = b.hours.find(x => x.day === i);
+    return `<tr><td>${d}</td><td><input type="checkbox" data-hopen="${i}" ${h ? "checked" : ""} aria-label="Open on ${d}"></td>
+      <td><input type="time" data-hstart="${i}" value="${h ? h.start : "09:00"}" aria-label="${d} opens"></td>
+      <td><input type="time" data-hend="${i}" value="${h ? h.end : "17:00"}" aria-label="${d} closes"></td></tr>`;
+  }).join("");
+  $("serviceTable").querySelector("tbody").innerHTML = b.services.length ? b.services.map(sv =>
+    `<tr><td>${esc(sv.name)}</td><td>${sv.duration_minutes} min</td><td>${esc(sv.price || "")}</td>
+      <td><button class="danger" data-delservice="${sv.id}" data-name="${esc(sv.name)}">Remove</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="muted">No services yet. Add one below, e.g. "Cleaning, 60 minutes".</td></tr>`;
+  try { $("calendarUrl").textContent = (await api("/api/booking/calendar")).url; } catch (ex) { $("calendarUrl").textContent = ex.message; }
+}
+
+async function saveBooking(e) {
+  e.preventDefault();
+  const f = e.target, msg = $("bookingMsg");
+  const hours = DAYS.map((_, i) => document.querySelector(`[data-hopen="${i}"]`).checked
+    ? {day: i, start: document.querySelector(`[data-hstart="${i}"]`).value, end: document.querySelector(`[data-hend="${i}"]`).value} : null).filter(Boolean);
+  msg.className = "small err";
+  if (hours.some(h => !h.start || !h.end)) return (msg.textContent = "Fill in the opening and closing time for each open day.");
+  try {
+    await api("/api/booking/settings", {method: "PUT", json: {
+      enabled: f.enabled.checked, timezone: f.timezone.value.trim(),
+      min_notice_hours: Math.max(0, parseInt(f.min_notice_hours.value, 10) || 0),
+      days_ahead: Math.max(1, parseInt(f.days_ahead.value, 10) || 30), hours,
+    }});
+    msg.className = "small muted"; msg.textContent = "Saved."; setTimeout(() => (msg.textContent = ""), 2000);
+  } catch (ex) { msg.textContent = ex.message; }
+}
+
+async function addService(e) {
+  e.preventDefault();
+  const f = e.target, err = $("serviceErr");
+  err.textContent = "";
+  if (!f.name.value.trim()) return (err.textContent = "Give the service a name.");
+  try {
+    await api("/api/booking/services", {method: "POST", json: {
+      name: f.name.value.trim(), duration_minutes: parseInt(f.duration_minutes.value, 10) || 30, price: f.price.value.trim(),
+    }});
+    f.name.value = ""; f.price.value = ""; loadBookingSettings();
+  } catch (ex) { err.textContent = ex.message; }
+}
+
+// ---------------- Appointments (everyone) ----------------
+let apptScope = "upcoming", bookingInfo = null;
+
+loaders.appointments = async () => {
+  const [rows, b] = await Promise.all([api(`/api/appointments?scope=${apptScope}`), api("/api/booking/settings")]);
+  bookingInfo = b;
+  const active = b.services.filter(x => x.active);
+  $("bookingState").innerHTML = b.enabled && active.length
+    ? `Online booking is on. Times are shown in ${esc(b.timezone)}.`
+    : `Online booking is off, so customers can't book in the chat yet.${isAgent() ? " Ask an admin to turn it on in Settings." : ` <a href="#settings" data-go="settings">Turn it on in Settings</a>.`}`;
+  $("apptTable").querySelector("tbody").innerHTML = rows.length ? rows.map(a =>
+    `<tr><td>${esc(a.when)}</td><td>${esc(a.service)}</td><td>${esc(a.customer_name)}<div class="small">${contactLink(a.customer_contact)}</div>${a.note ? `<div class="reply">${esc(a.note)}</div>` : ""}</td>
+      <td class="small">${a.channel === "web" ? "Website chat" : "Your team"}</td>
+      <td>${a.status === "booked" && apptScope === "upcoming" ? `<button class="ghost" data-cancelappt="${a.id}" data-name="${esc(a.customer_name)}">Cancel</button>` : ""}</td></tr>`).join("")
+    : `<tr><td colspan="5" class="muted">${apptScope === "upcoming" ? "No upcoming appointments." : "Nothing here."}</td></tr>`;
+  const f = $("staffBook");
+  f.service_id.innerHTML = active.map(x => `<option value="${x.id}">${esc(x.name)} (${x.duration_minutes} min)</option>`).join("") || `<option value="">Add a service in Settings first</option>`;
+  if (!f.day.value) f.day.value = b.today;
+  f.day.min = b.today;
+  loadStaffSlots();
+};
+
+async function loadStaffSlots() {
+  const f = $("staffBook");
+  if (!f.service_id.value || !f.day.value) { f.slot.innerHTML = ""; return; }
+  if (f.outside_hours.checked) {
+    const opts = [];
+    for (let m = 6 * 60; m <= 22 * 60; m += 15) opts.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    f.slot.innerHTML = opts.map(t => `<option value="local:${t}">${t}</option>`).join("");
+    return;
+  }
+  try {
+    const days = await api(`/api/booking/slots?service_id=${f.service_id.value}&start=${f.day.value}&days=1`);
+    const slots = days[0]?.slots || [];
+    f.slot.innerHTML = slots.length ? slots.map(t => `<option value="${esc(t.start)}">${esc(t.label)}</option>`).join("") : `<option value="">No free times this day</option>`;
+  } catch (ex) { f.slot.innerHTML = `<option value="">${esc(ex.message)}</option>`; }
+}
+
+function localToUtcIso(day, hhmm, tz) {
+  // Interpret "day hh:mm" in the business time zone and return the UTC instant.
+  const guess = new Date(`${day}T${hhmm}:00Z`);
+  const parts = new Intl.DateTimeFormat("en-US", {timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"})
+    .formatToParts(guess).reduce((o, p) => (o[p.type] = p.value, o), {});
+  const shown = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+  return new Date(guess.getTime() - (shown - guess.getTime())).toISOString();
+}
+
+async function staffBook(e) {
+  e.preventDefault();
+  const f = e.target, msg = $("staffBookMsg");
+  msg.className = "small err";
+  if (!f.service_id.value) return (msg.textContent = "Add a service in Settings first.");
+  if (!f.slot.value) return (msg.textContent = "Pick a free time.");
+  if (!f.name.value.trim()) return (msg.textContent = "Enter the customer's name.");
+  if (f.contact.value.trim().length < 3) return (msg.textContent = "Enter an email or phone number.");
+  const start = f.slot.value.startsWith("local:") ? localToUtcIso(f.day.value, f.slot.value.slice(6), bookingInfo.timezone) : f.slot.value;
+  try {
+    const a = await api("/api/appointments", {method: "POST", json: {
+      service_id: Number(f.service_id.value), start, name: f.name.value.trim(), contact: f.contact.value.trim(),
+      note: f.note.value.trim(), outside_hours: f.outside_hours.checked,
+    }});
+    f.name.value = f.contact.value = f.note.value = "";
+    msg.className = "small muted"; msg.textContent = `Booked: ${a.service}, ${a.when}.`;
+    loaders.appointments();
+  } catch (ex) { msg.textContent = ex.message; }
+}
 
 async function saveSettings(e) {
   e.preventDefault();
@@ -938,6 +1057,33 @@ $("limitsForm").onsubmit = saveLimits;
 $("inviteForm").onsubmit = sendInvite;
 $("passwordForm").onsubmit = changePassword;
 $("profileForm").onsubmit = saveProfile;
+$("bookingForm").onsubmit = saveBooking;
+$("serviceForm").onsubmit = addService;
+$("staffBook").onsubmit = staffBook;
+["service_id", "day", "outside_hours"].forEach(n => ($("staffBook")[n].onchange = loadStaffSlots));
+$("apptFilter").addEventListener("click", e => {
+  const b = e.target.closest("[data-scope]"); if (!b) return;
+  apptScope = b.dataset.scope;
+  document.querySelectorAll("#apptFilter button").forEach(x => x.classList.toggle("on", x === b));
+  loaders.appointments();
+});
+$("renewCalendar").onclick = async () => {
+  if (!confirm("Make a new calendar link? Calendars using the old link will stop updating until you add the new one.")) return;
+  try { $("calendarUrl").textContent = (await api("/api/booking/calendar/renew", {method: "POST"})).url; toast("New link made"); }
+  catch (ex) { toast(ex.message); }
+};
+document.addEventListener("click", async e => {
+  const c = e.target.closest("[data-cancelappt]"), d = e.target.closest("[data-delservice]");
+  try {
+    if (c) {
+      if (!confirm(`Cancel the appointment for ${c.dataset.name}? Remember to let them know.`)) return;
+      await api(`/api/appointments/${c.dataset.cancelappt}/cancel`, {method: "POST"}); toast("Appointment cancelled"); loaders.appointments();
+    } else if (d) {
+      if (!confirm(`Remove ${d.dataset.name}? Customers won't be able to book it. Existing appointments stay.`)) return;
+      await api(`/api/booking/services/${d.dataset.delservice}`, {method: "DELETE"}); loadBookingSettings();
+    }
+  } catch (ex) { toast(ex.message); }
+});
 $("ticketAssigned").onchange = () => loaders.tickets();
 $("joinForm").onsubmit = submitJoin;
 $("forgotLink").onclick = () => showForgot(true);

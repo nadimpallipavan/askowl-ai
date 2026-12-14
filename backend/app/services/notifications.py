@@ -76,3 +76,83 @@ def send_handoff_alert(ticket_id: int) -> int:
     except Exception:  # noqa: BLE001 - background job: log, never crash
         log.exception("handoff alert for ticket %s failed", ticket_id)
     return sent
+
+
+booking_alerts_per_org = Limiter(60, 60 * 60)  # team emails about new bookings; customers always get theirs
+
+
+def dispatch_booking(appointment_id: int) -> None:
+    """Queue the booking emails. Never raises."""
+    if not email.enabled():
+        return
+    try:
+        _pool.submit(send_booking_emails, appointment_id)
+    except RuntimeError:
+        pass
+
+
+def send_booking_emails(appointment_id: int) -> int:
+    """Confirmation to the customer (if they gave an email) and an alert to the team. Returns emails sent."""
+    from app.db.models import Appointment
+    from app.services import booking
+
+    sent = 0
+    try:
+        with session.SessionLocal() as db:
+            a = db.get(Appointment, appointment_id)
+            org = db.get(Organization, a.org_id) if a else None
+            if not a or not org or a.status != "booked":
+                return 0
+            when = booking.when_text(a, org)
+            tz_name = org.timezone or "America/New_York"
+            if booking.is_email(a.customer_contact):
+                subject = f"Booked: {a.service_name} at {org.name}, {when}"
+                text = (
+                    f"Hi {a.customer_name},\n\nYour booking is confirmed.\n\n{a.service_name}\n{when} ({tz_name})\n"
+                    f"{org.name}\n\nTo change or cancel, reply to this email or call {org.name}.\n"
+                )
+                html = email.button_message(
+                    heading=f"You're booked at {org.name}",
+                    lines=[
+                        f"Hi {escape(a.customer_name)}, your booking is confirmed.",
+                        f"<b>{escape(a.service_name)}</b><br>{escape(when)} ({escape(tz_name)})",
+                        f"To change or cancel, reply to this email or call {escape(org.name)}.",
+                    ],
+                    button=f"Visit {org.name}",
+                    link=config.PUBLIC_BASE_URL,
+                    footer=f"You booked through the {org.name} assistant.",
+                )
+                try:
+                    email.send(a.customer_contact, subject, text, html)
+                    sent += 1
+                except email.EmailError as e:
+                    log.warning("booking confirmation %s failed: %s", a.id, e)
+
+            people = db.scalars(select(User).where(User.org_id == org.id, User.notify_handoffs.is_(True))).all()
+            if people and booking_alerts_per_org.allow(str(org.id)):
+                subject = f"[{org.name}] New booking: {a.service_name}, {when}"
+                link = config.app_url("appointments")
+                text = (
+                    f"New booking through {'the website chat' if a.channel == 'web' else 'your team'}:\n\n"
+                    f"{a.service_name}\n{when} ({tz_name})\n{a.customer_name}, {a.customer_contact}\n\n"
+                    f"See all appointments: {link}\n"
+                )
+                html = email.button_message(
+                    heading=f"{org.name}: new booking",
+                    lines=[
+                        f"<b>{escape(a.service_name)}</b><br>{escape(when)} ({escape(tz_name)})",
+                        f"{escape(a.customer_name)}, {escape(a.customer_contact)}",
+                    ],
+                    button="Open appointments",
+                    link=link,
+                    footer=f"You get these emails because alerts are on in My account on {config.BRAND_NAME}.",
+                )
+                for person in people:
+                    try:
+                        email.send(person.email, subject, text, html)
+                        sent += 1
+                    except email.EmailError as e:
+                        log.warning("booking alert to user %s failed: %s", person.id, e)
+    except Exception:  # noqa: BLE001 - background job
+        log.exception("booking emails for appointment %s failed", appointment_id)
+    return sent

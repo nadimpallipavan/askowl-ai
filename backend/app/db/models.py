@@ -45,6 +45,14 @@ class Organization(Base):
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
     voice_minutes_limit: Mapped[int] = mapped_column(Integer, default=0)  # per calendar month; 0 = no limit
     voice_max_call_minutes: Mapped[int] = mapped_column(Integer, default=10)  # one call; 0 = no limit
+    # Online booking (see services/booking.py).
+    # Hours are JSON: [{"day": 0-6 (Mon-Sun), "start": "09:00", "end": "17:00"}]
+    timezone: Mapped[str] = mapped_column(String(64), default="America/New_York")
+    booking_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    booking_hours: Mapped[str] = mapped_column(Text, default="")
+    booking_min_notice_hours: Mapped[int] = mapped_column(Integer, default=2)
+    booking_days_ahead: Mapped[int] = mapped_column(Integer, default=30)
+    calendar_token: Mapped[str] = mapped_column(String(64), default="")  # secret part of the calendar feed link
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     users: Mapped[list["User"]] = relationship(back_populates="org", cascade="all, delete-orphan")
@@ -142,6 +150,38 @@ class Ticket(Base):
     )
     contact_name: Mapped[str] = mapped_column(String(100), default="")  # left by a website visitor
     contact: Mapped[str] = mapped_column(String(200), default="")  # their email or phone
+
+
+class Service(Base):
+    """Something a customer can book, e.g. "Cleaning, 60 minutes"."""
+
+    __tablename__ = "services"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=30)
+    price: Mapped[str] = mapped_column(String(60), default="")  # shown as written, e.g. "$99"
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class Appointment(Base):
+    __tablename__ = "appointments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    service_id: Mapped[int | None] = mapped_column(ForeignKey("services.id", ondelete="SET NULL"), default=None)
+    service_name: Mapped[str] = mapped_column(String(120))  # kept if the service is later removed
+    start_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    end_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    customer_name: Mapped[str] = mapped_column(String(100), default="")
+    customer_contact: Mapped[str] = mapped_column(String(200), default="")  # email or phone
+    note: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="booked", index=True)  # booked | cancelled
+    channel: Mapped[str] = mapped_column(String(20), default="web")  # web | staff
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
 class TicketEvent(Base):

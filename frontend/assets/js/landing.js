@@ -2,7 +2,7 @@
 (function () {
   // Before v0.12 the dashboard lived at "/". Links in older invite and reset emails still point here.
   var h = location.hash;
-  var views = /^#(overview|insights|research|knowledge|playground|tickets|evals|install|invoices|team|settings|account|signup)$/;
+  var views = /^#(overview|insights|research|knowledge|playground|tickets|appointments|evals|install|invoices|team|settings|account|signup)$/;
   if (/^#(invite|reset)=[A-Za-z0-9_-]+$/.test(h) || views.test(h)) {
     location.replace("/app/" + h);
     return;

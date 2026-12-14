@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.13.0 — 2026-12-14 — Online booking and calendar sync
+- Businesses list services (name, length, price) and weekly opening hours in Settings, with a time
+  zone, minimum notice and how far ahead customers can book.
+- Website chat: "Book a time" button, and booking requests ("Can I book an appointment?") open a
+  booking flow: service, day, free time, name and email or phone. Changing or cancelling still goes
+  to the team.
+- Free times are worked out in the business's time zone; a time is offered only inside opening hours,
+  after the minimum notice, and when it doesn't overlap another booking. Booking re-checks under a
+  database lock, so two people can't take the same time. Past times are refused.
+- Appointments page for the whole team: upcoming, past and cancelled; cancel; book for a caller or
+  walk-in (optionally outside opening hours, never on top of another booking).
+- Emails: confirmation to the customer (if they gave an email) and an alert to the team.
+- Calendar sync: a private link (.ics) that Google Calendar, Apple Calendar and Outlook subscribe to;
+  "make a new link" turns the old one off.
+- Homepage and sample FAQ mention booking. New dependency: tzdata (time zones on slim images).
+
 ## 0.12.0 — 2026-12-13 — Homepage
 - New homepage at `/` that explains AskOwl to a business owner: what it does, how to set it up in
   three steps, how it avoids made-up answers, early-access pricing, and common questions.

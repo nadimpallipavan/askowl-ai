@@ -133,3 +133,5 @@ h2.mt { margin-top:22px }
 .title-row .x { background:none; border:0; font-size:22px; cursor:pointer; color:var(--muted) }
 tr.picked td { background:rgba(79,70,229,.06) }
 h3.mt { font-size:15px; margin:18px 0 4px }
+.hours td, .hours th { padding:6px 10px } .hours input[type=time] { width:150px }
+.mt-s { margin-top:10px }

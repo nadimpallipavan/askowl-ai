@@ -72,6 +72,12 @@ _ADDED_COLUMNS = [
     ("tickets", "assigned_to_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),
     ("tickets", "contact_name", "VARCHAR(100) NOT NULL DEFAULT ''"),
     ("tickets", "contact", "VARCHAR(200) NOT NULL DEFAULT ''"),
+    ("organizations", "timezone", "VARCHAR(64) NOT NULL DEFAULT 'America/New_York'"),  # v0.13
+    ("organizations", "booking_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
+    ("organizations", "booking_hours", "TEXT NOT NULL DEFAULT ''"),
+    ("organizations", "booking_min_notice_hours", "INTEGER NOT NULL DEFAULT 2"),
+    ("organizations", "booking_days_ahead", "INTEGER NOT NULL DEFAULT 30"),
+    ("organizations", "calendar_token", "VARCHAR(64) NOT NULL DEFAULT ''"),
 ]
 
 
