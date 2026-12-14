@@ -17,6 +17,8 @@ def client(tmp_path_factory):
     # Set TEST_DATABASE_URL to run the suite against Postgres (as in production).
     config.DATABASE_URL = os.getenv("TEST_DATABASE_URL", "")
     config.SEED_DEMO = True
+    # Keyword search keeps the suite fast and model-free; tests/test_semantic.py turns models on.
+    config.SEMANTIC_SEARCH = "off"
     session.reset_engine()
     from app.main import app
 
@@ -47,7 +49,8 @@ def demo(client) -> dict:
 
 @pytest.fixture(autouse=True)
 def _fresh_rate_limits():
-    """Each test starts with no login/reset/widget attempts counted."""
+    """Each test starts with no login/reset/widget attempts counted, and keyword search."""
+    config.SEMANTIC_SEARCH = "off"
     from app.api.routes import auth, public
 
     for limiter in (

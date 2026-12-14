@@ -64,7 +64,20 @@ TOKEN_HOURS = int(os.getenv("TOKEN_HOURS", "72"))
 # Uploads
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "15"))
 
-# Embeddings (semantic search). Used automatically when OPENAI_API_KEY is set.
+# Meaning-based search on this server (no API key, no per-question cost). See services/semantic.py.
+# "on": a small embedding model finds sections by meaning, and a small checker model (cross-encoder)
+# decides whether the best section really answers the question; keyword search stays as a backup.
+# Each server process needs about 430 MB of memory for the two models. "off": keyword search only.
+SEMANTIC_SEARCH = os.getenv("SEMANTIC_SEARCH", "on").strip().lower()
+MODELS_DIR = Path(os.getenv("MODELS_DIR", str(BASE_DIR / "data" / "models")))
+SEMANTIC_EMBED_MODEL = os.getenv("SEMANTIC_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+SEMANTIC_RERANK_MODEL = os.getenv("SEMANTIC_RERANK_MODEL", "Xenova/ms-marco-MiniLM-L-6-v2")
+# Checker score needed to answer from a section found by meaning. Chosen on 87 test questions as the
+# lowest value with zero wrong answers (see scripts/benchmark_answers.py). Higher = more handoffs.
+SEMANTIC_MIN_SCORE = float(os.getenv("SEMANTIC_MIN_SCORE", "-4.5"))
+SEMANTIC_THREADS = int(os.getenv("SEMANTIC_THREADS", "1"))
+
+# Embeddings via OpenAI (optional). Used when OPENAI_API_KEY is set and SEMANTIC_SEARCH is off.
 EMBEDDINGS_MODEL = os.getenv("EMBEDDINGS_MODEL", "text-embedding-3-small")
 EMBEDDING_THRESHOLD = float(os.getenv("EMBEDDING_THRESHOLD", "0.30"))
 

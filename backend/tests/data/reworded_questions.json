@@ -1,0 +1,47 @@
+{
+  "_about": "Questions phrased the way customers talk, avoiding the documents' own words. Used to measure meaning-based search. should_handoff = the documents don't cover it, so the right answer is to pass it to a person.",
+  "demo_dental": [
+    {"question": "What does a hygiene visit cost if I'm uninsured?", "expected_keywords": ["$99"]},
+    {"question": "What time do you shut on weekdays?", "expected_keywords": ["6 PM"]},
+    {"question": "Is there somewhere to leave my car?", "expected_keywords": ["behind the building"]},
+    {"question": "What's the penalty if I don't show up?", "expected_keywords": ["$50"]},
+    {"question": "How much to make my teeth brighter?", "expected_keywords": ["$299"]},
+    {"question": "Which health plans do you work with?", "expected_keywords": ["Delta Dental"]},
+    {"question": "My cheek is puffy and I have a temperature, what should I do?", "expected_keywords": ["emergency room"]},
+    {"question": "What's your street address?", "expected_keywords": ["120 Ocean"]},
+    {"question": "Are you around on Sundays?", "expected_keywords": ["closed"]},
+    {"question": "Can I spread the cost of an expensive treatment?", "expected_keywords": ["payment plans"]},
+    {"question": "Do you do root canal surgery under sedation?", "should_handoff": true},
+    {"question": "Can I bring my dog to the appointment?", "should_handoff": true},
+    {"question": "What's the weather like tomorrow?", "should_handoff": true}
+  ],
+  "demo_streaming": [
+    {"question": "My screen is blank and says nothing is plugged in", "expected_keywords": ["HDMI"]},
+    {"question": "The picture keeps stuttering and stopping", "expected_keywords": ["Speed Test"]},
+    {"question": "My clicker won't connect to the box", "expected_keywords": ["Home and Back"]},
+    {"question": "There's video but I can't hear anything", "expected_keywords": ["Audio"]},
+    {"question": "How quick does my connection need to be for ultra HD?", "expected_keywords": ["50 Mbps"]},
+    {"question": "I can't remember my sign-in for the app", "expected_keywords": ["Forgot password"]},
+    {"question": "Will I be charged if someone comes out to fix my own router?", "expected_keywords": ["$49"]},
+    {"question": "How do I get rid of the sports add-on?", "expected_keywords": ["Subscriptions"]},
+    {"question": "Which ways can I pay for extras?", "expected_keywords": ["PayPal"]},
+    {"question": "Can I phone you in the middle of the night?", "expected_keywords": ["24 hours"]},
+    {"question": "Can you book me a flight to Paris?", "should_handoff": true},
+    {"question": "Do you sell car insurance?", "should_handoff": true}
+  ],
+  "freshcart": [
+    {"question": "What's the smallest purchase I'm allowed to make?", "expected_keywords": ["5,000"]},
+    {"question": "Do I pay for shipping on a big order?", "expected_keywords": ["10,000"]},
+    {"question": "Can I hand over cash when the goods arrive?", "expected_keywords": ["25,000"]},
+    {"question": "The milk that came was spoiled, what now?", "expected_keywords": ["photo"]},
+    {"question": "We're hosting a wedding next month, how early should we order?", "expected_keywords": ["3 days"]},
+    {"question": "How do I sign up my store with you?", "expected_keywords": ["1 business day"]},
+    {"question": "Where is my parcel right now?", "expected_keywords": ["Track"]},
+    {"question": "Can an ordinary family buy groceries from you?", "expected_keywords": ["businesses"]},
+    {"question": "Is it cheaper if we buy a huge amount?", "expected_keywords": ["2 percent"]},
+    {"question": "Can I get a few days to pay later?", "expected_keywords": ["credit"]},
+    {"question": "Do you sell laptops?", "should_handoff": true},
+    {"question": "Who won the cricket match yesterday?", "should_handoff": true},
+    {"question": "Can you recommend a good wedding photographer?", "should_handoff": true}
+  ]
+}

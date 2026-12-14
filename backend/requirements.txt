@@ -10,4 +10,5 @@ pyjwt>=2.8
 python-docx>=1.1
 psycopg[binary]>=3.1
 numpy>=1.26
+fastembed>=0.7  # meaning-based search on the server (ONNX, no GPU)
 tzdata>=2024.1  # time zones for booking, also on slim Docker images

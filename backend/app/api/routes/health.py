@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.core import config
-from app.services import email, embeddings, llm
+from app.services import email, embeddings, llm, semantic
 
 router = APIRouter(tags=["system"])
 
@@ -18,7 +18,10 @@ def info():
         "brand": config.BRAND_NAME,
         "env": config.APP_ENV,
         "llm": config.LLM_PROVIDER if llm.is_enabled() else "offline",
-        "search": "semantic" if embeddings.is_enabled() else "keyword",
+        "search": "meaning + keywords"
+        if semantic.status() == "on"
+        else ("semantic" if embeddings.is_enabled() else "keyword"),
+        "meaning_search": semantic.status(),
         "demo_login": config.SEED_DEMO,
         "email": email.enabled(),
         "demo_business": config.DEMO_BUSINESS,

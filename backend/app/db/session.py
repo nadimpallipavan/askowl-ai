@@ -78,6 +78,7 @@ _ADDED_COLUMNS = [
     ("organizations", "booking_min_notice_hours", "INTEGER NOT NULL DEFAULT 2"),
     ("organizations", "booking_days_ahead", "INTEGER NOT NULL DEFAULT 30"),
     ("organizations", "calendar_token", "VARCHAR(64) NOT NULL DEFAULT ''"),
+    ("chunks", "semantic_vec", "TEXT NOT NULL DEFAULT ''"),  # v0.14
 ]
 
 

@@ -1,0 +1,12 @@
+# Keep local-only files out of the server image
+.git
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+backend/data/models
+backend/data/*.db
+backend/data/*.sqlite3
+backend/data/uploads
+deploy/.env
+**/.env

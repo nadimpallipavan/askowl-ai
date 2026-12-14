@@ -7,12 +7,13 @@ Website visitor ─► widget.js ─► POST /api/public/{slug}/ask ─┐
 Phone caller ───► Telnyx/Twilio ► POST /voice/{slug}/respond ───┼─► services/rag.answer(org, question)
 Business owner ─► dashboard ─► POST /api/ask (logged in) ────┘        │
                                                                        ├─ index built from THIS org's chunks only
-                                                                       ├─ search: embeddings (OpenAI) or TF-IDF keywords
+                                                                       ├─ search: meaning (bge-small) + TF-IDF keywords
+                                                                       ├─ check: cross-encoder scores the candidates
                                                                        ├─ answer: LLM grounded in sections, or best section
                                                                        └─ handoff rules ─► services/tickets.create(org, …)
 
 Owner uploads PDF/Word/MD/TXT/HTML ─► services/ingest (extract + chunk) ─► services/documents
-                                     ─► chunks (+ embeddings) stored with org_id, org.kb_version += 1
+                                     ─► chunks (+ meaning vectors) stored with org_id, org.kb_version += 1
 ```
 
 ## Multi-tenancy (how businesses stay separate)
@@ -33,9 +34,22 @@ Owner uploads PDF/Word/MD/TXT/HTML ─► services/ingest (extract + chunk) ─�
 
 ## Answer-or-handoff rules
 1. Caller asks for a person or sounds upset → handoff.
-2. Semantic mode: similarity ≥ `EMBEDDING_THRESHOLD`.
-   Keyword mode: similarity ≥ `CONFIDENCE_THRESHOLD` **and** ≥ `MIN_COVERAGE` of the question's key words in the section.
-3. With an LLM: model must answer from the sections or reply `UNKNOWN` → handoff.
+2. Hybrid mode (default, `services/semantic.py`, runs on the server's processor with ONNX Runtime):
+   - candidates = top 4 sections by meaning (BAAI/bge-small-en-v1.5 vectors) + the top keyword section;
+   - a cross-encoder (ms-marco-MiniLM-L-6-v2) reads question + section together and scores each;
+   - best score ≥ `SEMANTIC_MIN_SCORE` → answer from that section;
+   - otherwise the keyword rule below may answer; otherwise → handoff.
+   Why a checker: similarity scores alone overlap (some off-topic questions score higher than real
+   reworded ones), so a similarity threshold can't separate them; the cross-encoder can.
+   Threshold chosen as the lowest with zero wrong answers on 87 questions (`scripts/benchmark_answers.py`).
+3. Keyword mode (models off or unavailable): similarity ≥ `CONFIDENCE_THRESHOLD` **and**
+   ≥ `MIN_COVERAGE` of the question's key words in the section.
+   OpenAI mode (`OPENAI_API_KEY`, models off): similarity ≥ `EMBEDDING_THRESHOLD`.
+4. With an LLM: model must answer from the sections or reply `UNKNOWN` → handoff.
+
+Meaning vectors are stored per section as `model|base64 float32` (`chunks.semantic_vec`), calculated
+at upload or on first use, and recalculated if the model changes. About 430 MB of memory and
+~0.2 s per question per server process.
 
 ## Security
 - Passwords: PBKDF2-SHA256, 260k iterations, random salt.
@@ -49,8 +63,7 @@ Owner uploads PDF/Word/MD/TXT/HTML ─► services/ingest (extract + chunk) ─�
 |---|---|
 | Tables created at startup | Alembic migrations |
 | In-memory rate limit | Redis (needed with several server instances) |
-| Embeddings in a JSON column | pgvector index for large knowledge bases |
-| One owner login per business | Team members + roles |
+| Vectors in a text column, searched in memory | pgvector index for very large knowledge bases |
 | Twilio `<Say>` | Streaming voice (Deepgram + ElevenLabs) |
 | Sample contract for invoices | Per-business contracts + LLM extraction |
 | — | Stripe billing |

@@ -126,6 +126,8 @@ class Chunk(Base):
     heading: Mapped[str] = mapped_column(String(400), default="")
     text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[str | None] = mapped_column(Text, default=None)  # JSON list of floats
+    # Meaning vector from the local model: "<model name>|<base64 float32>" (see services/semantic.py)
+    semantic_vec: Mapped[str] = mapped_column(Text, default="")
 
     document: Mapped[Document] = relationship(back_populates="chunks")
 

@@ -7,6 +7,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+# Meaning-based search models (about 150 MB), downloaded once at build time so the server never
+# downloads anything while running. If the download fails, the image still builds and the app uses
+# keyword search; see SEMANTIC_SEARCH in backend/app/core/config.py.
+ENV MODELS_DIR=/srv/models
+COPY backend/app/core/config.py backend/app/services/semantic.py /tmp/dl/app/
+RUN cd /tmp/dl && mkdir -p app/core app/services && mv app/config.py app/core/ && mv app/semantic.py app/services/ \
+    && touch app/__init__.py app/core/__init__.py app/services/__init__.py \
+    && (python -c "from app.services import semantic; semantic.download()" || echo "model download failed: keyword search only") \
+    && rm -rf /tmp/dl
+ENV HF_HUB_OFFLINE=1
+
 COPY backend/app ./app
 COPY backend/data ./data
 COPY frontend /srv/frontend

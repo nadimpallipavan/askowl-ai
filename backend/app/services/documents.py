@@ -5,7 +5,7 @@ import json
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document, Organization
-from app.services import embeddings, ingest
+from app.services import embeddings, ingest, semantic
 
 
 class EmptyDocumentError(ValueError):
@@ -19,6 +19,7 @@ def add_document(db: Session, org: Organization, filename: str, data: bytes, con
         raise EmptyDocumentError("No readable text found. Scanned PDFs need OCR first.")
 
     vectors = embeddings.embed([f"{p.heading}\n{p.text}" for p in pieces])
+    meaning = semantic.embed_docs([f"{p.heading}\n{p.text}" for p in pieces]) if semantic.available() else None
     doc = Document(
         org_id=org.id,
         filename=filename,
@@ -37,6 +38,7 @@ def add_document(db: Session, org: Organization, filename: str, data: bytes, con
                 heading=p.heading[:400],
                 text=p.text,
                 embedding=json.dumps(vectors[i]) if vectors else None,
+                semantic_vec=semantic.pack(meaning[i]) if meaning is not None else "",
             )
         )
     org.kb_version += 1

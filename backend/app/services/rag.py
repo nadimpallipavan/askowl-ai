@@ -4,9 +4,13 @@ Each organization has its own index built from its own chunks in the database, s
 business can never retrieve another's documents. The index is cached and rebuilt when
 the org's documents change (Organization.kb_version).
 
-Search: semantic embeddings when available (OPENAI_API_KEY), otherwise TF-IDF keywords.
-Answer: LLM grounded in the retrieved sections when a key is set, otherwise the best section.
-Handoff: caller asks for a person / sounds upset, low similarity, or weak keyword coverage.
+Search ("hybrid", the default when the local models are available, see services/semantic.py):
+  sections are found by meaning and by keywords; a checker model scores how well each candidate
+  answers the question. A strong checker score answers from that section; otherwise the keyword
+  rule (similarity + word coverage) may answer; otherwise the question goes to a person.
+  Fallbacks: OpenAI embeddings ("semantic", with OPENAI_API_KEY) or keywords only ("keyword").
+Answer: LLM grounded in the retrieved sections when a key is set, otherwise the best sentences.
+Handoff: caller asks for a person / sounds upset, or no section is a confident match.
 """
 
 import json
@@ -21,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Chunk, Organization
-from app.services import embeddings, llm
+from app.services import embeddings, llm, semantic
 
 HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll connect you with a member of our team who can help."
 HUMAN_REQUEST_MESSAGE = "Of course. I'm connecting you with a member of our team now."
@@ -72,11 +76,15 @@ def _analyze(text: str) -> list[str]:
 
 def _extractive(text: str, max_chars: int = 600, question: str = "") -> str:
     """Offline answer. Short sections are read back whole; for long ones, keep the sentences
-    that best match the question (in their original order)."""
+    that best match the question (in their original order), by meaning when available."""
     if question and len(text) > max_chars:
         sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.replace("\n", " ")) if s.strip()]
         q = {t for t in _analyze(question) if " " not in t}
         scored = [(len(q & {t for t in _analyze(s) if " " not in t}), i) for i, s in enumerate(sentences)]
+        qv = semantic.embed_query(question) if semantic.available() else None
+        if qv is not None:
+            sv = semantic.embed_docs(sentences)
+            scored = [(float(sv[i] @ qv) + 0.05 * k, i) for k, i in scored]  # meaning first, shared words break ties
         best = sorted(i for score, i in sorted(scored, reverse=True)[:3] if score > 0)
         picked = " ".join(sentences[i] for i in best)
         if picked:
@@ -121,18 +129,19 @@ class Answer:
 
 
 class OrgIndex:
-    def __init__(self, rows: list[tuple[Chunk, str]]):
+    def __init__(self, rows: list[tuple[Chunk, str]], vectors: np.ndarray | None = None):
         self.items = [(c.id, src, c.heading, c.text) for c, src in rows]
         self.vectorizer = None
         self.matrix = None
         self.emb = None
+        self.vec = vectors  # local meaning vectors (normalized), one row per item
         if not self.items:
             return
         corpus = [f"{h}\n{h}\n{t}" for _, _, h, t in self.items]
         self.vectorizer = TfidfVectorizer(analyzer=_analyze, sublinear_tf=True)
         self.matrix = self.vectorizer.fit_transform(corpus)
         vectors = [c.embedding for c, _ in rows]
-        if embeddings.is_enabled() and all(vectors):
+        if self.vec is None and embeddings.is_enabled() and all(vectors):
             m = np.array([json.loads(v) for v in vectors], dtype=np.float32)
             self.emb = m / np.linalg.norm(m, axis=1, keepdims=True)
 
@@ -144,6 +153,48 @@ class OrgIndex:
             return 0.0
         c_words = {t for t in _analyze(f"{heading} {text}") if " " not in t}
         return len(q_words & c_words) / len(q_words)
+
+    def passage(self, i: int) -> str:
+        _, _, heading, text = self.items[i]
+        return f"{heading}\n{text}"
+
+    def hit(self, i: int, score: float) -> Hit:
+        cid, src, heading, text = self.items[i]
+        return Hit(cid, src, heading, text, score)
+
+    def keyword_top(self, question: str) -> tuple[int, float]:
+        scores = cosine_similarity(self.vectorizer.transform([question]), self.matrix)[0]
+        i = int(np.argmax(scores))
+        return i, float(scores[i])
+
+    def hybrid(self, question: str, k: int = 4) -> tuple[list[Hit], bool] | None:
+        """Candidates by meaning (+ the keyword pick), scored by the checker. Returns hits sorted by
+        checker score and whether the best one is confident; None if the models aren't available."""
+        if self.vec is None or not self.items:
+            return None
+        qv = semantic.embed_query(question)
+        if qv is None:
+            return None
+        sims = self.vec @ qv
+        cand = [int(i) for i in np.argsort(sims)[::-1][:k]]
+        kw_i, kw_score = self.keyword_top(question)
+        if kw_i not in cand:
+            cand.append(kw_i)
+        scores = semantic.check(question, [self.passage(i) for i in cand])
+        if scores is None:
+            return None
+        order = sorted(range(len(cand)), key=lambda j: scores[j], reverse=True)
+        hits = [self.hit(cand[j], scores[j]) for j in order]
+        if scores[order[0]] >= config.SEMANTIC_MIN_SCORE:
+            return hits, True
+        # Checker isn't sure: the keyword rule may still answer (exact names, codes, prices).
+        kw = self.hit(kw_i, kw_score)
+        if (
+            kw_score >= config.CONFIDENCE_THRESHOLD
+            and self.coverage(question, kw.heading, kw.text) >= config.MIN_COVERAGE
+        ):
+            return [kw] + [h for h in hits if h.chunk_id != kw.chunk_id], True
+        return hits, False
 
     def search(self, question: str, k: int) -> tuple[list[Hit], str]:
         if not self.items:
@@ -164,14 +215,32 @@ class OrgIndex:
         return hits, mode
 
 
-_cache: dict[int, tuple[int, bool, OrgIndex]] = {}
+_cache: dict[int, tuple[tuple, OrgIndex]] = {}
+
+
+def _meaning_vectors(db: Session, chunks: list[Chunk]) -> np.ndarray | None:
+    """Stored meaning vectors for these sections; missing ones are calculated once and saved."""
+    if not chunks or not semantic.available():
+        return None
+    vecs = [semantic.unpack(c.semantic_vec) for c in chunks]
+    missing = [i for i, v in enumerate(vecs) if v is None]
+    if missing:
+        new = semantic.embed_docs([f"{chunks[i].heading}\n{chunks[i].text}" for i in missing])
+        if new is None:
+            return None
+        for i, v in zip(missing, new, strict=True):
+            vecs[i] = v
+            chunks[i].semantic_vec = semantic.pack(v)
+        db.commit()
+    m = np.vstack(vecs).astype(np.float32)
+    return m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
 
 
 def get_index(db: Session, org: Organization) -> OrgIndex:
-    key = (org.kb_version, embeddings.is_enabled())
+    key = (org.kb_version, embeddings.is_enabled(), semantic.available())
     cached = _cache.get(org.id)
-    if cached and (cached[0], cached[1]) == key:
-        return cached[2]
+    if cached and cached[0] == key:
+        return cached[1]
     from app.db.models import Document
 
     rows = db.execute(
@@ -180,8 +249,9 @@ def get_index(db: Session, org: Organization) -> OrgIndex:
         .where(Chunk.org_id == org.id)
         .order_by(Chunk.document_id, Chunk.position)
     ).all()
-    index = OrgIndex([(c, f) for c, f in rows])
-    _cache[org.id] = (key[0], key[1], index)
+    chunks = [c for c, _ in rows]
+    index = OrgIndex([(c, f) for c, f in rows], _meaning_vectors(db, chunks))
+    _cache[org.id] = (key, index)
     return index
 
 
@@ -200,6 +270,9 @@ def can_answer(db: Session, org: Organization, question: str) -> bool:
     if wants_human(question):
         return False
     index = get_index(db, org)
+    result = index.hybrid(question)
+    if result is not None:
+        return result[1]
     hits, mode = index.search(question, 1)
     return bool(hits) and _confident(index, question, hits[0], mode)
 
@@ -210,7 +283,15 @@ def answer(db: Session, org: Organization, question: str) -> Answer:
         return Answer(question, HUMAN_REQUEST_MESSAGE, 1.0, True)
 
     index = get_index(db, org)
-    hits, mode = index.search(question, config.TOP_K)
+    if not index.items:
+        return Answer(question, EMPTY_KB_MESSAGE, 0.0, True, mode="keyword")
+    result = index.hybrid(question)
+    if result is not None:
+        hits, confident = result[0][: config.TOP_K], result[1]
+        mode = "hybrid"
+    else:
+        hits, mode = index.search(question, config.TOP_K)
+        confident = bool(hits) and _confident(index, question, hits[0], mode)
     if not hits:
         return Answer(question, EMPTY_KB_MESSAGE, 0.0, True, mode=mode)
 
@@ -218,7 +299,7 @@ def answer(db: Session, org: Organization, question: str) -> Answer:
     sources = [{"source": h.source, "section": h.heading, "score": round(h.score, 3)} for h in hits]
     context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
 
-    if not _confident(index, question, top, mode):
+    if not confident:
         return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
 
     generated = llm.generate(

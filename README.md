@@ -43,7 +43,7 @@ askowl-ai/
 │   │   │   ├── deps.py        "who is logged in" for every protected route
 │   │   │   └── routes/        auth, documents, assistant, public (widget), tickets,
 │   │   │                      evals, settings, voice, invoices, health
-│   │   └── services/          business logic: rag, ingest, documents, embeddings, llm,
+│   │   └── services/          business logic: rag, semantic, ingest, documents, embeddings, llm,
 │   │                          voice, tickets, evals, orgs, invoice
 │   ├── data/tenants/          sample data used to seed the demo business
 │   └── tests/                 end-to-end API tests

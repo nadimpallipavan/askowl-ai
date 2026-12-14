@@ -6,7 +6,7 @@ PORT    ?= 8000
 FE_PORT ?= 5173
 
 .DEFAULT_GOAL := help
-.PHONY: help setup env dev backend frontend test lint format eval invoice docker-up docker-down clean
+.PHONY: help setup env dev backend frontend test benchmark lint format eval invoice docker-up docker-down clean
 
 help: ## Show all commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -32,6 +32,9 @@ frontend: ## Run only the dashboard on http://localhost:5173 (needs `make backen
 
 test: ## Run the test suite
 	cd backend && .venv/bin/pytest -q
+
+benchmark: ## Measure answer quality: keyword vs meaning search (downloads ~150 MB of models once)
+	cd backend && .venv/bin/python ../scripts/benchmark_answers.py
 
 lint: ## Check code style
 	cd backend && .venv/bin/ruff check app tests

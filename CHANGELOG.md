@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.0 — 2026-12-14 — Answers reworded questions (meaning-based search)
+- Questions are now matched by meaning as well as by keywords, on the server itself: no API key and
+  no cost per question. "Do you do hygiene visits?" finds the section about cleanings.
+- A second small model checks whether the best section really answers the question before AskOwl
+  replies; if it isn't sure, the keyword rule can still answer, otherwise the question goes to the
+  team as before.
+- Measured on 87 test questions from three sample businesses (scripts/benchmark_answers.py):
+  original questions 48 right / 0 wrong (was 47 / 0); reworded questions 16 right / 0 wrong
+  (was 9 right / 1 wrong). The rest are handed to a person, never guessed.
+- Long sections: the reply keeps the sentences closest in meaning to the question.
+- Each section's meaning is calculated once (at upload, or on first use for existing documents) and
+  saved. Models are built into the server image (about 150 MB); nothing is downloaded while running.
+- Settings shows the search in use. SEMANTIC_SEARCH=off turns it off; if the models can't load, keyword
+  search is used automatically. Uses about 430 MB more memory per server process; WEB_WORKERS sets
+  the number of processes (default 2). New dependency: fastembed (ONNX Runtime).
+
 ## 0.13.0 — 2026-12-14 — Online booking and calendar sync
 - Businesses list services (name, length, price) and weekly opening hours in Settings, with a time
   zone, minimum notice and how far ahead customers can book.
