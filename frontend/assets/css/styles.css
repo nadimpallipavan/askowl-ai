@@ -238,3 +238,8 @@ details summary { cursor:pointer; font-weight:550; margin-top:8px }
 .answers dt { color:var(--muted); font-size:12px; margin-top:6px } .answers dt:first-child { margin-top:0 }
 .answers dd { margin:1px 0 0 }
 .intake-row select { width:auto; flex:0 1 210px }
+/* Tickets table: keep the assign menu readable and the buttons on one line */
+#ticketTable select { min-width:120px; width:auto }
+#ticketTable td:last-child { white-space:nowrap }
+#ticketTable td:last-child .primary, #ticketTable td:last-child .ghost { white-space:nowrap }
+#ticketTable td:nth-child(3) { max-width:220px; overflow-wrap:anywhere }

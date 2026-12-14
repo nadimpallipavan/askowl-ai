@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.1 — 2026-12-14
+- Tickets table: the "Assigned" menu is wide enough to read, "Mark done" stays on one line, and long
+  email addresses wrap instead of stretching the table.
+
 ## 0.22.0 — 2026-12-14 — Questions before a handoff
 - Settings → Questions before a handoff: up to 6 questions per business (short or longer answer, phone,
   email, or pick one option), each required or not, and asked in the chat, on the phone, or both.
