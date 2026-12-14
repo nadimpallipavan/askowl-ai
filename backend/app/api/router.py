@@ -11,23 +11,26 @@ from app.api.routes import (
     health,
     invoices,
     public,
+    research,
     settings,
     tickets,
     voice,
 )
 
 api_router = APIRouter()
-for module in (
+modules = (
     health,
     auth,
     analytics,
     documents,
     assistant,
     public,
+    research,
     tickets,
     evals,
     settings,
     invoices,
     voice,
-):
+)
+for module in modules:
     api_router.include_router(module.router)

@@ -24,6 +24,9 @@ class SettingsUpdate(BaseModel):
     greeting: str | None = Field(None, max_length=500)
     handoff_number: str | None = Field(None, max_length=32, pattern=r"^(\+[1-9]\d{6,14})?$")
     widget_color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    voice_provider: str | None = Field(None, pattern=r"^(twilio|telnyx)$")
+    voice_minutes_limit: int | None = Field(None, ge=0, le=1_000_000)
+    voice_max_call_minutes: int | None = Field(None, ge=0, le=240)
 
 
 class TicketUpdate(BaseModel):
@@ -61,3 +64,8 @@ class InvoiceCheckIn(BaseModel):
 
 class AuditStatusIn(BaseModel):
     status: str = Field(..., pattern=r"^(review|approved|disputed|resolved)$")
+
+
+class ResearchIn(BaseModel):
+    question: str = Field(..., min_length=5, max_length=500)
+    urls: list[str] = Field(default_factory=list, max_length=5)

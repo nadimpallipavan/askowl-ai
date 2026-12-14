@@ -1,15 +1,16 @@
-"""Twilio webhooks, one line per business: /voice/<slug>/incoming."""
+"""Phone webhooks (Twilio or Telnyx), one line per business: /voice/<slug>/incoming."""
 
-from fastapi import APIRouter, Depends, Form
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import Current, current
 from app.db.models import Organization
 from app.db.session import get_db
 from app.services import voice
 
-router = APIRouter(prefix="/voice", tags=["voice"])
+router = APIRouter(tags=["voice"])
 
 
 def _xml(body: str) -> Response:
@@ -20,21 +21,48 @@ def _org(db: Session, slug: str) -> Organization | None:
     return db.scalar(select(Organization).where(Organization.slug == slug))
 
 
-@router.post("/{slug}/incoming")
-def voice_incoming(slug: str, db: Session = Depends(get_db)):
-    org = _org(db, slug)
-    return _xml(voice.incoming(org) if org else voice.unknown_line())
+async def _params(request: Request) -> dict[str, str]:
+    """Carrier fields (CallSid, From, SpeechResult, ...) from a form post, a JSON post or the URL."""
+    data: dict = dict(request.query_params)
+    try:
+        if "json" in request.headers.get("content-type", ""):
+            body = await request.json()
+            if isinstance(body, dict):
+                data.update(body)
+        else:
+            data.update(await request.form())
+    except Exception:  # noqa: BLE001 - a malformed body just means no fields
+        pass
+    return {k: str(v) for k, v in data.items() if isinstance(v, str | int | float)}
 
 
-@router.post("/{slug}/respond")
-def voice_respond(
-    slug: str,
-    SpeechResult: str = Form(""),  # noqa: N803 (Twilio field names)
-    From: str = Form(""),  # noqa: N803
-    CallSid: str = Form(""),  # noqa: N803
-    db: Session = Depends(get_db),
-):
+@router.post("/voice/{slug}/incoming")
+async def voice_incoming(slug: str, request: Request, db: Session = Depends(get_db)):
     org = _org(db, slug)
     if not org:
         return _xml(voice.unknown_line())
-    return _xml(voice.respond(db, org, SpeechResult, From, CallSid))
+    p = await _params(request)
+    return _xml(voice.incoming(db, org, p.get("CallSid", ""), p.get("From", "")))
+
+
+@router.post("/voice/{slug}/respond")
+async def voice_respond(slug: str, request: Request, db: Session = Depends(get_db)):
+    org = _org(db, slug)
+    if not org:
+        return _xml(voice.unknown_line())
+    p = await _params(request)
+    return _xml(voice.respond(db, org, p.get("SpeechResult", ""), p.get("From", ""), p.get("CallSid", "")))
+
+
+@router.post("/voice/{slug}/status")
+async def voice_status(slug: str, request: Request, db: Session = Depends(get_db)):
+    org = _org(db, slug)
+    if org:
+        p = await _params(request)
+        voice.status(db, org, p.get("CallSid", ""), p.get("CallStatus", ""), p.get("CallDuration", ""))
+    return Response(status_code=204)
+
+
+@router.get("/api/voice/usage")
+def voice_usage(days: int = 30, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return voice.usage(db, cur.org, max(1, min(days, 90)))

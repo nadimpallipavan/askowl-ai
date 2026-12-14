@@ -32,12 +32,8 @@ def test_demo_answers_and_handoffs(client, demo):
     h = demo["headers"]
     r = client.post("/api/ask", json={"question": "What channel is ESPN on?"}, headers=h).json()
     assert not r["handoff"] and "206" in r["answer"] and r["ticket_id"] > 0
-    assert client.post("/api/ask", json={"question": "What's the weather tomorrow?"}, headers=h).json()[
-        "handoff"
-    ]
-    assert client.post("/api/ask", json={"question": "Can you book me a flight?"}, headers=h).json()[
-        "handoff"
-    ]
+    assert client.post("/api/ask", json={"question": "What's the weather tomorrow?"}, headers=h).json()["handoff"]
+    assert client.post("/api/ask", json={"question": "Can you book me a flight?"}, headers=h).json()["handoff"]
     assert client.post("/api/ask", json={"question": "I want a real person"}, headers=h).json()["handoff"]
 
 
@@ -53,9 +49,7 @@ def test_new_business_uploads_docs_and_is_isolated(client, demo):
         "# Sunny Dental FAQ\n\n## Opening hours\nWe are open Monday to Friday from 8 AM to 6 PM.\n\n"
         "## Cleaning price\nA standard cleaning costs $99 without insurance.\n"
     )
-    up = client.post(
-        "/api/documents", files=[("files", ("faq.md", doc.encode(), "text/markdown"))], headers=h
-    )
+    up = client.post("/api/documents", files=[("files", ("faq.md", doc.encode(), "text/markdown"))], headers=h)
     assert up.status_code == 201, up.text
     assert up.json()["added"][0]["chunk_count"] == 2
 
@@ -113,10 +107,7 @@ def test_staff_closes_handoff_ticket(client, demo):
     r = client.patch(f"/api/tickets/{tid}", json={"status": "closed", "note": "Called back"}, headers=h)
     assert r.json()["status"] == "closed"
     other = signup(client, "Other", "o@other.com")
-    assert (
-        client.patch(f"/api/tickets/{tid}", json={"status": "closed"}, headers=other["headers"]).status_code
-        == 404
-    )
+    assert client.patch(f"/api/tickets/{tid}", json={"status": "closed"}, headers=other["headers"]).status_code == 404
 
 
 def test_settings(client, demo):
@@ -160,9 +151,7 @@ def test_invoice_audit_per_business(client):
 
     # Real PDF invoice with a table, slightly different item names, 4 planted problems
     pdf = config.REPO_DIR / "docs" / "samples" / "Sample vendor invoice - EdgeFast.pdf"
-    up = client.post(
-        "/api/invoice/upload", files={"file": (pdf.name, pdf.read_bytes(), "application/pdf")}, headers=h
-    )
+    up = client.post("/api/invoice/upload", files={"file": (pdf.name, pdf.read_bytes(), "application/pdf")}, headers=h)
     assert up.status_code == 200, up.text
     res = up.json()
     kinds = sorted(f["type"] for f in res["flags"])
@@ -174,9 +163,7 @@ def test_invoice_audit_per_business(client):
         "EdgeFast CDN Inc.\nInvoice No: EF-9\n\nDescription            Qty      Rate     Amount\n"
         "Origin Shield          1        250.00   250.00\nTOTAL                                     250.00\n"
     )
-    r = client.post(
-        "/api/invoice/check", json={"text": columns, "contract_id": contract["id"]}, headers=h
-    ).json()
+    r = client.post("/api/invoice/check", json={"text": columns, "contract_id": contract["id"]}, headers=h).json()
     assert r["status"] == "approved" and r["line_count"] == 1
 
     # History, status tracking, totals
@@ -291,7 +278,116 @@ def test_stale_gap_is_flagged_when_documents_now_answer_it(client):
     gap = client.get("/api/analytics", headers=h).json()["knowledge_gaps"][0]
     assert gap["open"] == 0 and gap["answerable_now"] is False
     other = signup(client, "Stale Other", "o@staleother.com")
-    r = client.post(
-        "/api/tickets/close-question", json={"question": gap["question"]}, headers=other["headers"]
-    )
+    r = client.post("/api/tickets/close-question", json={"question": gap["question"]}, headers=other["headers"])
     assert r.json()["tickets_closed"] == 0
+
+
+def test_research_blocks_unsafe_links():
+    from app.services import research
+
+    for bad in [
+        "http://localhost:8000/x",
+        "http://127.0.0.1/",
+        "http://10.0.0.5/",
+        "http://169.254.169.254/latest",
+        "file:///etc/passwd",
+        "ftp://example.com/x",
+    ]:
+        s = research.fetch(bad)
+        assert s.error and not s.text, bad
+
+
+def test_research_from_links_and_save_to_knowledge_base(client, monkeypatch):
+    from app.services import research
+
+    pages = {
+        "https://cdn-prices.example/compare": research.Source(
+            url="https://cdn-prices.example/compare",
+            title="CDN pricing compared",
+            text="Our survey compared five CDN providers. BunnyFast charges $0.01 per GB of bandwidth in North "
+            "America. EdgeFast charges $0.03 per GB of bandwidth for the same region. Support plans vary widely "
+            "between providers. The weather was nice during the survey.",
+        ),
+        "https://broken.example": research.Source(url="https://broken.example", error="Could not load this page."),
+    }
+    monkeypatch.setattr(research, "fetch", lambda u: pages[u])
+    shop = signup(client, "Research Co", "owner@researchco.com")
+    h = shop["headers"]
+
+    # No links and no AI key -> clear explanation
+    r = client.post("/api/research", json={"question": "Which CDN is cheapest per GB?"}, headers=h)
+    assert r.status_code == 400 and "link" in r.json()["detail"].lower()
+
+    r = client.post(
+        "/api/research",
+        json={"question": "Which CDN charges the lowest price per GB of bandwidth?", "urls": list(pages)},
+        headers=h,
+    )
+    assert r.status_code == 201, r.text
+    rep = r.json()
+    assert rep["mode"] == "links-offline"
+    assert "$0.01 per GB" in rep["markdown"] and "[1]" in rep["markdown"]
+    assert "weather" not in rep["markdown"]  # irrelevant sentence left out
+    assert rep["sources"][1]["error"]  # broken link reported, not fatal
+
+    # Save to the knowledge base -> the assistant can answer from it
+    saved = client.post(f"/api/research/{rep['id']}/save", headers=h)
+    assert saved.status_code == 200
+    assert client.post(f"/api/research/{rep['id']}/save", headers=h).status_code == 409
+    a = client.post("/api/ask", json={"question": "What does BunnyFast charge per GB?"}, headers=h).json()
+    assert not a["handoff"] and "$0.01" in a["answer"]
+
+    # Another business can't see it
+    other = signup(client, "Research Other", "o@researchother.com")
+    assert client.get(f"/api/research/{rep['id']}", headers=other["headers"]).status_code == 404
+    assert client.get("/api/research", headers=other["headers"]).json() == []
+
+
+def test_research_parses_claude_web_search_response():
+    """Shape from the Anthropic web search tool docs: text blocks with web_search_result_location citations."""
+    from app.services import research
+
+    content = [
+        {"type": "text", "text": "I'll research this.\n"},
+        {
+            "type": "server_tool_use",
+            "id": "srvtoolu_1",
+            "name": "web_search",
+            "input": {"query": "cdn prices"},
+        },
+        {"type": "web_search_tool_result", "tool_use_id": "srvtoolu_1", "content": []},
+        {
+            "type": "text",
+            "text": "\n# CDN prices\n\nBunnyFast is cheapest",
+            "citations": [
+                {
+                    "type": "web_search_result_location",
+                    "url": "https://a.example",
+                    "title": "A",
+                    "cited_text": "x",
+                }
+            ],
+        },
+        {
+            "type": "text",
+            "text": " and EdgeFast costs more.",
+            "citations": [
+                {
+                    "type": "web_search_result_location",
+                    "url": "https://b.example",
+                    "title": "B",
+                    "cited_text": "y",
+                },
+                {
+                    "type": "web_search_result_location",
+                    "url": "https://a.example",
+                    "title": "A",
+                    "cited_text": "z",
+                },
+            ],
+        },
+    ]
+    md, sources = research.parse_web_response(content)
+    assert md.startswith("# CDN prices") and "I'll research" not in md
+    assert "cheapest [1]" in md and "more. [2][1]" in md
+    assert [s["url"] for s in sources] == ["https://a.example", "https://b.example"]

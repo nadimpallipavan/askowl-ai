@@ -20,6 +20,12 @@ def _settings(org) -> dict:
         "handoff_number": org.handoff_number or "",
         "widget_color": org.widget_color,
         "voice_webhook_url": f"{base}/voice/{org.slug}/incoming",
+        "voice_status_url": f"{base}/voice/{org.slug}/status",
+        "voice_provider": org.voice_provider,
+        "voice_providers": list(config.VOICE_PROVIDERS),
+        "voice_cost_per_minute": config.VOICE_COST_PER_MINUTE,
+        "voice_minutes_limit": org.voice_minutes_limit or 0,
+        "voice_max_call_minutes": org.voice_max_call_minutes or 0,
         "widget_snippet": f'<script src="{base}/widget/widget.js" data-business="{org.slug}" defer></script>',
         "widget_test_page": f"{base}/widget/demo.html?business={org.slug}",
         "ai_mode": config.LLM_PROVIDER if llm.is_enabled() else "offline (reads back best document section)",
@@ -36,6 +42,9 @@ def get_settings(cur: Current = Depends(current)):
 def update_settings(body: SettingsUpdate, cur: Current = Depends(current), db: Session = Depends(get_db)):
     optional = {"greeting", "handoff_number"}  # empty string clears these
     for field, value in body.model_dump(exclude_none=True).items():
+        if isinstance(value, int):
+            setattr(cur.org, field, value)
+            continue
         value = value.strip()
         setattr(cur.org, field, (value or None) if field in optional else value)
     db.commit()

@@ -194,6 +194,84 @@ document.querySelectorAll("#rangeSeg button").forEach(b => (b.onclick = () => {
   loaders.insights();
 }));
 
+// ---------------- Research ----------------
+let currentReport = null;
+const MODE_LABEL = {"links-offline": "Key sentences from your links (no AI model)", "links-ai": "AI report from your links", "web-ai": "AI web research"};
+
+// Minimal, safe Markdown: everything is escaped first; only headings, bullets, bold and [n] source links are added.
+function renderMarkdown(md, sources) {
+  const byN = Object.fromEntries((sources || []).map(s => [String(s.n), s.url]));
+  const inline = (t) => esc(t)
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(/(^|\s)_(\S[^_]*\S)_(?=\s|$|[.,])/g, "$1<i>$2</i>")
+    .replace(/\[(\d{1,2})\]/g, (m, n) => byN[n] && /^https?:\/\//.test(byN[n])
+      ? `<sup><a href="${esc(byN[n])}" target="_blank" rel="noopener nofollow">[${n}]</a></sup>` : `<sup>[${n}]</sup>`);
+  let html = "", list = false;
+  for (const raw of String(md || "").split("\n")) {
+    const line = raw.trimEnd();
+    const bullet = line.match(/^\s*[-*]\s+(.*)/);
+    if (bullet) { if (!list) { html += "<ul>"; list = true; } html += `<li>${inline(bullet[1])}</li>`; continue; }
+    if (list) { html += "</ul>"; list = false; }
+    const h = line.match(/^(#{1,3})\s+(.*)/);
+    if (h) html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
+    else if (line.trim()) html += `<p>${inline(line)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
+}
+
+function showReport(r) {
+  currentReport = r;
+  $("reportCard").classList.remove("hidden");
+  $("reportMeta").textContent = `${MODE_LABEL[r.mode] || r.mode} · ${when(r.created_at)}`;
+  $("reportBody").innerHTML = renderMarkdown(r.markdown, r.sources);
+  $("reportSources").innerHTML = r.sources.map(s => `<li value="${s.n}">${/^https?:\/\//.test(s.url)
+    ? `<a href="${esc(s.url)}" target="_blank" rel="noopener nofollow">${esc(s.title || s.url)}</a>` : esc(s.url)}
+    ${s.error ? `<span class="tag bad">${esc(s.error)}</span>` : ""}</li>`).join("");
+  $("saveReport").disabled = !!r.saved_document_id;
+  $("saveReport").textContent = r.saved_document_id ? "Saved to knowledge base" : "Save to knowledge base";
+}
+
+loaders.research = async () => {
+  const [cap, list] = await Promise.all([api("/api/research/capabilities"), api("/api/research")]);
+  $("researchMode").textContent = cap.web_search
+    ? `Leave links empty and AskOwl searches the web itself (up to ${cap.max_searches} searches, about $0.01 each), or add links to use only those pages.`
+    : cap.ai_writing ? "Add links: AskOwl reads them and an AI writes the report."
+    : "Add links: AskOwl reads them and pulls out the sentences that answer your question. Add an Anthropic key in settings to get written reports and web search.";
+  $("reportList").innerHTML = list.length ? list.map(r => `
+    <div class="report-item" data-report="${r.id}"><div><b>${esc(r.question)}</b>
+      <div class="reply">${MODE_LABEL[r.mode] || r.mode} · ${r.sources.length} source(s)${r.saved_document_id ? " · in knowledge base" : ""}</div></div>
+      <div class="muted small">${when(r.created_at)}</div></div>`).join("")
+    : `<div class="empty">No reports yet.</div>`;
+};
+
+$("researchForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $("researchErr");
+  const question = f.question.value.trim();
+  const urls = f.urls.value.split("\n").map(u => u.trim()).filter(Boolean);
+  if (question.length < 5) return (err.textContent = "Write your question first.");
+  if (urls.length > 5) return (err.textContent = "Use at most 5 links.");
+  $("researchBtn").disabled = true; $("researchBtn").textContent = "Researching…";
+  try { showReport(await api("/api/research", {method: "POST", json: {question, urls}})); loaders.research(); }
+  catch (ex) { err.textContent = ex.message; }
+  $("researchBtn").disabled = false; $("researchBtn").textContent = "Research";
+};
+$("researchForm").addEventListener("input", () => ($("researchErr").textContent = ""));
+$("reportList").addEventListener("click", async (e) => {
+  const it = e.target.closest("[data-report]"); if (!it) return;
+  try { showReport(await api(`/api/research/${it.dataset.report}`)); $("reportCard").scrollIntoView({behavior: "smooth"}); } catch (ex) { toast(ex.message); }
+});
+$("saveReport").onclick = async () => {
+  if (!currentReport) return;
+  try { await api(`/api/research/${currentReport.id}/save`, {method: "POST"}); toast("Saved. The assistant can now answer from this report."); showReport(await api(`/api/research/${currentReport.id}`)); loaders.research(); }
+  catch (ex) { toast(ex.message); }
+};
+$("deleteReport").onclick = async () => {
+  if (!currentReport || !confirm("Delete this report? A copy saved to the knowledge base is kept.")) return;
+  try { await api(`/api/research/${currentReport.id}`, {method: "DELETE"}); $("reportCard").classList.add("hidden"); currentReport = null; loaders.research(); }
+  catch (ex) { toast(ex.message); }
+};
+
 // ---------------- Knowledge base ----------------
 loaders.knowledge = async () => {
   const docs = await api("/api/documents");
@@ -295,11 +373,66 @@ async function runEval() {
 
 // ---------------- Install ----------------
 loaders.install = async () => {
-  const s = await api("/api/settings");
+  const [s, u] = await Promise.all([api("/api/settings"), api("/api/voice/usage")]);
   $("snippet").textContent = s.widget_snippet;
   $("webhook").textContent = s.voice_webhook_url;
+  $("statusUrl").textContent = s.voice_status_url;
   $("widgetTest").href = s.widget_test_page;
+  $("voiceProvider").value = s.voice_provider;
+  showProvider(s.voice_provider);
+  const f = $("limitsForm");
+  f.voice_minutes_limit.value = s.voice_minutes_limit; f.voice_max_call_minutes.value = s.voice_max_call_minutes;
+  renderUsage(u);
 };
+
+function minutesChart(series) {
+  const W = 760, H = 160, pad = 26, n = series.length, bw = (W - pad) / n;
+  const max = Math.max(1, ...series.map(d => d.minutes));
+  const y = v => (H - 20) - (v / max) * (H - 34);
+  const bars = series.map((d, i) => `<g><title>${d.date}: ${d.minutes} min</title><rect class="bar-ai" x="${pad + i * bw + bw * 0.15}" y="${y(d.minutes)}" width="${Math.max(1, bw * 0.7)}" height="${(H - 20) - y(d.minutes)}" rx="2"></rect></g>`).join("");
+  const step = Math.ceil(n / 8);
+  const labels = series.map((d, i) => i % step === 0 ? `<text class="axis" x="${pad + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle">${d.date.slice(5)}</text>` : "").join("");
+  const grid = `<text class="axis" x="0" y="${y(max) + 4}">${max}</text><text class="axis" x="0" y="${H - 20}">0</text><line x1="${pad}" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="var(--line)"></line>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Call minutes per day">${grid}${bars}${labels}</svg>`;
+}
+
+function showProvider(p) {
+  document.querySelectorAll("[data-provider]").forEach(el => el.classList.toggle("hidden", el.dataset.provider !== p));
+}
+
+const CALL_STATUS = {in_progress: `<span class="tag">On the line</span>`, completed: `<span class="tag ok">Done</span>`, blocked: `<span class="tag warn">Over limit</span>`};
+
+function renderUsage(u) {
+  $("v-min").textContent = u.month_minutes;
+  $("v-left").textContent = u.minutes_limit ? `${u.minutes_left} of ${u.minutes_limit} left` : "no monthly limit";
+  $("v-calls").textContent = u.month_calls;
+  $("v-avg").textContent = u.month_calls ? `about ${u.avg_call_minutes} min each` : "no calls yet";
+  $("v-cost").textContent = usd(u.month_cost);
+  $("v-rate").textContent = `≈ $${Number(u.cost_per_minute).toFixed(3)}/min on ${u.provider === "telnyx" ? "Telnyx" : "Twilio"}`;
+  $("v-blocked").textContent = u.month_blocked;
+  $("voiceChart").innerHTML = u.series.some(d => d.minutes) ? minutesChart(u.series) : "";
+  const len = c => c.seconds < 60 ? `${c.seconds}s` : `${Math.floor(c.seconds / 60)}m ${c.seconds % 60}s`;
+  $("callTable").querySelector("tbody").innerHTML = u.calls.length ? u.calls.map(c =>
+    `<tr><td class="small">${when(c.started_at)}</td><td>${esc(c.caller || "unknown")}</td><td>${len(c)}</td><td>${c.questions}</td><td>${CALL_STATUS[c.status] || esc(c.status)}</td></tr>`
+  ).join("") : `<tr><td colspan="5" class="muted">No calls yet. Call your number to try it.</td></tr>`;
+}
+
+async function saveProvider() {
+  const p = $("voiceProvider").value;
+  showProvider(p);
+  try { await api("/api/settings", {method: "PATCH", json: {voice_provider: p}}); toast(`Phone company: ${p === "telnyx" ? "Telnyx" : "Twilio"}`); renderUsage(await api("/api/voice/usage")); }
+  catch (ex) { toast(ex.message); }
+}
+
+async function saveLimits(e) {
+  e.preventDefault();
+  const f = e.target, num = v => Math.max(0, parseInt(v, 10) || 0);
+  try {
+    await api("/api/settings", {method: "PATCH", json: {voice_minutes_limit: num(f.voice_minutes_limit.value), voice_max_call_minutes: num(f.voice_max_call_minutes.value)}});
+    $("limitsMsg").textContent = "Saved."; setTimeout(() => ($("limitsMsg").textContent = ""), 2000);
+    renderUsage(await api("/api/voice/usage"));
+  } catch (ex) { $("limitsMsg").textContent = ex.message; }
+}
 
 // ---------------- Invoices ----------------
 let contractsCache = [];
@@ -489,6 +622,8 @@ $("q").addEventListener("input", () => { if ($("answer").querySelector(".err")) 
 $("caseForm").onsubmit = (e) => addCase(e).catch(ex => toast(ex.message));
 $("runEval").onclick = runEval;
 $("settingsForm").onsubmit = saveSettings;
+$("voiceProvider").onchange = saveProvider;
+$("limitsForm").onsubmit = saveLimits;
 
 // Catch-all so a failed screen load shows a message instead of failing silently.
 for (const k of Object.keys(loaders)) {

@@ -29,9 +29,7 @@ def list_documents(cur: Current = Depends(current), db: Session = Depends(get_db
 
 
 @router.post("", status_code=201)
-async def upload(
-    files: list[UploadFile] = File(...), cur: Current = Depends(current), db: Session = Depends(get_db)
-):
+async def upload(files: list[UploadFile] = File(...), cur: Current = Depends(current), db: Session = Depends(get_db)):
     """Upload one or more PDF, Word, Markdown, text, HTML or CSV files."""
     added, errors = [], []
     for f in files:
@@ -47,9 +45,7 @@ async def upload(
             errors.append({"filename": f.filename, "error": str(e)})
         except Exception as e:  # corrupt file etc.
             db.rollback()
-            errors.append(
-                {"filename": f.filename, "error": f"Could not read this file ({type(e).__name__})."}
-            )
+            errors.append({"filename": f.filename, "error": f"Could not read this file ({type(e).__name__})."})
     if not added and errors:
         raise HTTPException(400, errors[0]["error"])
     return {"added": added, "errors": errors}

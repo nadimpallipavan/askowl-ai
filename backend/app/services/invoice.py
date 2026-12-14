@@ -41,11 +41,7 @@ _COLUMNS = re.compile(
     + r")\s*$"
 )
 _COLUMNS_LOOSE = re.compile(
-    r"^\s*(?P<item>[A-Za-z].*?)\s+(?P<qty>[\d,]+(?:\.\d+)?)\s+(?P<price>"
-    + _NUM
-    + r")\s+(?P<amount>"
-    + _NUM
-    + r")\s*$"
+    r"^\s*(?P<item>[A-Za-z].*?)\s+(?P<qty>[\d,]+(?:\.\d+)?)\s+(?P<price>" + _NUM + r")\s+(?P<amount>" + _NUM + r")\s*$"
 )
 
 
@@ -74,9 +70,7 @@ def pdf_to_text(data: bytes) -> str:
 def _is_header_or_total(item: str) -> bool:
     words = set(re.findall(r"[a-z]+", item.lower()))
     return (
-        bool(words)
-        and words <= _HEADER_WORDS
-        or item.strip().lower().startswith(("total", "subtotal", "tax", "gst"))
+        bool(words) and words <= _HEADER_WORDS or item.strip().lower().startswith(("total", "subtotal", "tax", "gst"))
     )
 
 
@@ -187,9 +181,7 @@ def audit(text: str, contract: dict) -> dict:
     flags = []
 
     def flag(kind, item, message, overcharge):
-        flags.append(
-            {"type": kind, "item": item, "message": message, "overcharge": round(max(overcharge, 0), 2)}
-        )
+        flags.append({"type": kind, "item": item, "message": message, "overcharge": round(max(overcharge, 0), 2)})
 
     if contract.get("vendor") and inv["vendor"]:
         if difflib.SequenceMatcher(None, contract["vendor"].lower(), inv["vendor"].lower()).ratio() < 0.8:
@@ -214,8 +206,7 @@ def audit(text: str, contract: dict) -> dict:
             flag(
                 "math_error",
                 item,
-                f"{ln['qty']:,.0f} x {ln['unit_price']:,} = {expected:,.2f}, "
-                f"but the invoice says {ln['amount']:,.2f}.",
+                f"{ln['qty']:,.0f} x {ln['unit_price']:,} = {expected:,.2f}, but the invoice says {ln['amount']:,.2f}.",
                 ln["amount"] - expected,
             )
 

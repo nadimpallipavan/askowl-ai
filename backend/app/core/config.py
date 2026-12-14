@@ -18,9 +18,7 @@ DATA_DIR = BASE_DIR / "data"
 APP_ENV = os.getenv("APP_ENV", "development")  # development | production
 # Comma-separated origins allowed to call the API (the frontend dev server).
 CORS_ORIGINS = [
-    o.strip()
-    for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
-    if o.strip()
+    o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",") if o.strip()
 ]
 
 # Branding - change the startup name here, nothing else needs to change.
@@ -34,6 +32,7 @@ TENANTS_DIR = DATA_DIR / "tenants"
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "none").lower()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+ANTHROPIC_VERSION = os.getenv("ANTHROPIC_VERSION", "2026-10-21")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
@@ -66,6 +65,13 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "15"))
 EMBEDDINGS_MODEL = os.getenv("EMBEDDINGS_MODEL", "text-embedding-3-small")
 EMBEDDING_THRESHOLD = float(os.getenv("EMBEDDING_THRESHOLD", "0.30"))
 
+# Research assistant
+RESEARCH_MAX_LINKS = int(os.getenv("RESEARCH_MAX_LINKS", "5"))
+RESEARCH_MAX_BYTES = int(os.getenv("RESEARCH_MAX_BYTES", str(3 * 1024 * 1024)))
+RESEARCH_MAX_SEARCHES = int(os.getenv("RESEARCH_MAX_SEARCHES", "5"))  # web searches per report ($0.01 each)
+# Only for local testing: allow fetching localhost / private network pages. Never in production.
+RESEARCH_ALLOW_PRIVATE = os.getenv("RESEARCH_ALLOW_PRIVATE", "false").lower() == "true"
+
 # Public widget: max questions per visitor IP per minute.
 PUBLIC_RATE_LIMIT = int(os.getenv("PUBLIC_RATE_LIMIT", "20"))
 
@@ -76,6 +82,16 @@ SEED_DEMO = os.getenv("SEED_DEMO", "true").lower() == "true"
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
 
 # Cost model for the dashboard (edit with the customer's real numbers).
+# Phone carriers. Estimated all-in cost per minute (line + speech recognition + voice) for the
+# minutes counter; check the carriers' pricing pages and adjust.
+VOICE_PROVIDERS = ("twilio", "telnyx")
+VOICE_COST_PER_MINUTE = {
+    "twilio": float(os.getenv("TWILIO_COST_PER_MINUTE", "0.03")),
+    "telnyx": float(os.getenv("TELNYX_COST_PER_MINUTE", "0.015")),
+}
+VOICE_NAME = os.getenv("VOICE_NAME", "Polly.Joanna")  # text-to-speech voice, both carriers
+TELNYX_SPEECH_ENGINE = os.getenv("TELNYX_SPEECH_ENGINE", "Deepgram")  # Google, Telnyx, Deepgram, ...
+
 AI_COST_PER_MINUTE = float(os.getenv("AI_COST_PER_MINUTE", "0.08"))  # telephony + speech + LLM
 AVG_CALL_MINUTES = float(os.getenv("AVG_CALL_MINUTES", "4"))
 HUMAN_HOURLY_COST = float(os.getenv("HUMAN_HOURLY_COST", "22"))  # loaded wage per agent hour

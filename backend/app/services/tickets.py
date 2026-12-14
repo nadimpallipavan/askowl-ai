@@ -9,9 +9,7 @@ from app.db.models import Organization, Ticket
 from app.services.rag import Answer
 
 
-def create(
-    db: Session, org: Organization, answer: Answer, channel: str, caller: str = "", call_id: str = ""
-) -> Ticket:
+def create(db: Session, org: Organization, answer: Answer, channel: str, caller: str = "", call_id: str = "") -> Ticket:
     t = Ticket(
         org_id=org.id,
         channel=channel,
@@ -54,9 +52,7 @@ def list_for(db: Session, org: Organization, status: str | None = None, limit: i
 
 def stats(db: Session, org: Organization) -> dict:
     rows = dict(
-        db.execute(
-            select(Ticket.status, func.count()).where(Ticket.org_id == org.id).group_by(Ticket.status)
-        ).all()
+        db.execute(select(Ticket.status, func.count()).where(Ticket.org_id == org.id).group_by(Ticket.status)).all()
     )
     ai = rows.get("ai_resolved", 0)
     handoff = rows.get("handoff", 0)

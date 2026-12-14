@@ -50,5 +50,5 @@ Then put Nginx or Caddy in front for HTTPS. More work than Render; worth it late
 - [ ] `PUBLIC_BASE_URL` = your real https address
 - [ ] `SEED_DEMO=false`
 - [ ] An LLM key for natural answers; OpenAI key for semantic search
-- [ ] Twilio number webhook → `https://YOUR-DOMAIN/voice/<business-slug>/incoming`
+- [ ] Phone (Telnyx TeXML app or Twilio number): calls → `https://YOUR-DOMAIN/voice/<business-slug>/incoming`, status callback → `.../status`
 - [ ] Run **Accuracy tests** for each new business before going live

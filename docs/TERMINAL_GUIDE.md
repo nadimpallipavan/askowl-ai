@@ -111,8 +111,13 @@ curl -s -X POST localhost:8000/api/documents -H "Authorization: Bearer $TOKEN" -
 # Ask like a website visitor (no login; uses the business slug)
 curl -s -X POST localhost:8000/api/public/streamline-tv-internet-demo/ask -H "Content-Type: application/json" -d '{"question": "What channel is ESPN on?"}' | python3 -m json.tool
 
-# Simulate a phone call (what Twilio sends)
-curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/respond -d "SpeechResult=my remote won't pair"
+# Simulate a phone call (what Telnyx or Twilio sends)
+curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/incoming -d "CallSid=test-1" -d "From=+15615550100"
+curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/respond -d "CallSid=test-1" -d "SpeechResult=my remote won't pair"
+curl -s -X POST localhost:8000/voice/streamline-tv-internet-demo/status -d "CallSid=test-1" -d "CallStatus=completed" -d "CallDuration=95"
+
+# Minutes used this month
+curl -s localhost:8000/api/voice/usage -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
 
 # Tickets waiting for staff
 curl -s "localhost:8000/api/tickets?status=handoff" -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
@@ -177,17 +182,26 @@ GitHub Actions (`.github/workflows/ci.yml`) runs lint + tests on every push auto
 
 ---
 
-## 9. Phone calls with Twilio
+## 9. Phone calls (Telnyx or Twilio)
 
+Pick the phone company in the app under **Website & phone**; the page shows both URLs to paste.
+On your live server the URLs already work. To test from your Mac instead:
 ```bash
 brew install ngrok        # needs Homebrew: https://brew.sh
 make dev                  # tab 1
 ngrok http 8000           # tab 2 → copy the https URL
 ```
-In Twilio: Phone Numbers → your number → **A call comes in** → Webhook →
-`https://YOUR-NGROK-URL/voice/<your-business-slug>/incoming` (HTTP POST).
-The exact URL is shown in the app under **Website & phone**. Set `PUBLIC_BASE_URL` in `backend/.env`
-to your ngrok URL so the app shows the right address. Call your number.
+Set `PUBLIC_BASE_URL` in `backend/.env` to the ngrok URL and restart, so the app shows the right address.
+
+**Telnyx (lower cost):** portal.telnyx.com → buy a number → Voice → **TeXML Applications** → create one:
+- Voice URL (POST): `https://YOUR-SERVER/voice/<your-business-slug>/incoming`
+- Status Callback URL: `https://YOUR-SERVER/voice/<your-business-slug>/status`
+- Then assign your number to this application.
+
+**Twilio:** Phone Numbers → your number → **A call comes in** → Webhook (POST) → the `/incoming` URL,
+and **Call status changes** → the `/status` URL.
+
+Set **Call limits** on the same page (minutes per month, longest call). Call your number.
 
 ---
 

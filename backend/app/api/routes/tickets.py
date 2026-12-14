@@ -21,9 +21,7 @@ def list_tickets(
 
 
 @router.patch("/tickets/{ticket_id}")
-def update_ticket(
-    ticket_id: int, body: TicketUpdate, cur: Current = Depends(current), db: Session = Depends(get_db)
-):
+def update_ticket(ticket_id: int, body: TicketUpdate, cur: Current = Depends(current), db: Session = Depends(get_db)):
     """Staff closes a handed-off ticket (or reopens it) and can leave a note."""
     t = db.get(Ticket, ticket_id)
     if not t or t.org_id != cur.org.id:

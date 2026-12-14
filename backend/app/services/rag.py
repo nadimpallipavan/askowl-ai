@@ -23,9 +23,7 @@ from app.core import config
 from app.db.models import Chunk, Organization
 from app.services import embeddings, llm
 
-HANDOFF_MESSAGE = (
-    "I'm not completely sure about that one, so I'll connect you with a member of our team who can help."
-)
+HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll connect you with a member of our team who can help."
 HUMAN_REQUEST_MESSAGE = "Of course. I'm connecting you with a member of our team now."
 EMPTY_KB_MESSAGE = "I don't have any information loaded yet, so I'll connect you with a member of our team."
 

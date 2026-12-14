@@ -75,9 +75,7 @@ def create_contract(body: ContractIn, cur: Current = Depends(current), db: Sessi
 
 
 @router.put("/contracts/{contract_id}")
-def update_contract(
-    contract_id: int, body: ContractIn, cur: Current = Depends(current), db: Session = Depends(get_db)
-):
+def update_contract(contract_id: int, body: ContractIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
     c = _owned_contract(db, cur, contract_id)
     c.vendor = body.vendor.strip()
     c.rates = json.dumps({k.strip(): v for k, v in body.rates.items() if k.strip()})
@@ -98,9 +96,7 @@ def add_sample_contract(cur: Current = Depends(current), db: Session = Depends(g
     """Adds the sample CDN contract so a new business can try the audit in one click."""
     s = invoice.load_sample_contract()
     return create_contract(
-        ContractIn(
-            vendor=s["vendor"], rates=s["rates"], usage=s.get("usage_reported", {}), notes="Sample contract"
-        ),
+        ContractIn(vendor=s["vendor"], rates=s["rates"], usage=s.get("usage_reported", {}), notes="Sample contract"),
         cur,
         db,
     )
@@ -177,15 +173,10 @@ async def invoice_upload(
 @router.get("/invoice/audits")
 def list_audits(cur: Current = Depends(current), db: Session = Depends(get_db)):
     rows = db.scalars(
-        select(InvoiceAudit)
-        .where(InvoiceAudit.org_id == cur.org.id)
-        .order_by(InvoiceAudit.id.desc())
-        .limit(100)
+        select(InvoiceAudit).where(InvoiceAudit.org_id == cur.org.id).order_by(InvoiceAudit.id.desc()).limit(100)
     )
     found = db.scalar(
-        select(func.coalesce(func.sum(InvoiceAudit.potential_savings), 0.0)).where(
-            InvoiceAudit.org_id == cur.org.id
-        )
+        select(func.coalesce(func.sum(InvoiceAudit.potential_savings), 0.0)).where(InvoiceAudit.org_id == cur.org.id)
     )
     recovered = db.scalar(
         select(func.coalesce(func.sum(InvoiceAudit.potential_savings), 0.0)).where(

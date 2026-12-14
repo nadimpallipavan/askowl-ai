@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core import config
@@ -60,6 +60,26 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
+# Columns added after a table first went live. create_all() only creates missing tables, so
+# these are added to existing databases here. Append new columns; never edit old entries.
+_ADDED_COLUMNS = [
+    ("organizations", "voice_provider", "VARCHAR(16) NOT NULL DEFAULT 'twilio'"),
+    ("organizations", "voice_minutes_limit", "INTEGER NOT NULL DEFAULT 0"),
+    ("organizations", "voice_max_call_minutes", "INTEGER NOT NULL DEFAULT 10"),
+]
+
+
+def _add_missing_columns(conn) -> None:
+    inspector = inspect(conn)
+    existing: dict[str, set[str]] = {}
+    for table, column, ddl in _ADDED_COLUMNS:
+        if table not in existing:
+            existing[table] = {c["name"] for c in inspector.get_columns(table)}
+        if column not in existing[table]:
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+            existing[table].add(column)
+
+
 _INIT_LOCK_ID = 724113  # any constant; identifies the "create tables" lock in Postgres
 
 
@@ -73,5 +93,8 @@ def init_db() -> None:
         with engine.begin() as conn:
             conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _INIT_LOCK_ID})
             Base.metadata.create_all(conn)
+            _add_missing_columns(conn)
     else:
-        Base.metadata.create_all(engine)
+        with engine.begin() as conn:
+            Base.metadata.create_all(conn)
+            _add_missing_columns(conn)

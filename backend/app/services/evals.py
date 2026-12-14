@@ -106,9 +106,7 @@ def run(db: Session, org: Organization) -> dict:
 
 
 def latest(db: Session, org: Organization) -> dict | None:
-    er = db.scalars(
-        select(EvalRun).where(EvalRun.org_id == org.id).order_by(EvalRun.id.desc()).limit(1)
-    ).first()
+    er = db.scalars(select(EvalRun).where(EvalRun.org_id == org.id).order_by(EvalRun.id.desc()).limit(1)).first()
     if not er:
         return None
     report = json.loads(er.report)

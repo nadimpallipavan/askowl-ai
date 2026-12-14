@@ -10,7 +10,7 @@ Everything runs on the VPS you already pay for:
 | Daily backups | `scripts/backup.sh` (cron, keeps 14 days) | $0 |
 | Domain | a subdomain of a domain you own, e.g. `askowl.pavannadimpalli.com` | $0 |
 | AI answers | Anthropic API, pay per use (optional) | usage only; set a spending limit |
-| Phone line | Twilio, pay per use (optional) | usage only |
+| Phone line | Telnyx (lower cost) or Twilio, pay per use (optional) | usage only |
 
 **Why not Hostinger "Web App"?** That option runs Node.js apps only; AskOwl's backend is Python.
 A VPS is a full Linux server, so it runs Python, Postgres and anything else.

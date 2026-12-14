@@ -23,7 +23,7 @@ def generate(system: str, user: str, max_tokens: int = 400) -> str | None:
                 "https://api.anthropic.com/v1/messages",
                 headers={
                     "x-api-key": config.ANTHROPIC_API_KEY,
-                    "anthropic-version": "2023-06-01",
+                    "anthropic-version": config.ANTHROPIC_VERSION,
                     "content-type": "application/json",
                 },
                 json={

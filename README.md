@@ -4,9 +4,10 @@
 A business signs up, uploads its FAQs, price lists and policies, and gets:
 
 - a **chat widget** for its website (one line of code),
-- a **phone line** answered by AI (Twilio),
+- a **phone line** answered by AI (Telnyx or Twilio), with monthly minute limits and a minutes counter,
 - **tickets** for everything the AI couldn't handle, for staff to close,
 - **accuracy tests** that prove the AI is right before customers see it,
+- **research**: ask a business question, AskOwl reads the pages (or searches the web, with an Anthropic key) and writes a cited report that can be saved to the knowledge base,
 - **insights**: what customers ask, what the AI couldn't answer, and a one-click way to fill those gaps,
 - an **invoice auditor**: save each vendor's contract once, upload invoices (PDF or text), and get overcharges, duplicates, maths errors and extra charges flagged, with a history of money recovered.
 
@@ -65,8 +66,9 @@ askowl-ai/
 | Knowledge base | `GET/POST /api/documents`, `DELETE /api/documents/{id}` |
 | Assistant | `POST /api/ask` (owner playground) |
 | Website widget | `GET /api/public/{slug}/config`, `POST /api/public/{slug}/ask` |
-| Phone (Twilio) | `POST /voice/{slug}/incoming`, `POST /voice/{slug}/respond` |
+| Phone (Telnyx or Twilio) | `POST /voice/{slug}/incoming`, `/respond`, `/status` (call ended); `GET /api/voice/usage` |
 | Tickets | `GET /api/tickets`, `PATCH /api/tickets/{id}`, `GET /api/stats` |
+| Research | `POST /api/research`, `GET /api/research`, `GET/DELETE /api/research/{id}`, `POST /api/research/{id}/save` |
 | Insights | `GET /api/analytics?days=30`, `POST /api/documents/quick-answer` |
 | Accuracy tests | `GET/POST /api/eval/cases`, `POST /api/eval/run`, `GET /api/eval/latest` |
 | Settings | `GET/PATCH /api/settings` |

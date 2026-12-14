@@ -37,6 +37,7 @@
     <nav id="nav">
       <a data-view="overview" class="on">Overview</a>
       <a data-view="insights">Insights <span class="badge hidden" id="gapBadge"></span></a>
+      <a data-view="research">Research</a>
       <a data-view="knowledge">Knowledge base</a>
       <a data-view="playground">Try it</a>
       <a data-view="tickets">Tickets <span class="badge hidden" id="openBadge"></span></a>
@@ -92,6 +93,28 @@
         <div id="gaps"></div></div>
       <div class="card"><h2>Most-used answers</h2>
         <table id="sectionsTable"><thead><tr><th>Section</th><th>Document</th><th>Questions answered</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+
+    <!-- Research -->
+    <div class="view hidden" data-view="research">
+      <h1>Research</h1>
+      <p class="muted">Ask a business question. AskOwl reads the pages and writes a short report with sources. Save useful reports to your knowledge base so the assistant can use them.</p>
+      <div class="card">
+        <form id="researchForm" class="stack" novalidate>
+          <label>Question<input name="question" maxlength="500" placeholder="e.g. What do the main CDN providers charge per GB in North America?"></label>
+          <label>Links to read (one per line, up to 5)<textarea name="urls" rows="4" placeholder="https://example.com/pricing"></textarea></label>
+          <div class="muted small" id="researchMode"></div>
+          <div class="row"><button class="primary" id="researchBtn">Research</button><span class="err" id="researchErr"></span></div>
+        </form>
+      </div>
+      <div class="card hidden" id="reportCard">
+        <div class="title-row"><div class="muted small" id="reportMeta"></div>
+          <div class="row" style="margin:0"><button class="ghost" id="saveReport">Save to knowledge base</button><button class="danger" id="deleteReport">Delete</button></div></div>
+        <div id="reportBody" class="report"></div>
+        <h3 class="sources-title">Sources</h3><ol id="reportSources" class="sources"></ol>
+      </div>
+      <div class="card"><h2>Past reports</h2><div id="reportList"></div></div>
     </div>
 
     <!-- Knowledge base -->
@@ -155,14 +178,46 @@
         <div class="row"><button class="ghost" data-copy="snippet">Copy code</button><a class="ghost btnlink" id="widgetTest" target="_blank" rel="noopener">Open test page ↗</a></div>
       </div>
       <div class="card">
-        <h2>Phone line (Twilio)</h2>
-        <ol class="steps">
+        <div class="title-row"><h2>Phone line</h2>
+          <label class="inline">Phone company
+            <select id="voiceProvider"><option value="telnyx">Telnyx (lower cost)</option><option value="twilio">Twilio</option></select></label></div>
+        <ol class="steps hidden" data-provider="telnyx">
+          <li>Create a Telnyx account, buy a phone number, and create a <b>TeXML Application</b>.</li>
+          <li>In the TeXML Application, set the <b>Voice URL</b> (HTTP POST) to:</li>
+        </ol>
+        <ol class="steps hidden" data-provider="twilio">
           <li>Create a Twilio account and buy a phone number.</li>
           <li>In Twilio → Phone Numbers → your number → <b>A call comes in</b> → Webhook, HTTP POST, paste:</li>
         </ol>
         <pre id="webhook"></pre>
         <div class="row"><button class="ghost" data-copy="webhook">Copy URL</button></div>
-        <p class="muted small">The URL must be reachable from the internet: deploy the app, or run <code>ngrok http 8000</code> and set <code>PUBLIC_BASE_URL</code> to the ngrok address.</p>
+        <p class="steps-note"><span data-provider="telnyx" class="hidden">Then set the application's <b>Status Callback</b> URL</span><span data-provider="twilio" class="hidden">Then set <b>Call status changes</b> on the same number</span> to this, so call minutes are counted:</p>
+        <pre id="statusUrl"></pre>
+        <div class="row"><button class="ghost" data-copy="statusUrl">Copy URL</button><span data-provider="telnyx" class="hidden muted small">Last, assign the phone number to the TeXML Application.</span></div>
+        <p class="muted small">The URLs must be reachable from the internet: deploy the app, or run <code>ngrok http 8000</code> and set <code>PUBLIC_BASE_URL</code> to the ngrok address.</p>
+      </div>
+
+      <div class="card">
+        <h2>Call limits</h2>
+        <p class="muted small">Limits keep your phone bill predictable. When the monthly limit is reached, callers are transferred to your staff number, or asked to call back.</p>
+        <form id="limitsForm" class="row wrap">
+          <label class="inline">Minutes per month <input name="voice_minutes_limit" type="number" min="0" step="1" style="width:110px"></label>
+          <label class="inline">Longest call (minutes) <input name="voice_max_call_minutes" type="number" min="0" max="240" style="width:90px"></label>
+          <button class="primary">Save limits</button><span id="limitsMsg" class="muted small"></span>
+        </form>
+        <p class="muted small">0 means no limit.</p>
+      </div>
+
+      <div class="card">
+        <h2>Phone usage this month</h2>
+        <div class="kpis">
+          <div class="kpi"><div class="label">Minutes used</div><div class="value" id="v-min">–</div><div class="sub" id="v-left"></div></div>
+          <div class="kpi"><div class="label">Calls answered</div><div class="value" id="v-calls">–</div><div class="sub" id="v-avg"></div></div>
+          <div class="kpi"><div class="label">Estimated phone cost</div><div class="value" id="v-cost">–</div><div class="sub" id="v-rate"></div></div>
+          <div class="kpi"><div class="label">Calls over the limit</div><div class="value" id="v-blocked">–</div><div class="sub">sent to staff</div></div>
+        </div>
+        <div id="voiceChart"></div>
+        <table id="callTable"><thead><tr><th>Time</th><th>Caller</th><th>Length</th><th>Questions</th><th>Status</th></tr></thead><tbody></tbody></table>
       </div>
     </div>
 

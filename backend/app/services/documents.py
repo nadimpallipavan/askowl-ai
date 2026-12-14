@@ -12,9 +12,7 @@ class EmptyDocumentError(ValueError):
     pass
 
 
-def add_document(
-    db: Session, org: Organization, filename: str, data: bytes, content_type: str = ""
-) -> Document:
+def add_document(db: Session, org: Organization, filename: str, data: bytes, content_type: str = "") -> Document:
     text = ingest.extract_text(filename, data)
     pieces = ingest.chunk(filename, text)
     if not pieces:

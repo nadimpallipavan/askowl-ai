@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.0 — 2026-12-13 — Lower-cost phone line, call limits and minutes counter
+- Phone lines can run on **Telnyx** as well as Twilio (chosen per business under Website & phone).
+  Telnyx's TeXML uses the same XML, so one call flow serves both; Telnyx calls use the speech
+  engine in TELNYX_SPEECH_ENGINE (default Deepgram).
+- Minutes counter: every call is stored; the carrier's "call ended" webhook
+  (`/voice/<slug>/status`) records its length. Each call rounds up to the minute, like carriers bill.
+- Phone usage on Website & phone: minutes and calls this month, estimated cost
+  (TWILIO_COST_PER_MINUTE / TELNYX_COST_PER_MINUTE), minutes per day and the latest 20 calls.
+- Limits per business: minutes per month (then calls go to the staff number, or callers are asked
+  to call back) and longest call (the call is wrapped up after it). 0 means no limit.
+- Webhooks accept form or JSON posts. Gather's action URL is now absolute (from PUBLIC_BASE_URL).
+- Database upgrade: new columns are added to existing databases at start-up, keeping all data.
+
+## 0.7.0 — 2026-12-13 — Research assistant
+- New Research screen: ask a question, add up to 5 links; AskOwl reads them and returns the sentences
+  that answer it (offline) or a written report (with an AI key), each fact linked to its source.
+- With an Anthropic key and no links, Claude searches the web itself (web search tool
+  `web_search_20250305`, capped by RESEARCH_MAX_SEARCHES, ~$0.01 per search).
+- "Save to knowledge base" turns a report into a document the assistant answers from.
+- Safe link fetching: only public http(s) addresses (blocks localhost, private networks, cloud
+  metadata), re-checks every redirect, size and time limits.
+- Fixes: times from SQLite are marked UTC (dates now match everywhere); HTML pages no longer
+  include their <title> text; report titles are stripped of markup.
+
 ## 0.6.0 — 2026-12-13 — Invoice auditing per business
 - Each business saves its own vendor contracts (agreed unit prices, optional measured usage).
 - Upload invoices as PDF (tables are read) or text (pipe or space-separated columns); the right

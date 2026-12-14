@@ -4,7 +4,7 @@
 
 ```
 Website visitor ─► widget.js ─► POST /api/public/{slug}/ask ─┐
-Phone caller ───► Twilio ────► POST /voice/{slug}/respond ───┼─► services/rag.answer(org, question)
+Phone caller ───► Telnyx/Twilio ► POST /voice/{slug}/respond ───┼─► services/rag.answer(org, question)
 Business owner ─► dashboard ─► POST /api/ask (logged in) ────┘        │
                                                                        ├─ index built from THIS org's chunks only
                                                                        ├─ search: embeddings (OpenAI) or TF-IDF keywords

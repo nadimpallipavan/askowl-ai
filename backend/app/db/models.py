@@ -4,12 +4,31 @@ from datetime import UTC, datetime
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import TypeDecorator
 
 from app.db.session import Base
 
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator):
+    """Timezone-aware UTC datetimes on every database. SQLite drops the timezone when it stores a
+    datetime, so values read back are marked as UTC again (Postgres keeps it already)."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value
 
 
 class Organization(Base):
@@ -22,7 +41,11 @@ class Organization(Base):
     handoff_number: Mapped[str | None] = mapped_column(String(32), default=None)
     widget_color: Mapped[str] = mapped_column(String(16), default="#4f46e5")
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
+    voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
+    voice_minutes_limit: Mapped[int] = mapped_column(Integer, default=0)  # per calendar month; 0 = no limit
+    voice_max_call_minutes: Mapped[int] = mapped_column(Integer, default=10)  # one call; 0 = no limit
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     users: Mapped[list["User"]] = relationship(back_populates="org", cascade="all, delete-orphan")
 
@@ -35,7 +58,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(200), default="")
     password_hash: Mapped[str] = mapped_column(String(300))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     org: Mapped[Organization] = relationship(back_populates="users")
 
@@ -49,7 +72,7 @@ class Document(Base):
     content_type: Mapped[str] = mapped_column(String(100), default="")
     chars: Mapped[int] = mapped_column(Integer, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     chunks: Mapped[list["Chunk"]] = relationship(back_populates="document", cascade="all, delete-orphan")
 
@@ -73,7 +96,7 @@ class Ticket(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
     channel: Mapped[str] = mapped_column(String(20))  # voice | web | playground
     caller: Mapped[str] = mapped_column(String(100), default="")
     call_id: Mapped[str] = mapped_column(String(100), default="")
@@ -83,6 +106,23 @@ class Ticket(Base):
     status: Mapped[str] = mapped_column(String(20), index=True)  # ai_resolved | handoff | closed
     sources: Mapped[str] = mapped_column(Text, default="[]")
     note: Mapped[str] = mapped_column(Text, default="")
+
+
+class VoiceCall(Base):
+    """One phone call. Duration comes from the carrier's "call ended" webhook."""
+
+    __tablename__ = "voice_calls"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    call_id: Mapped[str] = mapped_column(String(120), index=True)
+    provider: Mapped[str] = mapped_column(String(16))
+    caller: Mapped[str] = mapped_column(String(100), default="")
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+    ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    duration_seconds: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(20), default="in_progress")  # in_progress | completed | blocked
+    turns: Mapped[int] = mapped_column(Integer, default=0)  # questions the caller asked
 
 
 class EvalCase(Base):
@@ -100,7 +140,7 @@ class EvalRun(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     report: Mapped[str] = mapped_column(Text)  # JSON
 
 
@@ -116,7 +156,7 @@ class Contract(Base):
     usage: Mapped[str] = mapped_column(Text, default="{}")  # JSON {item: quantity we actually used}
     tolerance: Mapped[float] = mapped_column(Float, default=0.01)
     notes: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
 class InvoiceAudit(Base):
@@ -124,16 +164,25 @@ class InvoiceAudit(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
-    contract_id: Mapped[int | None] = mapped_column(
-        ForeignKey("contracts.id", ondelete="SET NULL"), default=None
-    )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+    contract_id: Mapped[int | None] = mapped_column(ForeignKey("contracts.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
     filename: Mapped[str] = mapped_column(String(300), default="")
     vendor: Mapped[str] = mapped_column(String(200), default="")
     invoice_number: Mapped[str] = mapped_column(String(100), default="")
     billed_total: Mapped[float] = mapped_column(Float, default=0.0)
     potential_savings: Mapped[float] = mapped_column(Float, default=0.0)
-    status: Mapped[str] = mapped_column(
-        String(20), default="review"
-    )  # review | approved | disputed | resolved
+    status: Mapped[str] = mapped_column(String(20), default="review")  # review | approved | disputed | resolved
     result: Mapped[str] = mapped_column(Text, default="{}")  # full audit JSON
+
+
+class ResearchReport(Base):
+    __tablename__ = "research_reports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+    question: Mapped[str] = mapped_column(Text)
+    mode: Mapped[str] = mapped_column(String(20))  # links-offline | links-ai | web-ai
+    markdown: Mapped[str] = mapped_column(Text)
+    sources: Mapped[str] = mapped_column(Text, default="[]")  # JSON
+    saved_document_id: Mapped[int | None] = mapped_column(Integer, default=None)
