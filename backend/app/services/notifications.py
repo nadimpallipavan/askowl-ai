@@ -46,7 +46,7 @@ def send_handoff_alert(ticket_id: int) -> int:
             people = db.scalars(select(User).where(User.org_id == t.org_id, User.notify_handoffs.is_(True))).all()
             if not org or not people or not alerts_per_org.allow(str(org.id)):
                 return 0
-            link = f"{config.PUBLIC_BASE_URL.rstrip('/')}/#tickets"
+            link = config.app_url("tickets")
             where = CHANNEL.get(t.channel, t.channel)
             who = f" from {t.caller}" if t.caller else ""
             subject = f"[{org.name}] A customer needs a person: “{' '.join(t.question.split())[:70]}”"

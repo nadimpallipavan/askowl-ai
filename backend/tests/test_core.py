@@ -395,8 +395,23 @@ def test_research_parses_claude_web_search_response():
 
 def test_frontend_files_are_always_rechecked(client):
     """Browsers must not keep an old widget or app after an update."""
-    for path in ("/", "/widget/widget.js", "/assets/js/app.js"):
+    for path in ("/", "/app/", "/widget/widget.js", "/assets/js/app.js", "/assets/js/landing.js"):
         r = client.get(path)
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache", path
         again = client.get(path, headers={"If-None-Match": r.headers["etag"]})
         assert again.status_code == 304, path  # unchanged: nothing is downloaded again
+
+
+def test_homepage_and_dashboard_addresses(client, monkeypatch):
+    from app.core import config
+
+    home = client.get("/").text
+    assert "only says what your documents say" in home and 'href="/app/#signup"' in home
+    app_page = client.get("/app/").text
+    assert 'id="authForm"' in app_page and "/assets/js/app.js" in app_page
+    assert client.get("/app", follow_redirects=True).status_code == 200
+    monkeypatch.setattr(config, "DEMO_BUSINESS", "streamline-tv-internet-demo")
+    monkeypatch.setattr(config, "CONTACT_EMAIL", "hello@askowl.test")
+    info = client.get("/api/info").json()
+    assert info["demo_business"] == "streamline-tv-internet-demo" and info["contact_email"] == "hello@askowl.test"
+    assert config.app_url("tickets").endswith("/app/#tickets")

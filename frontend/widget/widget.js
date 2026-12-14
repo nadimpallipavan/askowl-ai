@@ -83,6 +83,9 @@
   };
   $(".x").onclick = function () { panel.classList.remove("open"); };
 
+  // Lets the page open the chat from its own button: window.AskOwlChat.open()
+  window.AskOwlChat = { open: function () { if (!panel.classList.contains("open")) $(".btn").onclick(); } };
+
   function askContact(ticketId, key) {
     var f = document.createElement("form");
     f.className = "cform";

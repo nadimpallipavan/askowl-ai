@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 — 2026-12-13 — Homepage
+- New homepage at `/` that explains AskOwl to a business owner: what it does, how to set it up in
+  three steps, how it avoids made-up answers, early-access pricing, and common questions.
+  "Start free" opens the sign-up form; works on phones.
+- The dashboard moved to `/app/`. Old links (invite and reset emails, `/#tickets` and so on) are
+  forwarded automatically. Emails now link to `/app/`.
+- Optional live chat on the homepage: set DEMO_BUSINESS to a business slug (for example your own,
+  with docs/samples/AskOwl FAQ uploaded) and visitors can try it. CONTACT_EMAIL adds a Contact link.
+- Fonts are hosted on the server (SIL Open Font License), so visitors' browsers don't contact a
+  font service.
+
 ## 0.11.1 — 2026-12-13
 - The web app and the chat widget are served with `Cache-Control: no-cache`, so after an update
   every browser (including visitors on customers' websites) gets the new version at once. Unchanged

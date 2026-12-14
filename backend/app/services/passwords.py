@@ -34,7 +34,7 @@ def set_password(db: Session, user: User, new_password: str) -> None:
 
 
 def reset_link(token: str) -> str:
-    return f"{config.PUBLIC_BASE_URL.rstrip('/')}/#reset={token}"
+    return config.app_url(f"reset={token}")
 
 
 def create_reset(db: Session, user: User) -> str:

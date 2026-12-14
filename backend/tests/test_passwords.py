@@ -10,6 +10,7 @@ from tests.conftest import signup
 
 def _reset_token(mail):
     text = mail.sent[-1].get_body(preferencelist=("plain",)).get_content()
+    assert "/app/#reset=" in text
     return text.split("#reset=")[1].split()[0]
 
 

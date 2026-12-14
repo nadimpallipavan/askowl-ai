@@ -58,7 +58,7 @@ Takes 1–2 minutes.
 make dev
 ```
 
-Open **http://localhost:8000** in your browser:
+Open **http://localhost:8000** for the homepage, and **http://localhost:8000/app/** for the dashboard:
 - Log in to the demo business: `demo@askowl.ai` / `demo1234`, or
 - Click **Create account** to make your own business and upload your own documents.
 Open **http://localhost:8000/docs** → interactive API documentation (try every endpoint).

@@ -16,7 +16,7 @@ def test_invite_is_emailed(client, mail):
     assert client.get("/api/team", headers=h).json()["email_enabled"] is True
 
     r = client.post("/api/team/invites", json={"email": "ann@mailbistro.com", "role": "agent"}, headers=h).json()
-    assert r["emailed"] is True and r["email_error"] == "" and "#invite=" in r["link"]
+    assert r["emailed"] is True and r["email_error"] == "" and "/app/#invite=" in r["link"]
     msg = mail.sent[-1]
     assert msg["To"] == "ann@mailbistro.com" and "me@example.com" in msg["From"]
     assert "Mail <b>Bistro</b>" in msg["Subject"]

@@ -954,6 +954,10 @@ for (const k of Object.keys(loaders)) {
 }
 
 function route() {
+  if (location.hash === "#signup" && !session.get()) {  // "Start free" on the homepage
+    try { history.replaceState(null, "", "#"); } catch {}
+    showAuth(); setAuthMode("signup"); return;
+  }
   const m = location.hash.match(/^#invite=([A-Za-z0-9_-]+)$/);
   if (m) return showJoin(m[1]);
   const r = location.hash.match(/^#reset=([A-Za-z0-9_-]+)$/);

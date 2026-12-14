@@ -23,7 +23,7 @@ Every business's data is fully separated. Works offline with no API keys; plug i
 make setup
 make dev
 ```
-Open http://localhost:8000 → log in with the demo business `demo@askowl.ai` / `demo1234`, or **Create account** for your own.
+Open http://localhost:8000 for the homepage, or http://localhost:8000/app/ for the dashboard → log in with the demo business `demo@askowl.ai` / `demo1234`, or **Create account** for your own.
 
 - Every command, step by step: **[docs/TERMINAL_GUIDE.md](docs/TERMINAL_GUIDE.md)**
 - Going live on your Hostinger VPS (one command): **[docs/DEPLOY_HOSTINGER_VPS.md](docs/DEPLOY_HOSTINGER_VPS.md)**

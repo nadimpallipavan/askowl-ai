@@ -21,4 +21,6 @@ def info():
         "search": "semantic" if embeddings.is_enabled() else "keyword",
         "demo_login": config.SEED_DEMO,
         "email": email.enabled(),
+        "demo_business": config.DEMO_BUSINESS,
+        "contact_email": config.CONTACT_EMAIL,
     }

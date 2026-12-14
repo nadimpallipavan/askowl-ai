@@ -34,7 +34,7 @@ def _now() -> datetime:
 
 def invite_link(token: str) -> str:
     # The token goes after "#", so it never reaches server logs or other sites.
-    return f"{config.PUBLIC_BASE_URL.rstrip('/')}/#invite={token}"
+    return config.app_url(f"invite={token}")
 
 
 def _owners(db: Session, org: Organization) -> int:

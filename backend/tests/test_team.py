@@ -25,7 +25,7 @@ def test_invite_link_and_agent_access(client):
 
     r = client.post("/api/team/invites", json={"email": "Sam@TeamCafe.com", "role": "agent"}, headers=h)
     link = r.json()["link"]
-    assert "#invite=" in link and r.json()["email"] == "sam@teamcafe.com"
+    assert "/app/#invite=" in link and r.json()["email"] == "sam@teamcafe.com"
     token = link.split("#invite=")[1]
     with session.SessionLocal() as db:  # only a fingerprint of the link is stored
         assert db.query(Invite).filter(Invite.token_hash == token).count() == 0

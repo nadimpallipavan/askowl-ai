@@ -84,6 +84,16 @@ SEED_DEMO = os.getenv("SEED_DEMO", "true").lower() == "true"
 # Public base URL of this server (used to show webhook and widget snippets).
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
 
+
+def app_url(hash_route: str = "") -> str:
+    """Link into the dashboard (served at /app/), e.g. app_url("tickets")."""
+    return f"{PUBLIC_BASE_URL.rstrip('/')}/app/" + (f"#{hash_route}" if hash_route else "")
+
+
+# Homepage: the business whose chat bubble visitors can try (leave empty for none), and a contact email.
+DEMO_BUSINESS = os.getenv("DEMO_BUSINESS", "").strip()
+CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "").strip()
+
 # Outgoing email (team invites). Any SMTP service works: Gmail with an app password, Brevo, Resend, ...
 # Leave SMTP_HOST empty to turn email off (invite links are then copied and sent by hand).
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
