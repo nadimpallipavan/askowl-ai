@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.1 — 2026-12-13
+- The web app and the chat widget are served with `Cache-Control: no-cache`, so after an update
+  every browser (including visitors on customers' websites) gets the new version at once. Unchanged
+  files are answered with "304 Not Modified", so it stays fast.
+
 ## 0.11.0 — 2026-12-13 — Handoffs your team can act on
 - Website chat: when a question goes to the team, the visitor can leave their name and email or
   phone. A per-ticket secret code (HMAC of the ticket id) stops anyone writing on other tickets.

@@ -391,3 +391,12 @@ def test_research_parses_claude_web_search_response():
     assert md.startswith("# CDN prices") and "I'll research" not in md
     assert "cheapest [1]" in md and "more. [2][1]" in md
     assert [s["url"] for s in sources] == ["https://a.example", "https://b.example"]
+
+
+def test_frontend_files_are_always_rechecked(client):
+    """Browsers must not keep an old widget or app after an update."""
+    for path in ("/", "/widget/widget.js", "/assets/js/app.js"):
+        r = client.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache", path
+        again = client.get(path, headers={"If-None-Match": r.headers["etag"]})
+        assert again.status_code == 304, path  # unchanged: nothing is downloaded again

@@ -28,10 +28,21 @@ async def lifespan(_: FastAPI):
     yield
 
 
+class FrontendFiles(StaticFiles):
+    """The web app and chat widget. Browsers must check for a newer copy every time ("no-cache"),
+    so an update reaches everyone at once, including visitors on customers' websites. Unchanged
+    files are answered with a tiny "304 Not Modified", so this costs almost nothing."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title=f"{config.BRAND_NAME} API",
-        version="0.3.0",
+        version="0.11.1",
         description="Multi-business AI assistant: documents, chat widget, voice line, tickets, evals.",
         lifespan=lifespan,
     )
@@ -45,7 +56,7 @@ def create_app() -> FastAPI:
     )
     app.include_router(api_router)
     if config.FRONTEND_DIR.exists():
-        app.mount("/", StaticFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
+        app.mount("/", FrontendFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
     return app
 
 
