@@ -11,6 +11,7 @@ call. Calls are timed by the carrier's "call ended" webhook.
 """
 
 import math
+import re
 from datetime import UTC, datetime, timedelta
 from xml.sax.saxutils import escape, quoteattr
 
@@ -18,25 +19,64 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import config
-from app.db.models import Organization, VoiceCall
-from app.services import rag, tickets
+from app.db.models import CallTurn, Organization, VoiceCall
+from app.services import calls, rag, tickets
 
-_GOODBYE = {
+# After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
+# Any other word ("no signal on my TV") means it's a real question.
+_CLOSING_WORDS = {
     "no",
     "nope",
-    "that's all",
-    "thats all",
+    "nah",
+    "that's",
+    "thats",
+    "that",
+    "is",
+    "it",
+    "all",
     "nothing",
+    "else",
     "goodbye",
     "bye",
-    "no thanks",
-    "no thank you",
-    "i'm good",
-    "im good",
-    "that's it",
-    "thats it",
-    "no that's all",
+    "thanks",
+    "thank",
+    "you",
+    "very",
+    "so",
+    "much",
+    "i'm",
+    "im",
+    "i",
+    "am",
+    "good",
+    "fine",
+    "ok",
+    "okay",
+    "great",
+    "perfect",
+    "cool",
+    "alright",
+    "awesome",
+    "have",
+    "a",
+    "nice",
+    "day",
+    "cheers",
+    "done",
+    "we're",
+    "were",
+    "for",
+    "now",
+    "yes",
 }
+_CLOSING_MUST = {"no", "nope", "nah", "nothing", "goodbye", "bye", "thanks", "thank", "cheers", "done", "all", "good"}
+
+
+def is_goodbye(speech: str) -> bool:
+    words = re.findall(r"[a-z']+", speech.lower().replace("’", "'"))
+    return bool(words) and len(words) <= 12 and set(words) <= _CLOSING_WORDS and bool(set(words) & _CLOSING_MUST)
+
+
 _ENDED = {"completed", "busy", "no-answer", "canceled", "failed"}
 _OPEN_CALL_CAP_SECONDS = 60 * 60  # a call whose "ended" webhook never arrives counts at most an hour
 
@@ -181,38 +221,73 @@ def incoming(db: Session, org: Organization, call_id: str = "", caller: str = ""
             )
         )
         db.commit()
+    call = _find_call(db, org, call_id) if call_id else None
     if over:
-        return _transfer_or_hang_up(org, f"Thanks for calling {org.name}. Our assistant is not available right now.")
+        msg = f"Thanks for calling {org.name}. Our assistant is not available right now."
+        _log(db, call, "event", "This month's phone minutes were used up, so the assistant didn't answer.")
+        _log_end(db, org, call, msg)
+        return _transfer_or_hang_up(org, msg)
+    if call and not _has_turns(db, call):
+        _log(db, call, "assistant", greeting(org))
     return _twiml(_gather(org, greeting(org)))
+
+
+def _log(db: Session, call: VoiceCall | None, speaker: str, text: str, ticket_id=None) -> None:
+    """Add a line to the call's transcript."""
+    if call is None:
+        return
+    db.add(CallTurn(call_pk=call.id, org_id=call.org_id, speaker=speaker, text=text[:4000], ticket_id=ticket_id))
+    db.commit()
+
+
+def _has_turns(db: Session, call: VoiceCall) -> bool:
+    return db.query(CallTurn.id).filter(CallTurn.call_pk == call.id).first() is not None
+
+
+def _log_end(db: Session, org: Organization, call: VoiceCall | None, said: str) -> None:
+    """What the assistant says when handing over or hanging up, plus a note if it transferred the call."""
+    if call is None:
+        return
+    _log(db, call, "assistant", said)
+    if org.handoff_number:
+        _log(db, call, "event", f"Transferred to {org.handoff_number}.")
 
 
 def respond(db: Session, org: Organization, speech: str, caller: str = "", call_id: str = "") -> str:
     call = _find_call(db, org, call_id)
     if call and org.voice_max_call_minutes:
         if _now() - call.started_at > timedelta(minutes=org.voice_max_call_minutes):
-            return _transfer_or_hang_up(org, "We've reached the time limit for this call.")
+            _log(db, call, "event", f"The call reached its {org.voice_max_call_minutes}-minute limit.")
+            msg = "We've reached the time limit for this call."
+            _log_end(db, org, call, msg if org.handoff_number else msg + " Please call back later. Goodbye.")
+            return _transfer_or_hang_up(org, msg)
 
     speech = (speech or "").strip()
     if not speech:
+        _log(db, call, "event", "The caller didn't say anything the phone line could hear.")
+        _log(db, call, "assistant", "Sorry, I didn't catch that. Could you say it again?")
         return _twiml(_gather(org, "Sorry, I didn't catch that. Could you say it again?"))
-    if speech.lower().strip(" .!") in _GOODBYE:
+    if is_goodbye(speech):
+        _log(db, call, "caller", speech)
+        _log(db, call, "assistant", "Thanks for calling. Have a great day. Goodbye.")
         return _twiml(_say("Thanks for calling. Have a great day. Goodbye.") + "<Hangup/>")
 
     if call:
         call.turns += 1
     answer = rag.answer(db, org, speech)
     ticket = tickets.create(db, org, answer, channel="voice", caller=caller, call_id=call_id)  # commits
+    _log(db, call, "caller", speech, ticket.id)
 
     if answer.handoff:
         if org.handoff_number:
-            return _twiml(
-                _say(f"{answer.answer} Your ticket number is {ticket.id}.")
-                + f"<Dial>{escape(org.handoff_number)}</Dial>"
-            )
-        return _twiml(
-            _say(f"{answer.answer} Our team will call you back shortly. Your ticket number is {ticket.id}. Goodbye.")
-            + "<Hangup/>"
-        )
+            said = f"{answer.answer} Your ticket number is {ticket.id}."
+            _log_end(db, org, call, said)
+            return _twiml(_say(said) + f"<Dial>{escape(org.handoff_number)}</Dial>")
+        said = f"{answer.answer} Our team will call you back shortly. Your ticket number is {ticket.id}. Goodbye."
+        _log(db, call, "assistant", said, ticket.id)
+        return _twiml(_say(said) + "<Hangup/>")
+    _log(db, call, "assistant", answer.answer, ticket.id)
+    _log(db, call, "assistant", "Is there anything else I can help you with?")
     return _twiml(_say(answer.answer) + _gather(org, "Is there anything else I can help you with?"))
 
 
@@ -227,11 +302,14 @@ def status(db: Session, org: Organization, call_id: str, call_status: str, durat
         seconds = None
     if seconds is None:  # no duration sent: use our own clock
         seconds = max(0, int((_now() - call.started_at).total_seconds()))
+    already_ended = call.ended_at is not None
     call.duration_seconds = seconds
     call.ended_at = _now()
     if call.status != "blocked":
         call.status = "completed"
     db.commit()
+    if not already_ended:  # carriers can send "ended" more than once
+        calls.finish(db, org, call)
 
 
 def unknown_line() -> str:

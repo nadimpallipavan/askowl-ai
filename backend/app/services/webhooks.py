@@ -46,6 +46,7 @@ EVENTS = {
     "handoff.updated": "A handoff changed: contact details left, assigned, closed or reopened",
     "appointment.booked": "An appointment was booked (website chat or by your team)",
     "appointment.cancelled": "An appointment was cancelled",
+    "call.ended": "A phone call ended (with its summary and full transcript)",
 }
 KEEP_DELIVERIES = 50
 RETRY_DELAYS = (0, 5, 30)  # seconds before each attempt
@@ -204,6 +205,10 @@ def summary(event: str, data: dict) -> str:
         contact = f" ({data['customer_contact']})" if data.get("customer_contact") else ""
         who = f"{data.get('customer_name')}{contact}"
         return f"Appointment {did}: {data.get('service')} for {who}, {data.get('when_local')}"
+    if event == "call.ended":
+        who = data.get("caller") or "A caller"
+        how = f"{data.get('length') or 'ended'}, {data.get('outcome_label', '').lower()}"
+        return f"Call from {who} ({how}): {data.get('summary', '')}"
     return "Test message from AskOwl: your webhook works."
 
 

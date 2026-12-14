@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.21.0 — 2026-12-14 — Call transcripts and summaries
+- New Calls page: every call from the last 30 days with an outcome (answered by AI, passed to your team,
+  transferred, no question asked, not answered because of the minute limit), its length, a short summary,
+  and the full transcript: greeting, what the caller said, AskOwl's answers, silences, transfers and limits.
+  Each question links to its ticket; voice tickets link back to their call, and chat tickets to their chat.
+- Summaries are written when the call ends, from the facts of the call. If an Anthropic or OpenAI key is
+  set, the AI writes them from the transcript instead.
+- New webhook event `call.ended` with the summary and transcript (e.g. to log calls in a CRM via Zapier).
+- Fix: a closing like "Thanks, goodbye" or "No that's all, thank you" now ends the call politely instead of
+  being treated as a question (which could transfer the call). Only exact phrases were recognised before.
+
 ## 0.20.0 — 2026-12-14 — Phone app and push notifications
 - The dashboard is now an installable app (no app store): app icon, full-screen standalone mode, an
   offline page, and shortcuts to Live chats and Tickets. iPhone: Share, then Add to Home Screen; Android:

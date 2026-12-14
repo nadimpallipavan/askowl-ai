@@ -82,6 +82,8 @@ _ADDED_COLUMNS = [
     ("documents", "source_url", "VARCHAR(500) NOT NULL DEFAULT ''"),  # v0.16
     ("users", "google_sub", "VARCHAR(64) NOT NULL DEFAULT ''"),  # v0.18
     ("tickets", "chat_id", "INTEGER"),  # v0.19
+    ("voice_calls", "outcome", "VARCHAR(20) NOT NULL DEFAULT ''"),  # v0.21
+    ("voice_calls", "summary", "TEXT NOT NULL DEFAULT ''"),  # v0.21
 ]
 
 

@@ -334,6 +334,23 @@ class VoiceCall(Base):
     duration_seconds: Mapped[int] = mapped_column(Integer, default=0)
     status: Mapped[str] = mapped_column(String(20), default="in_progress")  # in_progress | completed | blocked
     turns: Mapped[int] = mapped_column(Integer, default=0)  # questions the caller asked
+    # answered | handed_off | transferred | no_question | blocked; set when the call ends
+    outcome: Mapped[str] = mapped_column(String(20), default="")
+    summary: Mapped[str] = mapped_column(Text, default="")
+
+
+class CallTurn(Base):
+    """One line of a phone call's transcript: what the assistant said, what the caller said, or what happened."""
+
+    __tablename__ = "call_turns"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    call_pk: Mapped[int] = mapped_column(ForeignKey("voice_calls.id", ondelete="CASCADE"), index=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    speaker: Mapped[str] = mapped_column(String(10))  # assistant | caller | event
+    text: Mapped[str] = mapped_column(Text)
+    ticket_id: Mapped[int | None] = mapped_column(Integer, default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
 class EvalCase(Base):

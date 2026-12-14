@@ -168,6 +168,7 @@ def to_dict(t: Ticket, db: Session | None = None, names: dict[int, str] | None =
         "contact_name": t.contact_name,
         "contact": t.contact,
         "chat_id": t.chat_id,
+        "call_id": t.call_id,
     }
 
 

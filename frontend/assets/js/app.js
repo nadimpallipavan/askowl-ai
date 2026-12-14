@@ -640,6 +640,8 @@ async function showTicket(id, scroll = true) {
     <div class="meta small"><span>${esc(t.channel)} · ${when(t.created_at)}</span>${contact}
       ${t.status === "ai_resolved" ? "" : `<span><b>Assigned to:</b> ${assignSelect(t)}</span>`}</div>
     <div class="q">${esc(t.question)}</div><div class="reply">AI: ${esc(t.answer)}</div>
+    ${t.call_id && t.channel === "voice" ? `<p class="small"><button class="link" data-opencall="${esc(t.call_id)}">Open the call transcript</button></p>`
+      : t.chat_id ? `<p class="small"><button class="link" data-openchat="${t.chat_id}">Open the chat</button></p>` : ""}
     <h3 class="mt">History</h3>${events}
     <form id="noteForm" class="stack" novalidate><textarea name="body" maxlength="2000" placeholder="Add a note for the team, e.g. 'Called back, booked for Friday'"></textarea>
       <div class="row"><button class="ghost">Add note</button>${actions}</div></form>`;
@@ -1359,13 +1361,60 @@ $("replyForm").text.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("replyForm").requestSubmit(); }
 });
 
+// ---------------- Calls ----------------
+let openCall = null;
+const CALL_TAG = {answered: "ok", handed_off: "warn", transferred: "warn", no_question: "gray", blocked: "bad"};
+const callTag = c => c.outcome_label ? `<span class="tag ${CALL_TAG[c.outcome] || "gray"}">${esc(c.outcome_label)}</span>` : "";
+
+loaders.calls = async () => {
+  const list = await api("/api/calls?days=30");
+  $("callList").innerHTML = list.length ? list.map(c => `
+    <button class="chat-item ${c.id === openCall ? "on" : ""}" data-call="${c.id}">
+      <div class="top"><b>${esc(c.caller || "Unknown number")}</b>${callTag(c)}</div>
+      <div class="q">${esc(c.summary || (c.status === "in_progress" ? "Call in progress…" : ""))}</div>
+      <div class="muted small">${when(c.started_at)}${c.length ? " · " + esc(c.length) : ""}</div>
+    </button>`).join("") : `<div class="empty muted">No calls in the last 30 days. Connect a phone number in Website &amp; phone.</div>`;
+  if (openCall) showCall(openCall, false);
+};
+
+async function showCall(id, scroll = true) {
+  const c = await api(`/api/calls/${id}`);
+  openCall = c.id;
+  document.querySelectorAll("#callList .chat-item").forEach(b => b.classList.toggle("on", +b.dataset.call === openCall));
+  $("callEmpty").classList.add("hidden"); $("callOpen").classList.remove("hidden");
+  $("callWho").textContent = c.caller || "Unknown number";
+  $("callTag").innerHTML = callTag(c) || `<span class="tag gray">In progress</span>`;
+  $("callMeta").textContent = [when(c.started_at), c.length, `${c.questions} question${c.questions === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+  $("callSummary").innerHTML = `<b>Summary</b>${esc(c.summary || "Nothing yet.")}`;
+  $("callTranscript").innerHTML = c.transcript.length ? c.transcript.map(t => t.speaker === "event"
+    ? `<div class="sysmsg">${esc(t.text)}</div>`
+    : `<div class="bubble ${t.speaker}"><span class="by">${t.speaker === "caller" ? "Caller" : "AskOwl"}</span>${esc(t.text)}${t.speaker === "caller" && t.ticket_id
+        ? `<button class="link tlink" data-ticketlink="${t.ticket_id}">Ticket #${t.ticket_id}</button>` : ""}</div>`).join("")
+    : `<div class="sysmsg">No transcript for this call.</div>`;
+  if (scroll && innerWidth < 900) $("callPane").scrollIntoView({behavior: "smooth"});
+}
+$("callList").addEventListener("click", e => { const b = e.target.closest("[data-call]"); if (b) showCall(b.dataset.call); });
+$("callTranscript").addEventListener("click", e => {
+  const id = e.target.dataset.ticketlink; if (!id) return;
+  go("tickets"); setTimeout(() => showTicket(+id), 300);
+});
+
+// From a ticket: open the call or chat it came from.
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-opencall],[data-openchat]"); if (!b) return;
+  if (b.dataset.openchat) { go("chats"); setTimeout(() => showChat(+b.dataset.openchat), 300); return; }
+  const found = await api(`/api/calls?call_id=${encodeURIComponent(b.dataset.opencall)}`).catch(() => []);
+  if (!found.length) return toast("That call's record isn't available.");
+  go("calls"); setTimeout(() => showCall(found[0].id), 300);
+});
+
 // ---------------- Live dashboard ----------------
 // Every few seconds the dashboard asks the server for a tiny summary (/api/pulse). When something changed,
 // the badge updates, the screen you're on refreshes, and new handoffs and bookings pop up.
 // If you're typing on that screen, it waits and shows "New updates" instead of losing your text.
 let liveTimer = null, livePrev = null, liveFails = 0, pendingRefresh = false;
 const LIVE_VIEWS = {tickets: ["ticket", "event"], overview: ["ticket", "event", "appointment"], appointments: ["appointment"],
-  insights: ["ticket"], knowledge: ["kb"], chats: ["chat"]};
+  insights: ["ticket"], knowledge: ["kb"], chats: ["chat"], calls: ["ticket"]};
 
 function stopLive() { clearTimeout(liveTimer); liveTimer = null; livePrev = null; }
 function startLive() { stopLive(); liveTick(); }

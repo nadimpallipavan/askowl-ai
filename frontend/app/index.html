@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.20.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.21.0">
 </head>
 <body>
 
@@ -114,6 +114,7 @@
       <a data-view="knowledge">Knowledge base</a>
       <a data-view="playground">Try it</a>
       <a data-view="chats">Live chats <span class="badge hidden" id="chatBadge"></span></a>
+      <a data-view="calls">Calls</a>
       <a data-view="tickets">Tickets <span class="badge hidden" id="openBadge"></span></a>
       <a data-view="appointments">Appointments</a>
       <a data-view="evals">Accuracy tests</a>
@@ -252,6 +253,23 @@
               <button class="primary">Send</button>
             </form>
             <div class="muted small" id="chatHint"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calls -->
+    <div class="view hidden" data-view="calls">
+      <h1>Calls</h1>
+      <p class="muted">Every call to your phone line from the last 30 days, with a summary and the full transcript.</p>
+      <div class="inbox">
+        <div class="card chat-list" id="callList"></div>
+        <div class="card chat-pane" id="callPane">
+          <div class="empty muted" id="callEmpty">Pick a call to see its summary and transcript.</div>
+          <div class="hidden" id="callOpen">
+            <div class="chat-head"><div><b id="callWho"></b> <span id="callTag"></span><div class="muted small" id="callMeta"></div></div></div>
+            <div class="call-summary" id="callSummary"></div>
+            <div class="transcript" id="callTranscript"></div>
           </div>
         </div>
       </div>
@@ -591,6 +609,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.20.0"></script>
+<script src="/assets/js/app.js?v=0.21.0"></script>
 </body>
 </html>

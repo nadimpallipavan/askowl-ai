@@ -65,6 +65,11 @@ AI is skipped and messages are just stored) → ai/closed. The widget polls GET 
 every 3 s while open (10 s closed); the open chat in the dashboard polls every 2 s; the list refreshes via
 /api/pulse. Polling keeps it working across both server processes without a message broker.
 
+## Calls
+`call_turns` stores each line of a call (assistant / caller / event, with the ticket of each question). When the
+carrier's "call ended" webhook arrives (once; repeats are ignored), `services/calls.finish` sets the outcome and
+summary (facts-only, or AI-written with a key) and emits `call.ended`.
+
 ## Phone app and push
 /app/ has a web app manifest, icons and a service worker (/app/sw.js: offline page, push display, open the
 right screen on tap). Web Push (RFC 8030/8291/8292) via pywebpush: the VAPID key is generated once and stored
