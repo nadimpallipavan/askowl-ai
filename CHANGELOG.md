@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.23.0 — 2026-12-14 — Spanish
+- Settings → Languages: answer customers in Spanish too. Needs nothing from the business: its documents can
+  stay in English.
+- Website chat: Spanish when the visitor writes in Spanish or their browser is set to Spanish, with an
+  English / Español button. Everything is in Spanish: greeting, answers, contact form and intake questions,
+  booking (Spanish day names, 24-hour times), error messages and the confirmation email.
+- Phone: "Para español, oprima dos" after the greeting; then a Spanish voice (VOICE_NAME_ES, default
+  Polly.Lupe), Spanish speech recognition (es-US), Spanish answers, intake questions and goodbyes.
+- How answers work: the Spanish question is translated to English, searched as usual, and the answer is
+  translated back. A translation is only used when every number in it (prices, minutes, dates) is unchanged;
+  otherwise the English text is shown with a Spanish note. Times are turned into 24-hour times before
+  translating, so "5 PM" can't come out as "5 in the morning". Answers say "(Traducido automáticamente del
+  inglés.)" (not read out on calls). Pages written in Spanish are answered from as they are.
+- Translation runs on the server, free: Helsinki-NLP OPUS-MT English↔Spanish (Xenova's quantized ONNX
+  files, pinned versions, checked by SHA-256, about 225 MB, built into the image). About 530 MB of memory
+  per server process, loaded only when a business has Spanish on. With an AI key set, the AI is used
+  instead when the models aren't installed. TRANSLATION=off turns it off.
+- The team sees Spanish questions with an ES tag and an English translation (Tickets, Live chats, Calls),
+  plus the English answer it was translated from. Insights groups Spanish questions with English ones.
+- Benchmark: 49 questions written in Spanish by hand: 44 right, 0 wrong, 5 handed to the team.
+  English results unchanged (48 right / 0 wrong; reworded 16 / 0).
+
 ## 0.22.3 — 2026-12-14 — Security tidy-up from the live test
 - The API reference pages (/docs, /redoc, /openapi.json) are off in production, so outsiders can't list
   every endpoint. They still work on your own computer.

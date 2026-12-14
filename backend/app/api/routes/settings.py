@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
-from app.schemas import IntakeIn, SettingsUpdate
-from app.services import embeddings, intake, llm, semantic, voice
+from app.schemas import IntakeIn, LanguagesIn, SettingsUpdate
+from app.services import embeddings, i18n, intake, llm, semantic, translate, voice
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -71,3 +71,43 @@ def save_intake(body: IntakeIn, cur: Current = Depends(admin), db: Session = Dep
     cur.org.intake_questions = json.dumps(qs)
     db.commit()
     return {"questions": qs, "max": intake.MAX_QUESTIONS}
+
+
+def _languages(org) -> dict:
+    chosen = [x for x in (org.languages or "en").split(",") if x]
+    return {
+        "spanish": "es" in chosen,
+        "active": i18n.org_languages(org),  # what customers get right now
+        "translation": translate.status(),
+    }
+
+
+@router.get("/languages")
+def get_languages(cur: Current = Depends(current)):
+    return _languages(cur.org)
+
+
+@router.put("/languages")
+def save_languages(body: LanguagesIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """Answer customers in Spanish too: website chat (by their language or the ES button) and phone (press 2)."""
+    if body.spanish and not translate.available():
+        raise HTTPException(400, "Spanish needs translation on the server, which isn't installed here.")
+    cur.org.languages = "en,es" if body.spanish else "en"
+    db.commit()
+    out = _languages(cur.org)
+    if body.spanish:
+        # Translate the business's own texts once now, so the first Spanish customer doesn't wait.
+        org = cur.org
+        texts = [org.greeting or ""] + [q["label"] for q in intake.questions(org)]
+        texts += [o for q in intake.questions(org) for o in q.get("options", [])]
+        from app.services import booking
+
+        texts += [s.name for s in booking.services(db, org, active_only=True)]
+        out["preview"] = {
+            "greeting": org.greeting
+            and i18n.business_text(org.greeting, "es")
+            or i18n.t("es", "chat_greeting", name=org.name),
+            "phone": voice.greeting(org, "es"),
+        }
+        translate.warm([t for t in texts if t])
+    return out

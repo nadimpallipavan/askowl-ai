@@ -30,10 +30,13 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # Customer messages that mean "I want to book". Cancelling or changing goes to the team instead.
 _BOOK = re.compile(
     r"\b(book|booking|appointment|appt|reserve|reservation|schedule (a|an|my|me)|make an? (visit|time)"
-    r"|(free|open|available) (slots?|times?|appointments?)|availability|when can i come)\b",
+    r"|(free|open|available) (slots?|times?|appointments?)|availability|when can i come"
+    # Spanish: "hacer una cita", "reservar", "agendar", "turno", "horarios disponibles"
+    r"|(hacer|sacar|pedir|programar|agendar) (una )?cita|reserv(ar|o|a)|reservación|reservacion|agendar"
+    r"|turno|horarios? disponibles?|¿?cuándo puedo ir)\b",
     re.I,
 )
-_CHANGE = re.compile(r"\b(cancel|reschedul\w*|change|move|postpone)\b", re.I)
+_CHANGE = re.compile(r"\b(cancel|reschedul\w*|change|move|postpone|cancelar|cambiar|mover|posponer)\b", re.I)
 
 
 class BookingError(Exception):
@@ -160,7 +163,11 @@ def _label_day(d: date) -> str:
     return f"{DAY_NAMES[d.weekday()][:3]} {d.strftime('%b')} {d.day}"
 
 
-def availability(db: Session, org: Organization, service: Service, start: date, days: int = 7) -> list[dict]:
+def availability(
+    db: Session, org: Organization, service: Service, start: date, days: int = 7, lang: str = "en"
+) -> list[dict]:
+    from app.services import i18n
+
     tz = zone(org)
     out = []
     for i in range(days):
@@ -169,8 +176,8 @@ def availability(db: Session, org: Organization, service: Service, start: date, 
         out.append(
             {
                 "date": d.isoformat(),
-                "label": _label_day(d),
-                "slots": [{"start": s.start.isoformat(), "label": _label_time(s.start, tz)} for s in slots],
+                "label": i18n.day_label(d, lang),
+                "slots": [{"start": s.start.isoformat(), "label": i18n.time_label(s.start, tz, lang)} for s in slots],
             }
         )
     return out
@@ -209,6 +216,7 @@ def book(
     channel: str = "web",
     by: User | None = None,
     check_hours: bool = True,
+    lang: str = "en",
 ) -> Appointment:
     service = db.get(Service, service_id)
     if not service or service.org_id != org.id or not service.active:
@@ -242,6 +250,7 @@ def book(
         note=note.strip()[:1000],
         channel=channel,
         created_by_id=by.id if by else None,
+        lang=lang if lang in ("en", "es") else "en",
     )
     db.add(appt)
     db.commit()
@@ -303,10 +312,10 @@ def list_appointments(db: Session, org: Organization, scope: str = "upcoming") -
     return [appointment_dict(a, tz) for a in db.scalars(q.limit(300))]
 
 
-def when_text(a: Appointment, org: Organization) -> str:
-    tz = zone(org)
-    local = a.start_at.astimezone(tz)
-    return f"{DAY_NAMES[local.weekday()]}, {local.strftime('%B')} {local.day} at {_label_time(a.start_at, tz)}"
+def when_text(a: Appointment, org: Organization, lang: str = "en") -> str:
+    from app.services import i18n
+
+    return i18n.when(a.start_at, zone(org), lang)
 
 
 def is_email(contact: str) -> bool:

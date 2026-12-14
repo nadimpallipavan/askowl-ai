@@ -11,7 +11,7 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn
-from app.services import booking, chats, intake, rag, tickets
+from app.services import booking, chats, i18n, intake, language, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -22,6 +22,14 @@ poll_limit = Limiter(150, 60)  # the open chat checks for team replies every few
 def _rate_limit(request: Request) -> None:
     if not widget_limit.allow(client_ip(request)):
         raise HTTPException(429, "Too many questions. Please wait a minute.")
+
+
+def languages(org: Organization) -> list[str]:
+    return i18n.org_languages(org)
+
+
+def _lang(org: Organization, requested: str | None) -> str:
+    return requested if requested in languages(org) else "en"
 
 
 def _org(db: Session, slug: str) -> Organization:
@@ -45,31 +53,35 @@ def calendar_feed(token: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{slug}/config")
-def widget_config(slug: str, db: Session = Depends(get_db)):
+def widget_config(slug: str, lang: str | None = None, db: Session = Depends(get_db)):
     org = _org(db, slug)
+    lang = _lang(org, lang)
     return {
         "name": org.name,
         "color": org.widget_color,
-        "greeting": org.greeting or f"Hi! I'm the {org.name} assistant. How can I help?",
+        "lang": lang,
+        "languages": languages(org),
+        "greeting": i18n.business_text(org.greeting, lang)
+        if org.greeting
+        else i18n.t(lang, "chat_greeting", name=org.name),
         "booking": booking.is_open(db, org),
-        "intake": [
-            {k: q.get(k) for k in ("id", "label", "kind", "required", "options") if k in q}
-            for q in intake.questions(org, "web")
-        ],
+        "intake": [intake.localized(q, lang) for q in intake.questions(org, "web")],
     }
 
 
 @router.get("/{slug}/booking")
-def booking_options(slug: str, db: Session = Depends(get_db)):
+def booking_options(slug: str, lang: str | None = None, db: Session = Depends(get_db)):
     org = _org(db, slug)
+    lang = _lang(org, lang)
     if not booking.is_open(db, org):
         return {"enabled": False, "services": []}
-    return {
-        "enabled": True,
-        "timezone": org.timezone,
-        "today": booking.today(org).isoformat(),
-        "services": [booking.service_dict(s) for s in booking.services(db, org, active_only=True)],
-    }
+    services = [booking.service_dict(s) for s in booking.services(db, org, active_only=True)]
+    if lang != "en":
+        for s in services:
+            s["name"] = i18n.business_text(s["name"], lang)
+            if s.get("description"):
+                s["description"] = i18n.business_text(s["description"], lang)
+    return {"enabled": True, "timezone": org.timezone, "today": booking.today(org).isoformat(), "services": services}
 
 
 @router.get("/{slug}/slots")
@@ -79,31 +91,36 @@ def booking_slots(
     request: Request,
     start: date | None = None,
     days: int = 7,
+    lang: str | None = None,
     db: Session = Depends(get_db),
 ):
     _rate_limit(request)
     org = _org(db, slug)
+    lang = _lang(org, lang)
     s = db.get(Service, service_id)
     if not booking.is_open(db, org) or not s or s.org_id != org.id or not s.active:
-        raise HTTPException(404, "Booking isn't available.")
+        raise HTTPException(404, i18n.error(lang, "Booking isn't available."))
     first = max(start or booking.today(org), booking.today(org))
-    return booking.availability(db, org, s, first, max(1, min(days, 14)))
+    return booking.availability(db, org, s, first, max(1, min(days, 14)), lang)
 
 
 @router.post("/{slug}/appointments", status_code=201)
 def book_online(slug: str, body: BookIn, request: Request, db: Session = Depends(get_db)):
     _rate_limit(request)
     org = _org(db, slug)
+    lang = _lang(org, body.lang)
     if not booking.is_open(db, org):
-        raise HTTPException(404, "Booking isn't available.")
+        raise HTTPException(404, i18n.error(lang, "Booking isn't available."))
     try:
-        a = booking.book(db, org, body.service_id, body.start, body.name, body.contact, body.note, channel="web")
+        a = booking.book(
+            db, org, body.service_id, body.start, body.name, body.contact, body.note, channel="web", lang=lang
+        )
     except booking.BookingError as e:
-        raise HTTPException(400, str(e)) from e
+        raise HTTPException(400, i18n.error(lang, str(e))) from e
     return {
         "id": a.id,
-        "service": a.service_name,
-        "when": booking.when_text(a, org),
+        "service": i18n.business_text(a.service_name, lang),
+        "when": booking.when_text(a, org, lang),
         "timezone": org.timezone,
         "emailed": booking.is_email(a.customer_contact),
     }
@@ -115,10 +132,16 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
     org = _org(db, slug)
     chat = chats.for_visitor(db, org, body.chat_id, request.headers.get("x-chat-key", ""))
     out: dict = {}
+    allowed = languages(org)
+    lang = language.pick(body.question, body.lang, allowed) if len(allowed) > 1 else "en"
     if not chat:  # first question (or the last chat was ended): start a conversation
-        chat, key = chats.start(db, org, body.page)
+        chat, key = chats.start(db, org, body.page, lang)
         out["chat_key"] = key
+    elif chat.lang != lang:
+        chat.lang = lang
+        db.commit()
     out["chat_id"] = chat.id
+    out["lang"] = lang
     try:
         chats.add(db, chat, "visitor", body.question)
         if chat.status == "human":
@@ -126,10 +149,10 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
             return out | {"answer": None, "handoff": False, "human": True}
         if booking.wants_booking(body.question) and booking.is_open(db, org):
             # Booking requests open the booking form in the chat instead of searching the documents.
-            text = "Sure, let's find you a time. Pick a service below."
+            text = i18n.t(lang, "book_start")
             m = chats.add(db, chat, "ai", text)
             return out | {"answer": text, "handoff": False, "booking": True, "message_id": m.id}
-        answer = rag.answer(db, org, body.question)
+        answer = rag.answer(db, org, body.question, lang)
         ticket = tickets.create(db, org, answer, channel="web", chat_id=chat.id)
         m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
     except chats.ChatError as e:
@@ -137,7 +160,13 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
     if answer.handoff and chat.status == "ai":
         chat.status = "waiting"  # shows at the top of the team's Live chats
         db.commit()
-    out |= {"answer": answer.answer, "handoff": answer.handoff, "ticket_id": ticket.id, "message_id": m.id}
+    out |= {
+        "answer": answer.answer,
+        "handoff": answer.handoff,
+        "ticket_id": ticket.id,
+        "message_id": m.id,
+        "translated": answer.translated,
+    }
     if answer.handoff:
         out["contact_key"] = tickets.contact_key(ticket.id)  # lets this visitor leave an email or phone
     return out
@@ -160,16 +189,19 @@ def chat_updates(
 
 
 @router.post("/{slug}/tickets/{ticket_id}/contact")
-def leave_contact(slug: str, ticket_id: int, body: ContactIn, request: Request, db: Session = Depends(get_db)):
+def leave_contact(
+    slug: str, ticket_id: int, body: ContactIn, request: Request, lang: str | None = None, db: Session = Depends(get_db)
+):
     """A website visitor whose question went to the team leaves an email or phone number."""
     _rate_limit(request)
     org = _org(db, slug)
+    lang = _lang(org, lang)
     try:
         t = tickets.add_contact(db, org, ticket_id, body.key, body.name, body.contact, body.answers)
     except LookupError as e:
         raise HTTPException(404, "Ticket not found.") from e
     except tickets.TicketError as e:
-        raise HTTPException(400, str(e)) from e
+        raise HTTPException(400, i18n.error(lang, str(e))) from e
     if t.chat_id and (chat := db.get(Chat, t.chat_id)):
         chat.visitor_name, chat.visitor_contact = t.contact_name, t.contact
         db.commit()

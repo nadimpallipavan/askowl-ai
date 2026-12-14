@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from app.core import config
-from app.services import email, embeddings, llm, semantic
+from app.services import email, embeddings, llm, semantic, translate
 from app.version import VERSION
 
 router = APIRouter(tags=["system"])
@@ -29,4 +29,5 @@ def info():
         "email": email.enabled(),
         "demo_business": config.DEMO_BUSINESS,
         "contact_email": config.CONTACT_EMAIL,
+        "translation": translate.status()["engine"],
     }

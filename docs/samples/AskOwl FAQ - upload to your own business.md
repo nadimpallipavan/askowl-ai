@@ -24,6 +24,9 @@ Yes. The business lists its services, such as a 60-minute cleaning, and its open
 ## Can AskOwl answer the phone?
 Yes. You connect a phone number from Telnyx or Twilio. Callers speak their question and hear the answer, and they can be transferred to your staff. You choose the most minutes per month and the longest call, so the bill never surprises you.
 
+## Does AskOwl speak Spanish?
+Yes. Turn on Spanish in Settings, under Languages. Website visitors who write in Spanish, or whose browser is in Spanish, get the chat in Spanish, and there's an English and Español button. Callers hear "Para español, oprima dos" and the rest of the call is in Spanish. Your documents can stay in English: AskOwl translates the answer on its own server and checks that every price, time and number is unchanged, and the answer says it was translated automatically. Your team sees each Spanish question with an English translation.
+
 ## Is there a phone app?
 Yes. Open the dashboard on your phone and add it to your home screen (on iPhone: Share, then Add to Home Screen). Turn on notifications in My account to get alerts when a customer needs a person, writes in a chat you joined, or books.
 

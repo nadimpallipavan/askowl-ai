@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import CallTurn, Organization, VoiceCall
-from app.services import calls, intake, rag, tickets
+from app.services import calls, i18n, intake, rag, tickets
 
 # After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
 # Any other word ("no signal on my TV") means it's a real question.
@@ -70,9 +70,20 @@ _CLOSING_WORDS = {
     "yes",
 }
 _CLOSING_MUST = {"no", "nope", "nah", "nothing", "goodbye", "bye", "thanks", "thank", "cheers", "done", "all", "good"}
+# Spanish: "no, gracias", "eso es todo", "nada más, adiós", "muchas gracias, muy amable"
+_CLOSING_WORDS_ES = set(
+    "no gracias muchas mil eso es todo nada más mas adiós adios chao hasta luego pronto bueno listo perfecto vale "
+    "está esta bien muy amable sí si por ahora que tenga buen día dia igualmente usted ok okay".split()
+)
+_CLOSING_MUST_ES = {"no", "gracias", "todo", "nada", "adiós", "adios", "chao", "listo"}
 
 
-def is_goodbye(speech: str) -> bool:
+def is_goodbye(speech: str, lang: str = "en") -> bool:
+    if lang == "es":
+        words = re.findall(r"[a-záéíóúüñ]+", speech.lower())
+        return (
+            bool(words) and len(words) <= 12 and set(words) <= _CLOSING_WORDS_ES and bool(set(words) & _CLOSING_MUST_ES)
+        )
     words = re.findall(r"[a-z']+", speech.lower().replace("’", "'"))
     return bool(words) and len(words) <= 12 and set(words) <= _CLOSING_WORDS and bool(set(words) & _CLOSING_MUST)
 
@@ -92,34 +103,50 @@ def _twiml(body: str) -> str:
     return f'<?xml version="1.0" encoding="UTF-8"?><Response>{body}</Response>'
 
 
-def _say(text: str) -> str:
+SPEECH_LANGUAGE = {"en": "en-US", "es": "es-US"}
+
+
+def _say(text: str, lang: str = "en") -> str:
+    if lang == "es":
+        return f'<Say voice={quoteattr(config.VOICE_NAME_ES)} language="es-US">{escape(text)}</Say>'
     return f"<Say voice={quoteattr(config.VOICE_NAME)}>{escape(text)}</Say>"
 
 
-def _gather(org: Organization, prompt: str) -> str:
-    action = f"{config.PUBLIC_BASE_URL.rstrip('/')}/voice/{org.slug}/respond"
-    extra = ""
-    if org.voice_provider == "telnyx":
-        extra = f" transcriptionEngine={quoteattr(config.TELNYX_SPEECH_ENGINE)}"
+def _speech_extra(org: Organization) -> str:
+    return f" transcriptionEngine={quoteattr(config.TELNYX_SPEECH_ENGINE)}" if org.voice_provider == "telnyx" else ""
+
+
+def _gather(org: Organization, prompt: str, lang: str = "en", offer_spanish: bool = False) -> str:
+    action = f"{config.PUBLIC_BASE_URL.rstrip('/')}/voice/{org.slug}/respond" + (
+        f"?lang={lang}" if lang != "en" else ""
+    )
+    inputs = 'input="speech dtmf" numDigits="1"' if offer_spanish else 'input="speech"'
+    spoken = _say(prompt, lang) + (_say(i18n.SPANISH_OFFER, "es") if offer_spanish else "")
     return (
-        f'<Gather input="speech" action={quoteattr(action)} method="POST" '
-        f'speechTimeout="auto" language="en-US"{extra}>{_say(prompt)}</Gather>'
-        + _say("I didn't hear anything. Please call back any time. Goodbye.")
+        f'<Gather {inputs} action={quoteattr(action)} method="POST" '
+        f'speechTimeout="auto" language="{SPEECH_LANGUAGE[lang]}"{_speech_extra(org)}>{spoken}</Gather>'
+        + _say(i18n.t(lang, "call_no_input"), lang)
     )
 
 
-def _transfer_or_hang_up(org: Organization, message: str) -> str:
+def _transfer_or_hang_up(org: Organization, message: str, lang: str = "en") -> str:
     if org.handoff_number:
-        return _twiml(_say(message) + f"<Dial>{escape(org.handoff_number)}</Dial>")
-    return _twiml(_say(message + " Please call back later. Goodbye.") + "<Hangup/>")
+        return _twiml(_say(message, lang) + f"<Dial>{escape(org.handoff_number)}</Dial>")
+    return _twiml(_say(message + i18n.t(lang, "call_later"), lang) + "<Hangup/>")
 
 
-def default_greeting(name: str) -> str:
-    return f"Hi, thanks for calling {name}. I'm the virtual assistant. How can I help you today?"
+def default_greeting(name: str, lang: str = "en") -> str:
+    return i18n.t(lang, "call_greeting", name=name)
 
 
-def greeting(org: Organization) -> str:
-    return org.greeting or default_greeting(org.name)
+def greeting(org: Organization, lang: str = "en") -> str:
+    if org.greeting:
+        return i18n.business_text(org.greeting, lang)
+    return default_greeting(org.name, lang)
+
+
+def spanish_on(org: Organization) -> bool:
+    return "es" in i18n.org_languages(org)
 
 
 # ---------------------------------------------------------------- minutes counter
@@ -223,13 +250,13 @@ def incoming(db: Session, org: Organization, call_id: str = "", caller: str = ""
         db.commit()
     call = _find_call(db, org, call_id) if call_id else None
     if over:
-        msg = f"Thanks for calling {org.name}. Our assistant is not available right now."
+        msg = i18n.t("en", "call_unavailable", name=org.name)
         _log(db, call, "event", "This month's phone minutes were used up, so the assistant didn't answer.")
         _log_end(db, org, call, msg)
         return _transfer_or_hang_up(org, msg)
     if call and not _has_turns(db, call):
-        _log(db, call, "assistant", greeting(org))
-    return _twiml(_gather(org, greeting(org)))
+        _log(db, call, "assistant", greeting(org) + (f" {i18n.SPANISH_OFFER}" if spanish_on(org) else ""))
+    return _twiml(_gather(org, greeting(org), offer_spanish=spanish_on(org)))
 
 
 def _log(db: Session, call: VoiceCall | None, speaker: str, text: str, ticket_id=None) -> None:
@@ -253,68 +280,92 @@ def _log_end(db: Session, org: Organization, call: VoiceCall | None, said: str) 
         _log(db, call, "event", f"Transferred to {org.handoff_number}.")
 
 
-def respond(db: Session, org: Organization, speech: str, caller: str = "", call_id: str = "") -> str:
+def _call_lang(org: Organization, call: VoiceCall | None, requested: str = "") -> str:
+    """The call's language: Spanish once the caller pressed 2 (kept on the call, and in the reply links)."""
+    lang = (call.lang if call else "") or requested or "en"
+    return lang if lang in i18n.org_languages(org) else "en"
+
+
+def respond(
+    db: Session, org: Organization, speech: str, caller: str = "", call_id: str = "", digits: str = "", lang: str = ""
+) -> str:
     call = _find_call(db, org, call_id)
+    if digits.strip() == "2" and spanish_on(org):  # "Para español, oprima dos"
+        if call:
+            call.lang = "es"
+            db.commit()
+        _log(db, call, "event", "The caller chose Spanish.")
+        _log(db, call, "assistant", greeting(org, "es"))
+        return _twiml(_gather(org, greeting(org, "es"), "es"))
+    lang = _call_lang(org, call, lang)
     if call and org.voice_max_call_minutes:
         if _now() - call.started_at > timedelta(minutes=org.voice_max_call_minutes):
             _log(db, call, "event", f"The call reached its {org.voice_max_call_minutes}-minute limit.")
-            msg = "We've reached the time limit for this call."
-            _log_end(db, org, call, msg if org.handoff_number else msg + " Please call back later. Goodbye.")
-            return _transfer_or_hang_up(org, msg)
+            msg = i18n.t(lang, "call_time_limit")
+            _log_end(db, org, call, msg if org.handoff_number else msg + i18n.t(lang, "call_later"))
+            return _transfer_or_hang_up(org, msg, lang)
 
     speech = (speech or "").strip()
     if not speech:
         _log(db, call, "event", "The caller didn't say anything the phone line could hear.")
-        _log(db, call, "assistant", "Sorry, I didn't catch that. Could you say it again?")
-        return _twiml(_gather(org, "Sorry, I didn't catch that. Could you say it again?"))
-    if is_goodbye(speech):
+        _log(db, call, "assistant", i18n.t(lang, "call_again"))
+        return _twiml(_gather(org, i18n.t(lang, "call_again"), lang))
+    if is_goodbye(speech, lang):
         _log(db, call, "caller", speech)
-        _log(db, call, "assistant", "Thanks for calling. Have a great day. Goodbye.")
-        return _twiml(_say("Thanks for calling. Have a great day. Goodbye.") + "<Hangup/>")
+        _log(db, call, "assistant", i18n.t(lang, "call_bye"))
+        return _twiml(_say(i18n.t(lang, "call_bye"), lang) + "<Hangup/>")
 
     if call:
         call.turns += 1
-    answer = rag.answer(db, org, speech)
+    answer = rag.answer(db, org, speech, lang)
     ticket = tickets.create(db, org, answer, channel="voice", caller=caller, call_id=call_id)  # commits
     _log(db, call, "caller", speech, ticket.id)
+    said = answer.answer
+    if answer.translated:  # spoken answers don't read out the "translated automatically" note
+        said = said.rsplit("\n\n", 1)[0]
 
     if answer.handoff:
         qs = intake.questions(org, "phone")
         if qs:  # ask the business's questions first, so the team has what they need
             n = len(qs)
-            how_many = "one quick question" if n == 1 else f"{n} quick questions"
-            intro = f"{answer.answer} Before I pass this on, I have {how_many}."
+            how_many = i18n.t(lang, "call_intake_one") if n == 1 else i18n.t(lang, "call_intake_many", n=n)
+            intro = i18n.t(lang, "call_intake_intro", lead=said, how_many=how_many)
             _log(db, call, "assistant", intro, ticket.id)
-            _log(db, call, "assistant", intake.spoken(qs[0]))
-            return _twiml(_say(intro) + _intake_gather(org, ticket.id, 0, qs[0], call))
-        return _handoff_end(db, org, call, ticket.id, answer.answer)
-    _log(db, call, "assistant", answer.answer, ticket.id)
-    _log(db, call, "assistant", "Is there anything else I can help you with?")
-    return _twiml(_say(answer.answer) + _gather(org, "Is there anything else I can help you with?"))
+            _log(db, call, "assistant", intake.spoken(qs[0], lang))
+            return _twiml(_say(intro, lang) + _intake_gather(org, ticket.id, 0, qs[0], call, lang=lang))
+        return _handoff_end(db, org, call, ticket.id, said, lang)
+    _log(db, call, "assistant", said, ticket.id)
+    _log(db, call, "assistant", i18n.t(lang, "call_more"))
+    return _twiml(_say(said, lang) + _gather(org, i18n.t(lang, "call_more"), lang))
 
 
-def _handoff_end(db: Session, org: Organization, call: VoiceCall | None, ticket_id: int, lead: str) -> str:
+def _handoff_end(
+    db: Session, org: Organization, call: VoiceCall | None, ticket_id: int, lead: str, lang: str = "en"
+) -> str:
     """Transfer to the team, or tell the caller they'll be called back."""
     if org.handoff_number:
-        said = f"{lead} Your ticket number is {ticket_id}.".strip()
+        said = i18n.t(lang, "call_ticket_transfer", lead=lead, id=ticket_id).strip()
         _log_end(db, org, call, said)
-        return _twiml(_say(said) + f"<Dial>{escape(org.handoff_number)}</Dial>")
-    said = f"{lead} Our team will call you back shortly. Your ticket number is {ticket_id}. Goodbye.".strip()
+        return _twiml(_say(said, lang) + f"<Dial>{escape(org.handoff_number)}</Dial>")
+    said = i18n.t(lang, "call_ticket_callback", lead=lead, id=ticket_id).strip()
     _log(db, call, "assistant", said, ticket_id)
-    return _twiml(_say(said) + "<Hangup/>")
+    return _twiml(_say(said, lang) + "<Hangup/>")
 
 
-def _intake_gather(org: Organization, ticket_id: int, index: int, q: dict, call, retry: bool = False) -> str:
+def _intake_gather(
+    org: Organization, ticket_id: int, index: int, q: dict, call, retry: bool = False, lang: str = "en"
+) -> str:
     key = tickets.contact_key(ticket_id)
     action = (
         f"{config.PUBLIC_BASE_URL.rstrip('/')}/voice/{org.slug}/intake"
         f"?t={ticket_id}&amp;k={key}&amp;i={index}{'&amp;r=1' if retry else ''}"
+        + (f"&amp;lang={lang}" if lang != "en" else "")
     )
-    extra = f" transcriptionEngine={quoteattr(config.TELNYX_SPEECH_ENGINE)}" if org.voice_provider == "telnyx" else ""
-    prompt = intake.spoken(q)
+    prompt = intake.spoken(q, lang)
     return (
-        f'<Gather input="speech" action="{action}" method="POST" speechTimeout="auto" language="en-US"{extra}>'
-        f"{_say(prompt)}</Gather>"
+        f'<Gather input="speech" action="{action}" method="POST" speechTimeout="auto" '
+        f'language="{SPEECH_LANGUAGE[lang]}"{_speech_extra(org)}>'
+        f"{_say(prompt, lang)}</Gather>"
         + f'<Redirect method="POST">{action}</Redirect>'  # carriers skip the Gather action when nothing is said
     )
 
@@ -328,6 +379,7 @@ def intake_answer(
     speech: str,
     call_id: str = "",
     retry: bool = False,
+    lang: str = "",
 ) -> str:
     """The caller answered (or didn't answer) intake question number `index`."""
     import hmac
@@ -344,30 +396,33 @@ def intake_answer(
         return unknown_line()
     qs = intake.questions(org, "phone")
     call = _find_call(db, org, call_id)
+    lang = _call_lang(org, call, lang)
     if i >= len(qs):
-        return _handoff_end(db, org, call, tid, "Thank you.")
+        return _handoff_end(db, org, call, tid, i18n.t(lang, "call_thanks"), lang)
     q, said = qs[i], (speech or "").strip()
     if said:
         _log(db, call, "caller", said)
-        a = intake.match_choice(q, said) if q["kind"] == "choice" else said[:1000]
+        a = intake.match_choice(q, said, lang) if q["kind"] == "choice" else said[:1000]
         items = json.loads(t.intake or "[]")
         items.append({"q": q["label"], "a": a})
         t.intake = json.dumps(items)
         db.commit()
     elif q["required"] and not retry:  # ask a required question once more
         _log(db, call, "event", "No answer heard.")
-        return _twiml(_say("Sorry, I didn't catch that.") + _intake_gather(org, tid, i, q, call, retry=True))
+        return _twiml(
+            _say(i18n.t(lang, "call_intake_missed"), lang) + _intake_gather(org, tid, i, q, call, retry=True, lang=lang)
+        )
     else:
         _log(db, call, "event", f"No answer to: {q['label']}")
     if i + 1 < len(qs):
         nxt = qs[i + 1]
-        _log(db, call, "assistant", intake.spoken(nxt))
-        return _twiml(_intake_gather(org, tid, i + 1, nxt, call))
+        _log(db, call, "assistant", intake.spoken(nxt, lang))
+        return _twiml(_intake_gather(org, tid, i + 1, nxt, call, lang=lang))
     if t.intake and t.intake != "[]":
         from app.services.tickets import _webhook
 
         _webhook(db, t, "handoff.updated", "contact")  # the team's systems get the answers
-    return _handoff_end(db, org, call, tid, "Thank you, I've noted that.")
+    return _handoff_end(db, org, call, tid, i18n.t(lang, "call_noted"), lang)
 
 
 def status(db: Session, org: Organization, call_id: str, call_status: str, duration: str = "") -> None:

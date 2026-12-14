@@ -35,6 +35,9 @@ def create(
         confidence=answer.confidence,
         status="handoff" if answer.handoff else "ai_resolved",
         sources=json.dumps(answer.sources),
+        lang=answer.lang,
+        question_en=answer.question_en,
+        answer_en=answer.answer_en,
     )
     db.add(t)
     db.commit()
@@ -180,6 +183,9 @@ def to_dict(t: Ticket, db: Session | None = None, names: dict[int, str] | None =
         "chat_id": t.chat_id,
         "call_id": t.call_id,
         "intake": json.loads(t.intake or "[]"),
+        "lang": t.lang or "en",
+        "question_en": t.question_en,
+        "answer_en": t.answer_en,
     }
 
 

@@ -106,21 +106,24 @@ def send_booking_emails(appointment_id: int) -> int:
             when = booking.when_text(a, org)
             tz_name = org.timezone or "America/New_York"
             if booking.is_email(a.customer_contact):
-                subject = f"Booked: {a.service_name} at {org.name}, {when}"
-                text = (
-                    f"Hi {a.customer_name},\n\nYour booking is confirmed.\n\n{a.service_name}\n{when} ({tz_name})\n"
-                    f"{org.name}\n\nTo change or cancel, reply to this email or call {org.name}.\n"
-                )
+                from app.services import i18n
+
+                lang = a.lang or "en"  # the customer's language; the team's alert below stays in English
+                c_when, svc = booking.when_text(a, org, lang), i18n.business_text(a.service_name, lang)
+                v = {"service": svc, "business": org.name, "when": c_when, "name": a.customer_name, "tz": tz_name}
+                subject = i18n.t(lang, "email_subject", **v)
+                text = i18n.t(lang, "email_text", **v)
+                ev = {k: escape(str(x)) for k, x in v.items()}
                 html = email.button_message(
-                    heading=f"You're booked at {org.name}",
+                    heading=i18n.t(lang, "email_heading", **v),
                     lines=[
-                        f"Hi {escape(a.customer_name)}, your booking is confirmed.",
-                        f"<b>{escape(a.service_name)}</b><br>{escape(when)} ({escape(tz_name)})",
-                        f"To change or cancel, reply to this email or call {escape(org.name)}.",
+                        i18n.t(lang, "email_hi", **ev),
+                        f"<b>{ev['service']}</b><br>{ev['when']} ({ev['tz']})",
+                        i18n.t(lang, "email_change", **ev),
                     ],
-                    button=f"Visit {org.name}",
+                    button=i18n.t(lang, "email_button", **v),
                     link=config.PUBLIC_BASE_URL,
-                    footer=f"You booked through the {org.name} assistant.",
+                    footer=i18n.t(lang, "email_footer", **v),
                 )
                 try:
                     email.send(a.customer_contact, subject, text, html)

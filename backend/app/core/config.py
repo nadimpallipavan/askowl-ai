@@ -90,6 +90,9 @@ MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "15"))
 # Each server process needs about 430 MB of memory for the two models. "off": keyword search only.
 SEMANTIC_SEARCH = os.getenv("SEMANTIC_SEARCH", "on").strip().lower()
 MODELS_DIR = Path(os.getenv("MODELS_DIR", str(BASE_DIR / "data" / "models")))
+# Spanish: translation on this server (OPUS-MT, ONNX). "off" turns it off.
+TRANSLATION = os.getenv("TRANSLATION", "on").strip().lower()
+TRANSLATION_THREADS = int(os.getenv("TRANSLATION_THREADS", "2"))
 SEMANTIC_EMBED_MODEL = os.getenv("SEMANTIC_EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 SEMANTIC_RERANK_MODEL = os.getenv("SEMANTIC_RERANK_MODEL", "Xenova/ms-marco-MiniLM-L-6-v2")
 # Checker score needed to answer from a section found by meaning. Chosen on 87 test questions as the
@@ -152,6 +155,7 @@ VOICE_COST_PER_MINUTE = {
     "telnyx": float(os.getenv("TELNYX_COST_PER_MINUTE", "0.015")),
 }
 VOICE_NAME = os.getenv("VOICE_NAME", "Polly.Joanna")  # text-to-speech voice, both carriers
+VOICE_NAME_ES = os.getenv("VOICE_NAME_ES", "Polly.Lupe")  # Spanish (US) voice
 TELNYX_SPEECH_ENGINE = os.getenv("TELNYX_SPEECH_ENGINE", "Deepgram")  # Google, Telnyx, Deepgram, ...
 
 AI_COST_PER_MINUTE = float(os.getenv("AI_COST_PER_MINUTE", "0.08"))  # telephony + speech + LLM

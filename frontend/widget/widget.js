@@ -16,6 +16,51 @@
   document.body.appendChild(host);
   var root = host.attachShadow({ mode: "open" });
 
+  // ---------- words, in English and Spanish ----------
+  var WORDS = {
+    en: {
+      title: "Chat with us", book: "Book a time", ask: "Type your question…", askLabel: "Your question", send: "Send",
+      foot: "AI assistant · answers from this business's own information", footHuman: "You're chatting with a person",
+      here: "{name} from the team is here", someone: "Someone", messageTo: "Message {name}…", theTeam: "the team",
+      hi: "Hi! How can I help?", open: "Open chat", close: "Close", other: "Español", otherLabel: "Cambiar a español",
+      leave: "Leave your email or phone and the team will get back to you.", yourNameOpt: "Your name (optional)",
+      yourName: "Your name", contact: "Email or phone", sendDetails: "Send my details", choose: "Choose…",
+      needContact: "Please enter an email or phone number.", needName: "Please enter your name.", answer: "Please answer: ",
+      failed: "Sorry, that didn't work.", offline: "Sorry, I can't connect right now.", offlineAsk: "Sorry, I can't connect right now. Please try again.",
+      wrong: "Sorry, something went wrong.", thanks: "Thanks{name}! We'll contact you at {contact}. Reference #{id}",
+      followUp: "A team member will follow up. Reference #{id}", canJoin: "If someone from the team is available, they can join this chat.",
+      back: "Back", loading: "Loading…", noBooking: "Online booking isn't available right now.", what: "What would you like to book?",
+      finding: "Finding free times…", free: "{n} free", later: "Later dates", pickDay: "{service}: pick a day", noTimes: ". No free times this week.",
+      pickTime: "{day}: pick a time", bookIt: "Book {day}, {time}", summary: "{service}, {day} at {time}", min: "min",
+      booked: "You're booked: {service}, {when}.", emailed: " A confirmation is on its way to your email.",
+    },
+    es: {
+      title: "Chatee con nosotros", book: "Hacer una cita", ask: "Escriba su pregunta…", askLabel: "Su pregunta", send: "Enviar",
+      foot: "Asistente con IA · responde con la información de este negocio", footHuman: "Está chateando con una persona",
+      here: "{name} del equipo está aquí", someone: "Alguien", messageTo: "Mensaje para {name}…", theTeam: "el equipo",
+      hi: "¡Hola! ¿En qué le puedo ayudar?", open: "Abrir el chat", close: "Cerrar", other: "English", otherLabel: "Switch to English",
+      leave: "Deje su correo o teléfono y el equipo se comunicará con usted.", yourNameOpt: "Su nombre (opcional)",
+      yourName: "Su nombre", contact: "Correo o teléfono", sendDetails: "Enviar mis datos", choose: "Elija…",
+      needContact: "Escriba un correo o un número de teléfono.", needName: "Escriba su nombre.", answer: "Por favor responda: ",
+      failed: "Lo sentimos, no funcionó.", offline: "Lo sentimos, no me puedo conectar ahora.", offlineAsk: "Lo sentimos, no me puedo conectar ahora. Inténtelo de nuevo.",
+      wrong: "Lo sentimos, algo salió mal.", thanks: "¡Gracias{name}! Le contactaremos en {contact}. Referencia #{id}",
+      followUp: "Alguien del equipo le dará seguimiento. Referencia #{id}", canJoin: "Si alguien del equipo está disponible, puede unirse a este chat.",
+      back: "Atrás", loading: "Cargando…", noBooking: "Las citas en línea no están disponibles ahora.", what: "¿Qué le gustaría reservar?",
+      finding: "Buscando horarios libres…", free: "{n} libres", later: "Más fechas", pickDay: "{service}: elija un día", noTimes: ". No hay horarios libres esta semana.",
+      pickTime: "{day}: elija una hora", bookIt: "Reservar {day}, {time}", summary: "{service}, {day} a las {time}", min: "min",
+      booked: "Su cita está confirmada: {service}, {when}.", emailed: " Le enviamos la confirmación por correo.",
+    },
+  };
+  var langKey = "askowl-lang-" + slug, lang = "en", langs = ["en"];
+  try { lang = localStorage.getItem(langKey) || ""; } catch (e) { lang = ""; }
+  if (!lang) lang = /^es\b/i.test(navigator.language || "") ? "es" : "en";
+  function T(key, vars) {
+    var text = (WORDS[lang] || WORDS.en)[key] || WORDS.en[key] || key;
+    Object.keys(vars || {}).forEach(function (k) { text = text.split("{" + k + "}").join(vars[k]); });
+    return text;
+  }
+  function q(sep) { return (sep || "?") + "lang=" + lang; }
+
   root.innerHTML =
     '<style>' +
     '*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
@@ -55,9 +100,11 @@
     '.unread.on{display:block}' +
     '.status{font-size:12px;font-weight:400;opacity:.9;display:block}' +
     '.bookbtn{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto;margin-right:8px}' +
+    '.langbtn{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;cursor:pointer;margin-right:6px}' +
+    '.bookbtn+.langbtn{margin-left:0}.head>span+.langbtn{margin-left:auto}' +
     '</style>' +
     '<div class="panel" role="dialog" aria-label="Chat">' +
-    '  <div class="head"><span><span class="title">Chat with us</span><span class="status"></span></span><button class="bookbtn" type="button" hidden>Book a time</button><button class="x" aria-label="Close">×</button></div>' +
+    '  <div class="head"><span><span class="title">Chat with us</span><span class="status"></span></span><button class="bookbtn" type="button" hidden>Book a time</button><button class="langbtn" type="button" hidden></button><button class="x" aria-label="Close">×</button></div>' +
     '  <div class="msgs" aria-live="polite"></div>' +
     '  <form class="ask"><input placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button></form>' +
     '  <div class="foot">AI assistant · answers from this business\'s own information</div>' +
@@ -65,7 +112,20 @@
     '<button class="btn" aria-label="Open chat">💬<span class="unread" aria-hidden="true"></span></button>';
 
   var $ = function (s) { return root.querySelector(s); };
-  var panel = $(".panel"), msgs = $(".msgs"), input = $("input"), color = "#4f46e5", greeted = false;
+  var panel = $(".panel"), msgs = $(".msgs"), input = $("input"), color = "#4f46e5", greeted = false, greetingEl = null;
+
+  function words() {  // the fixed words on screen, in the current language
+    root.host.lang = lang;
+    $(".bookbtn").textContent = T("book");
+    $(".send").textContent = T("send");
+    $(".x").setAttribute("aria-label", T("close"));
+    $(".btn").setAttribute("aria-label", T("open"));
+    input.setAttribute("aria-label", T("askLabel"));
+    $(".langbtn").textContent = T("other");
+    $(".langbtn").setAttribute("aria-label", T("otherLabel"));
+    $(".langbtn").setAttribute("lang", lang === "es" ? "en" : "es");
+    setStatus(chatStatus, agentName);
+  }
 
   function add(text, who, name) {
     var d = document.createElement("div");
@@ -80,17 +140,17 @@
 
   // ---------- live chat: one conversation per visitor, kept while they browse the site ----------
   // The team can join from the dashboard; the widget checks for their replies every few seconds.
-  var storeKey = "askowl-chat-" + slug, chat = null, shown = {}, pollTimer = null, chatStatus = "ai";
+  var storeKey = "askowl-chat-" + slug, chat = null, shown = {}, pollTimer = null, chatStatus = "ai", agentName = "";
   try { chat = JSON.parse(sessionStorage.getItem(storeKey) || "null"); } catch (e) { chat = null; }
   function saveChat() { try { chat ? sessionStorage.setItem(storeKey, JSON.stringify(chat)) : sessionStorage.removeItem(storeKey); } catch (e) {} }
   function markShown(id) { if (id) { shown[id] = 1; if (id > chat.last) chat.last = id; saveChat(); } }
 
   function setStatus(status, agent) {
-    chatStatus = status;
+    chatStatus = status; agentName = agent || "";
     var s = $(".status");
-    s.textContent = status === "human" ? (agent || "Someone") + " from the team is here" : "";
-    input.placeholder = status === "human" ? "Message " + (agent || "the team") + "…" : "Type your question…";
-    $(".foot").textContent = status === "human" ? "You're chatting with a person" : "AI assistant · answers from this business's own information";
+    s.textContent = status === "human" ? T("here", { name: agent || T("someone") }) : "";
+    input.placeholder = status === "human" ? T("messageTo", { name: agent || T("theTeam") }) : T("ask");
+    $(".foot").textContent = status === "human" ? T("footHuman") : T("foot");
   }
 
   function render(m) {
@@ -121,19 +181,36 @@
     pollTimer = setTimeout(function () { poll(false); }, panel.classList.contains("open") ? 3000 : 10000);
   }
 
-  fetch(api + "/api/public/" + encodeURIComponent(slug) + "/config")
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (cfg) {
-      if (!cfg) return;
-      color = cfg.color || color;
-      $(".btn").style.background = color;
-      $(".head").style.background = color;
-      $(".send").style.color = color;
-      $(".title").textContent = cfg.name;
-      panel.dataset.greeting = cfg.greeting;
-      intakeQs = cfg.intake || [];
-      if (cfg.booking) { $(".bookbtn").hidden = false; $(".bookbtn").onclick = function () { startBooking(); }; }
-    });
+  function loadConfig() {
+    return fetch(api + "/api/public/" + encodeURIComponent(slug) + "/config" + q())
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (cfg) {
+        if (!cfg) return;
+        color = cfg.color || color;
+        langs = cfg.languages || ["en"];
+        lang = cfg.lang || "en";  // the business may not offer the language the browser asked for
+        $(".btn").style.background = color;
+        $(".head").style.background = color;
+        $(".send").style.color = color;
+        $(".title").textContent = cfg.name;
+        panel.dataset.greeting = cfg.greeting;
+        if (greetingEl && greetingEl.parentNode) greetingEl.textContent = cfg.greeting;
+        intakeQs = cfg.intake || [];
+        $(".langbtn").hidden = langs.length < 2;
+        if (cfg.booking) { $(".bookbtn").hidden = false; $(".bookbtn").onclick = function () { startBooking(); }; }
+        words();
+      });
+  }
+  function setLang(next, remember) {
+    if (next === lang || langs.indexOf(next) < 0) return;
+    lang = next;
+    if (remember) { try { localStorage.setItem(langKey, lang); } catch (e) {} }
+    words();
+    loadConfig();
+  }
+  $(".langbtn").onclick = function () { setLang(lang === "es" ? "en" : "es", true); input.focus(); };
+  words();
+  loadConfig();
   $(".btn").style.background = color;
   $(".head").style.background = color;
 
@@ -142,7 +219,7 @@
     $(".unread").classList.remove("on");
     if (panel.classList.contains("open")) {
       if (!greeted) {
-        add(panel.dataset.greeting || "Hi! How can I help?", "bot"); greeted = true;
+        greetingEl = add(panel.dataset.greeting || T("hi"), "bot"); greeted = true;
         if (chat) poll(true);  // came back to the site in the same tab: show the conversation so far
       }
       input.focus();
@@ -161,12 +238,13 @@
 
   function intakeField(q) {
     var label = el("label", null, q.label + (q.required ? " *" : ""));
+    label.dataset.label = q.label;
     var input;
     if (q.kind === "long") { input = document.createElement("textarea"); input.maxLength = 1000; }
     else if (q.kind === "choice") {
       input = document.createElement("select");
-      input.appendChild(new Option("Choose…", ""));
-      (q.options || []).forEach(function (o) { input.appendChild(new Option(o, o)); });
+      input.appendChild(new Option(T("choose"), ""));
+      (q.options || []).forEach(function (o, i) { input.appendChild(new Option((q.option_labels || [])[i] || o, o)); });
     } else {
       input = document.createElement("input"); input.maxLength = 300;
       input.type = q.kind === "email" ? "email" : q.kind === "phone" ? "tel" : "text";
@@ -184,35 +262,36 @@
     f.className = "cform";
     f.setAttribute("novalidate", "");
     f.innerHTML =
-      '<p>Leave your email or phone and the team will get back to you.</p>' +
-      '<input name="name" placeholder="Your name (optional)" maxlength="100" autocomplete="name" aria-label="Your name">' +
-      '<input name="contact" placeholder="Email or phone" maxlength="200" autocomplete="email" aria-label="Email or phone">';
+      '<p></p><input name="name" maxlength="100" autocomplete="name"><input name="contact" maxlength="200" autocomplete="email">';
+    f.querySelector("p").textContent = T("leave");
+    f.elements.name.placeholder = T("yourNameOpt"); f.elements.name.setAttribute("aria-label", T("yourName"));
+    f.elements.contact.placeholder = T("contact"); f.elements.contact.setAttribute("aria-label", T("contact"));
     intakeQs.forEach(function (q) { f.appendChild(intakeField(q)); });
     f.appendChild(el("div", "cerr")).setAttribute("aria-live", "polite");
-    var send = el("button", null, "Send my details"); send.type = "submit"; f.appendChild(send);
+    var send = el("button", null, T("sendDetails")); send.type = "submit"; f.appendChild(send);
     f.querySelector("button").style.background = color;
     f.onsubmit = function (e) {
       e.preventDefault();
       var name = f.elements.name.value.trim(), contact = f.elements.contact.value.trim(), err = f.querySelector(".cerr");
-      if (contact.length < 3) { err.textContent = "Please enter an email or phone number."; return; }
+      if (contact.length < 3) { err.textContent = T("needContact"); return; }
       var answers = {}, missing = null;
       f.querySelectorAll("[data-q]").forEach(function (i) {
         var v = i.value.trim(); if (v) answers[i.dataset.q] = v; else if (i.required && !missing) missing = i;
       });
-      if (missing) { err.textContent = "Please answer: " + missing.parentNode.firstChild.textContent.replace(/ \*$/, ""); missing.focus(); return; }
+      if (missing) { err.textContent = T("answer") + missing.parentNode.dataset.label; missing.focus(); return; }
       f.querySelector("button").disabled = true;
-      fetch(api + "/api/public/" + encodeURIComponent(slug) + "/tickets/" + ticketId + "/contact", {
+      fetch(api + "/api/public/" + encodeURIComponent(slug) + "/tickets/" + ticketId + "/contact" + q(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: key, name: name, contact: contact, answers: answers }),
       })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {
-          if (!res.ok) { err.textContent = res.j.detail || "Sorry, that didn't work."; f.querySelector("button").disabled = false; return; }
+          if (!res.ok) { err.textContent = res.j.detail || T("failed"); f.querySelector("button").disabled = false; return; }
           f.remove();
-          add("Thanks" + (name ? ", " + name : "") + "! We'll contact you at " + contact + ". Reference #" + ticketId, "note");
+          add(T("thanks", { name: name ? ", " + name : "", contact: contact, id: ticketId }), "note");
         })
-        .catch(function () { err.textContent = "Sorry, I can't connect right now."; f.querySelector("button").disabled = false; });
+        .catch(function () { err.textContent = T("offline"); f.querySelector("button").disabled = false; });
     };
     msgs.appendChild(f);
     msgs.scrollTop = msgs.scrollHeight;
@@ -232,7 +311,7 @@
       nodes.forEach(function (n) { card.appendChild(n); });
       msgs.scrollTop = msgs.scrollHeight;
     }
-    function back(fn) { var b = el("button", "back", "Back"); b.type = "button"; b.onclick = fn; return b; }
+    function back(fn) { var b = el("button", "back", T("back")); b.type = "button"; b.onclick = fn; return b; }
     function opt(label, small, fn) {
       var b = el("button", "opt"); b.type = "button";
       b.appendChild(document.createTextNode(label));
@@ -241,67 +320,67 @@
     }
 
     function services() {
-      show([el("p", null, "Loading…")]);
-      getJSON(base() + "/booking").then(function (res) {
-        if (!res.ok || !res.j.enabled) { show([el("p", null, "Online booking isn't available right now.")]); return; }
+      show([el("p", null, T("loading"))]);
+      getJSON(base() + "/booking" + q()).then(function (res) {
+        if (!res.ok || !res.j.enabled) { show([el("p", null, T("noBooking"))]); return; }
         state.tz = res.j.timezone; state.today = res.j.today;
         var row = el("div", "opts");
         res.j.services.forEach(function (s) {
-          row.appendChild(opt(s.name, s.duration_minutes + " min" + (s.price ? ", " + s.price : ""), function () { state.service = s; days(state.today); }));
+          row.appendChild(opt(s.name, s.duration_minutes + " " + T("min") + (s.price ? ", " + s.price : ""), function () { state.service = s; days(state.today); }));
         });
-        show([el("p", null, "What would you like to book?"), row]);
-      }).catch(function () { show([el("p", null, "Sorry, I can't connect right now.")]); });
+        show([el("p", null, T("what")), row]);
+      }).catch(function () { show([el("p", null, T("offline"))]); });
     }
 
     function days(start) {
-      show([el("p", null, "Finding free times…")]);
-      getJSON(base() + "/slots?service_id=" + state.service.id + "&start=" + start + "&days=7").then(function (res) {
-        if (!res.ok) { show([el("p", null, res.j.detail || "Booking isn't available."), back(services)]); return; }
+      show([el("p", null, T("finding"))]);
+      getJSON(base() + "/slots?service_id=" + state.service.id + "&start=" + start + "&days=7" + q("&")).then(function (res) {
+        if (!res.ok) { show([el("p", null, res.j.detail || T("noBooking")), back(services)]); return; }
         state.week = res.j;
         var row = el("div", "opts"), any = false;
         res.j.forEach(function (d) {
           if (!d.slots.length) return;
           any = true;
-          row.appendChild(opt(d.label, d.slots.length + " free", function () { times(d); }));
+          row.appendChild(opt(d.label, T("free", { n: d.slots.length }), function () { times(d); }));
         });
         var last = res.j[res.j.length - 1].date, next = new Date(last + "T12:00:00");
         next.setDate(next.getDate() + 1);
-        var later = opt("Later dates", null, function () { days(next.toISOString().slice(0, 10)); });
-        show([back(services), el("p", null, state.service.name + ": pick a day" + (any ? "" : ". No free times this week.")), row, later]);
-      }).catch(function () { show([el("p", null, "Sorry, I can't connect right now."), back(services)]); });
+        var later = opt(T("later"), null, function () { days(next.toISOString().slice(0, 10)); });
+        show([back(services), el("p", null, T("pickDay", { service: state.service.name }) + (any ? "" : T("noTimes"))), row, later]);
+      }).catch(function () { show([el("p", null, T("offline")), back(services)]); });
     }
 
     function times(day) {
       var row = el("div", "opts");
       day.slots.forEach(function (t) { row.appendChild(opt(t.label, null, function () { state.slot = t; state.day = day; details(); })); });
-      show([back(function () { days(state.week[0].date); }), el("p", null, day.label + ": pick a time"), row]);
+      show([back(function () { days(state.week[0].date); }), el("p", null, T("pickTime", { day: day.label })), row]);
     }
 
     function details() {
       var f = el("form"); f.setAttribute("novalidate", "");
       f.style.cssText = "display:flex;flex-direction:column;gap:6px;border:0";
-      var name = el("input"); name.placeholder = "Your name"; name.maxLength = 100; name.autocomplete = "name"; name.setAttribute("aria-label", "Your name");
-      var contact = el("input"); contact.placeholder = "Email or phone"; contact.maxLength = 200; contact.autocomplete = "email"; contact.setAttribute("aria-label", "Email or phone");
+      var name = el("input"); name.placeholder = T("yourName"); name.maxLength = 100; name.autocomplete = "name"; name.setAttribute("aria-label", T("yourName"));
+      var contact = el("input"); contact.placeholder = T("contact"); contact.maxLength = 200; contact.autocomplete = "email"; contact.setAttribute("aria-label", T("contact"));
       var err = el("div", "cerr"); err.setAttribute("aria-live", "polite");
-      var go = el("button", "go", "Book " + state.day.label + ", " + state.slot.label); go.type = "submit"; go.style.background = color;
+      var go = el("button", "go", T("bookIt", { day: state.day.label, time: state.slot.label })); go.type = "submit"; go.style.background = color;
       [name, contact, err, go].forEach(function (n) { f.appendChild(n); });
       f.onsubmit = function (e) {
         e.preventDefault();
-        if (!name.value.trim()) { err.textContent = "Please enter your name."; return; }
-        if (contact.value.trim().length < 3) { err.textContent = "Please enter an email or phone number."; return; }
+        if (!name.value.trim()) { err.textContent = T("needName"); return; }
+        if (contact.value.trim().length < 3) { err.textContent = T("needContact"); return; }
         go.disabled = true; err.textContent = "";
         fetch(base() + "/appointments", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ service_id: state.service.id, start: state.slot.start, name: name.value.trim(), contact: contact.value.trim() }),
+          body: JSON.stringify({ service_id: state.service.id, start: state.slot.start, name: name.value.trim(), contact: contact.value.trim(), lang: lang }),
         }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (res) {
-            if (!res.ok) { err.textContent = res.j.detail || "Sorry, that didn't work."; go.disabled = false; return; }
+            if (!res.ok) { err.textContent = res.j.detail || T("failed"); go.disabled = false; return; }
             card.remove();
-            add("You're booked: " + res.j.service + ", " + res.j.when + "." + (res.j.emailed ? " A confirmation is on its way to your email." : ""), "bot");
+            add(T("booked", { service: res.j.service, when: res.j.when }) + (res.j.emailed ? T("emailed") : ""), "bot");
           })
-          .catch(function () { err.textContent = "Sorry, I can't connect right now."; go.disabled = false; });
+          .catch(function () { err.textContent = T("offline"); go.disabled = false; });
       };
-      show([back(function () { times(state.day); }), el("p", null, state.service.name + ", " + state.day.label + " at " + state.slot.label), f]);
+      show([back(function () { times(state.day); }), el("p", null, T("summary", { service: state.service.name, day: state.day.label, time: state.slot.label })), f]);
       name.focus();
     }
 
@@ -310,32 +389,33 @@
 
   $("form.ask").onsubmit = function (e) {
     e.preventDefault();
-    var q = input.value.trim();
-    if (!q) return;
+    var text = input.value.trim();
+    if (!text) return;
     input.value = "";
-    add(q, "me");
+    add(text, "me");
     var typing = chatStatus === "human" ? null : add("…", "bot");
     var headers = { "Content-Type": "application/json" };
     if (chat) headers["X-Chat-Key"] = chat.key;
     fetch(api + "/api/public/" + encodeURIComponent(slug) + "/ask", {
       method: "POST",
       headers: headers,
-      body: JSON.stringify({ question: q, chat_id: chat ? chat.id : null, page: location.href.slice(0, 300) }),
+      body: JSON.stringify({ question: text, chat_id: chat ? chat.id : null, page: location.href.slice(0, 300), lang: lang }),
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         if (res.ok && res.j.chat_key) { chat = { id: res.j.chat_id, key: res.j.chat_key, last: 0 }; shown = {}; saveChat(); }
         if (res.ok) { markShown(res.j.message_id); schedule(); }
+        if (res.ok && res.j.lang && res.j.lang !== lang) setLang(res.j.lang, false);  // they wrote in the other language
         if (res.ok && res.j.human) { if (typing) typing.remove(); return; }  // a person from the team will reply
         if (!typing) typing = add("…", "bot");
-        typing.textContent = res.ok ? res.j.answer : (res.j.detail || "Sorry, something went wrong.");
+        typing.textContent = res.ok ? res.j.answer : (res.j.detail || T("wrong"));
         if (res.ok && res.j.booking) { startBooking(); return; }
         if (res.ok && res.j.handoff) {
           if (res.j.contact_key) askContact(res.j.ticket_id, res.j.contact_key);
-          else add("A team member will follow up. Reference #" + res.j.ticket_id, "note");
-          add("If someone from the team is available, they can join this chat.", "note");
+          else add(T("followUp", { id: res.j.ticket_id }), "note");
+          add(T("canJoin"), "note");
         }
       })
-      .catch(function () { typing.textContent = "Sorry, I can't connect right now. Please try again."; });
+      .catch(function () { if (typing) typing.textContent = T("offlineAsk"); });
   };
 })();

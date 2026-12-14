@@ -243,3 +243,9 @@ details summary { cursor:pointer; font-weight:550; margin-top:8px }
 #ticketTable td:last-child { white-space:nowrap }
 #ticketTable td:last-child .primary, #ticketTable td:last-child .ghost { white-space:nowrap }
 #ticketTable td:nth-child(3) { max-width:220px; overflow-wrap:anywhere }
+
+/* Languages (v0.23) */
+.tag.lang { background:#eef4ff; color:#3538cd; font-size:11px; padding:1px 6px; margin-left:4px; vertical-align:1px }
+ul.tight { margin:8px 0; padding-left:18px } ul.tight li { margin:2px 0 }
+.preview { border:1px solid var(--line, #e4e7ec); border-radius:10px; padding:8px 12px; background:#fafbfc }
+.preview p { margin:4px 0 }

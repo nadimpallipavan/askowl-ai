@@ -86,6 +86,13 @@ _ADDED_COLUMNS = [
     ("voice_calls", "summary", "TEXT NOT NULL DEFAULT ''"),  # v0.21
     ("organizations", "intake_questions", "TEXT NOT NULL DEFAULT '[]'"),  # v0.22
     ("tickets", "intake", "TEXT NOT NULL DEFAULT '[]'"),  # v0.22
+    ("organizations", "languages", "VARCHAR(40) NOT NULL DEFAULT 'en'"),  # v0.23
+    ("tickets", "lang", "VARCHAR(5) NOT NULL DEFAULT 'en'"),
+    ("tickets", "question_en", "TEXT NOT NULL DEFAULT ''"),
+    ("tickets", "answer_en", "TEXT NOT NULL DEFAULT ''"),
+    ("chats", "lang", "VARCHAR(5) NOT NULL DEFAULT 'en'"),
+    ("voice_calls", "lang", "VARCHAR(5) NOT NULL DEFAULT 'en'"),
+    ("appointments", "lang", "VARCHAR(5) NOT NULL DEFAULT 'en'"),
 ]
 
 

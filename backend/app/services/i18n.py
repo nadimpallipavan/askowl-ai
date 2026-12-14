@@ -1,0 +1,201 @@
+"""What customers see and hear, in English and Spanish.
+
+Fixed sentences are written by hand (never machine-translated). Text the business wrote itself
+(greeting, services, intake questions) is translated on the server and cached, see business_text().
+"""
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from app.services import translate
+
+TEXT = {
+    "en": {
+        "handoff": "I'm not completely sure about that one, so I'll pass it to our team so the right person can help.",
+        "human": "Of course. I'll let our team know you'd like to talk to a person.",
+        "empty": "I don't have any information loaded yet, so I'll pass this to our team.",
+        "book_start": "Sure, let's find you a time. Pick a service below.",
+        "chat_greeting": "Hi! I'm the {name} assistant. How can I help?",
+        # phone
+        "call_greeting": "Hi, thanks for calling {name}. I'm the virtual assistant. How can I help you today?",
+        "call_no_input": "I didn't hear anything. Please call back any time. Goodbye.",
+        "call_again": "Sorry, I didn't catch that. Could you say it again?",
+        "call_bye": "Thanks for calling. Have a great day. Goodbye.",
+        "call_more": "Is there anything else I can help you with?",
+        "call_later": " Please call back later. Goodbye.",
+        "call_unavailable": "Thanks for calling {name}. Our assistant is not available right now.",
+        "call_time_limit": "We've reached the time limit for this call.",
+        "call_ticket_transfer": "{lead} Your ticket number is {id}.",
+        "call_ticket_callback": "{lead} Our team will call you back shortly. Your ticket number is {id}. Goodbye.",
+        "call_intake_one": "one quick question",
+        "call_intake_many": "{n} quick questions",
+        "call_intake_intro": "{lead} Before I pass this on, I have {how_many}.",
+        "call_intake_missed": "Sorry, I didn't catch that.",
+        "call_thanks": "Thank you.",
+        "call_noted": "Thank you, I've noted that.",
+        "call_options": "You can say: {options}.",
+        "or": "or",
+        # booking
+        "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        "months": [
+            "January",
+            "February",
+            "March",
+            "April",
+            "May",
+            "June",
+            "July",
+            "August",
+            "September",
+            "October",
+            "November",
+            "December",
+        ],  # fmt: skip
+        "when": "{day}, {month} {date} at {time}",
+        "email_subject": "Booked: {service} at {business}, {when}",
+        "email_heading": "You're booked at {business}",
+        "email_hi": "Hi {name}, your booking is confirmed.",
+        "email_change": "To change or cancel, reply to this email or call {business}.",
+        "email_button": "Visit {business}",
+        "email_footer": "You booked through the {business} assistant.",
+        "email_text": "Hi {name},\n\nYour booking is confirmed.\n\n{service}\n{when} ({tz})\n{business}\n\n"
+        "To change or cancel, reply to this email or call {business}.\n",
+    },
+    "es": {
+        "handoff": "No estoy completamente seguro de eso, así que se lo paso a nuestro equipo para que la persona "
+        "indicada le ayude.",
+        "human": "Claro. Le aviso a nuestro equipo que desea hablar con una persona.",
+        "empty": "Todavía no tengo información cargada, así que le paso esto a nuestro equipo.",
+        "book_start": "Claro, busquemos un horario. Elija un servicio abajo.",
+        "chat_greeting": "¡Hola! Soy el asistente de {name}. ¿En qué le puedo ayudar?",
+        "call_greeting": "Hola, gracias por llamar a {name}. Soy el asistente virtual. ¿En qué le puedo ayudar hoy?",
+        "call_no_input": "No escuché nada. Llámenos cuando quiera. Adiós.",
+        "call_again": "Perdón, no le entendí. ¿Me lo puede repetir?",
+        "call_bye": "Gracias por llamar. Que tenga un buen día. Adiós.",
+        "call_more": "¿Hay algo más en lo que le pueda ayudar?",
+        "call_later": " Por favor, llame más tarde. Adiós.",
+        "call_unavailable": "Gracias por llamar a {name}. Nuestro asistente no está disponible en este momento.",
+        "call_time_limit": "Llegamos al tiempo máximo de esta llamada.",
+        "call_ticket_transfer": "{lead} Su número de caso es {id}.",
+        "call_ticket_callback": "{lead} Nuestro equipo le devolverá la llamada pronto. "
+        "Su número de caso es {id}. Adiós.",
+        "call_intake_one": "una pregunta rápida",
+        "call_intake_many": "{n} preguntas rápidas",
+        "call_intake_intro": "{lead} Antes de pasarlo, tengo {how_many}.",
+        "call_intake_missed": "Perdón, no le entendí.",
+        "call_thanks": "Gracias.",
+        "call_noted": "Gracias, ya lo anoté.",
+        "call_options": "Puede decir: {options}.",
+        "or": "o",
+        "days": ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+        "months": [
+            "enero",
+            "febrero",
+            "marzo",
+            "abril",
+            "mayo",
+            "junio",
+            "julio",
+            "agosto",
+            "septiembre",
+            "octubre",
+            "noviembre",
+            "diciembre",
+        ],  # fmt: skip
+        "when": "{day} {date} de {month} a las {time}",
+        "email_subject": "Cita confirmada: {service} en {business}, {when}",
+        "email_heading": "Su cita en {business} está confirmada",
+        "email_hi": "Hola {name}, su cita está confirmada.",
+        "email_change": "Para cambiarla o cancelarla, responda a este correo o llame a {business}.",
+        "email_button": "Visitar {business}",
+        "email_footer": "Reservó con el asistente de {business}.",
+        "email_text": "Hola {name}:\n\nSu cita está confirmada.\n\n{service}\n{when} ({tz})\n{business}\n\n"
+        "Para cambiarla o cancelarla, responda a este correo o llame a {business}.\n",
+    },
+}
+
+SPANISH_OFFER = "Para español, oprima dos."  # said in Spanish at the end of the English greeting
+
+# Machine translation of the handoff note, shown under a translated answer
+TRANSLATED_NOTE = {"es": "(Traducido automáticamente del inglés.)"}
+ONLY_ENGLISH = {"es": "Esta información solo está disponible en inglés:"}
+
+
+# Messages from form checks, for Spanish visitors. Exact sentences, then "Prefix: detail" ones.
+ERRORS = {
+    "es": {
+        "Please enter an email address or a phone number.": "Escriba un correo electrónico o un número de teléfono.",
+        "That service isn't available. Please choose another.": "Ese servicio no está disponible. Elija otro.",
+        "Please enter a name for the booking.": "Escriba un nombre para la cita.",
+        "That time has already passed. Please pick a time in the future.": "Ese horario ya pasó. Elija otro.",
+        "Sorry, that time was just taken or isn't available. Please pick another time.": "Lo sentimos, ese "
+        "horario se acaba de ocupar o no está disponible. Elija otro.",
+        "Another appointment is already booked at that time.": "Ya hay otra cita a esa hora.",
+        "Booking isn't available.": "Las citas en línea no están disponibles.",
+        "Too many questions. Please wait a minute.": "Demasiadas preguntas. Espere un minuto, por favor.",
+    }
+}
+ERROR_PREFIXES = {
+    "es": [
+        ("Please answer: ", "Por favor responda: "),
+        ("Please enter a valid email address for: ", "Escriba un correo válido para: "),
+        ("Please enter a valid phone number for: ", "Escriba un teléfono válido para: "),
+        ("Please pick one of the options for: ", "Elija una de las opciones para: "),
+    ]
+}
+
+
+def error(lang: str, message: str) -> str:
+    if lang == "en":
+        return message
+    table = ERRORS.get(lang, {})
+    if message in table:
+        return table[message]
+    for en, other in ERROR_PREFIXES.get(lang, []):
+        if message.startswith(en):
+            return other + business_text(message[len(en) :], lang)
+    return message
+
+
+def org_languages(org) -> list[str]:
+    """Languages this business answers in. Spanish needs translation to be available on the server."""
+    from app.services import language
+
+    langs = [x for x in (org.languages or "en").split(",") if x in language.SUPPORTED]
+    if "es" in langs and not translate.available():
+        langs.remove("es")
+    return ["en"] + [x for x in langs if x != "en"]
+
+
+def t(lang: str, key: str, **values) -> str:
+    table = TEXT.get(lang) or TEXT["en"]
+    text = table.get(key, TEXT["en"][key])
+    return text.format(**values) if values and isinstance(text, str) else text
+
+
+def business_text(text: str | None, lang: str) -> str:
+    """Text the business wrote in English, in the customer's language when it can be translated safely."""
+    if not text or lang == "en":
+        return text or ""
+    return translate.translate(text, "en", lang) or text
+
+
+def time_label(dt: datetime, tz: ZoneInfo, lang: str) -> str:
+    local = dt.astimezone(tz)
+    if lang == "es":
+        return local.strftime("%H:%M")
+    return local.strftime("%I:%M %p").lstrip("0")
+
+
+def day_label(d, lang: str) -> str:
+    days, months = t(lang, "days"), t(lang, "months")
+    if lang == "es":
+        return f"{days[d.weekday()][:3]} {d.day} {months[d.month - 1][:3]}"
+    return f"{days[d.weekday()][:3]} {months[d.month - 1][:3]} {d.day}"
+
+
+def when(dt: datetime, tz: ZoneInfo, lang: str) -> str:
+    local = dt.astimezone(tz)
+    days, months = t(lang, "days"), t(lang, "months")
+    return t(lang, "when", day=days[local.weekday()], month=months[local.month - 1], date=local.day,
+             time=time_label(dt, tz, lang))  # fmt: skip

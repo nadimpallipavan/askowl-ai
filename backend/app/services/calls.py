@@ -128,6 +128,7 @@ def to_dict(db: Session, org: Organization, call: VoiceCall, full: bool = False)
         "outcome": call.outcome,
         "outcome_label": OUTCOMES.get(call.outcome, "In progress" if call.status == "in_progress" else ""),
         "summary": call.summary,
+        "lang": call.lang or "en",
     }
     if full:
         rows, tix = turns(db, call), _tickets(db, org, call)

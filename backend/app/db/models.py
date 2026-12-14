@@ -55,6 +55,8 @@ class Organization(Base):
     calendar_token: Mapped[str] = mapped_column(String(64), default="")  # secret part of the calendar feed link
     # Questions asked before a handoff (JSON list; see services/intake.py)
     intake_questions: Mapped[str] = mapped_column(Text, default="[]")
+    # Languages customers are answered in, comma-separated ("en" or "en,es")
+    languages: Mapped[str] = mapped_column(String(40), default="en")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     users: Mapped[list["User"]] = relationship(back_populates="org", cascade="all, delete-orphan")
@@ -163,6 +165,9 @@ class Ticket(Base):
     contact: Mapped[str] = mapped_column(String(200), default="")  # their email or phone
     chat_id: Mapped[int | None] = mapped_column(Integer, default=None, index=True)  # website chat it came from
     intake: Mapped[str] = mapped_column(Text, default="[]")  # answers to the intake questions: [{"q", "a"}]
+    lang: Mapped[str] = mapped_column(String(5), default="en")  # the customer's language
+    question_en: Mapped[str] = mapped_column(Text, default="")  # English version for the team (Spanish questions)
+    answer_en: Mapped[str] = mapped_column(Text, default="")  # the English answer before translation
 
 
 class Service(Base):
@@ -193,6 +198,7 @@ class Appointment(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(20), default="booked", index=True)  # booked | cancelled
     channel: Mapped[str] = mapped_column(String(20), default="web")  # web | staff
+    lang: Mapped[str] = mapped_column(String(5), default="en")  # language of the confirmation email
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
@@ -238,6 +244,7 @@ class Chat(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     last_message_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
     visitor_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)  # last time the widget checked in
+    lang: Mapped[str] = mapped_column(String(5), default="en")
 
 
 class ChatMessage(Base):
@@ -340,6 +347,7 @@ class VoiceCall(Base):
     # answered | handed_off | transferred | no_question | blocked; set when the call ends
     outcome: Mapped[str] = mapped_column(String(20), default="")
     summary: Mapped[str] = mapped_column(Text, default="")
+    lang: Mapped[str] = mapped_column(String(5), default="en")  # "es" after the caller pressed 2
 
 
 class CallTurn(Base):

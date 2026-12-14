@@ -21,6 +21,7 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000, examples=["My TV says no signal"])
     chat_id: int | None = None  # website chat: continue this conversation (its key goes in the X-Chat-Key header)
     page: str = Field("", max_length=300)  # website chat: the page it was opened on
+    lang: str | None = Field(None, max_length=5)  # the visitor's chosen language ("en", "es")
 
 
 class SettingsUpdate(BaseModel):
@@ -153,6 +154,7 @@ class BookIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
     contact: str = Field(..., min_length=3, max_length=200)
     note: str = Field("", max_length=1000)
+    lang: str = Field("en", max_length=5)  # language of the confirmation email
 
 
 class StaffBookIn(BookIn):
@@ -204,6 +206,10 @@ class PushSubscribeIn(BaseModel):
 class PushUnsubscribeIn(BaseModel):
     endpoint: str = Field("", max_length=1000)
     id: int | None = None
+
+
+class LanguagesIn(BaseModel):
+    spanish: bool
 
 
 class IntakeQuestionIn(BaseModel):

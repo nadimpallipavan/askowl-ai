@@ -39,9 +39,9 @@ def _aware(d: datetime) -> datetime:
 
 
 # ---------------- Visitor side ----------------
-def start(db: Session, org: Organization, page: str = "") -> tuple[Chat, str]:
+def start(db: Session, org: Organization, page: str = "", lang: str = "en") -> tuple[Chat, str]:
     key = secrets.token_urlsafe(24)
-    chat = Chat(org_id=org.id, key_hash=_hash(key), page=page[:300])
+    chat = Chat(org_id=org.id, key_hash=_hash(key), page=page[:300], lang=lang)
     db.add(chat)
     db.commit()
     db.refresh(chat)
@@ -196,6 +196,7 @@ def to_dict(db: Session, chat: Chat, names: dict[int, str] | None = None) -> dic
     return {
         "id": chat.id,
         "status": chat.status,
+        "lang": chat.lang or "en",
         "agent": {"id": chat.agent_id, "name": names.get(chat.agent_id, "")} if chat.agent_id else None,
         "visitor_name": chat.visitor_name,
         "visitor_contact": chat.visitor_contact,

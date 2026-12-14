@@ -46,14 +46,15 @@ def build(db: Session, org: Organization, days: int = 30) -> dict:
     # Knowledge gaps: handed-off questions that were NOT simply "let me talk to a person"
     gaps: dict[str, dict] = {}
     for t in rows:
-        if t.status == "ai_resolved" or rag.wants_human(t.question):
+        q = t.question_en or t.question  # Spanish questions show in English, so they group with English ones
+        if t.status == "ai_resolved" or rag.wants_human(t.question) or rag.wants_human(q):
             continue
-        k = _key(t.question)
-        g = gaps.setdefault(k, {"question": t.question, "count": 0, "last_seen": t.created_at, "open": 0})
+        k = _key(q)
+        g = gaps.setdefault(k, {"question": q, "count": 0, "last_seen": t.created_at, "open": 0})
         g["count"] += 1
         g["open"] += t.status == "handoff"
         if _aware(t.created_at) >= _aware(g["last_seen"]):
-            g["last_seen"], g["question"] = t.created_at, t.question
+            g["last_seen"], g["question"] = t.created_at, q
     gap_list = sorted(gaps.values(), key=lambda g: (-g["count"], -_aware(g["last_seen"]).timestamp()))
     gap_list = gap_list[:25]
     for g in gap_list:

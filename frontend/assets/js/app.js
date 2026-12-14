@@ -605,6 +605,10 @@ function fromCell(t) {
   return `${esc(t.channel)}${who}`;
 }
 
+// Customers who wrote or called in Spanish
+const LANG_NAME = {es: "Spanish"};
+const langTag = x => x && x.lang && x.lang !== "en" ? ` <span class="tag lang" title="${LANG_NAME[x.lang] || x.lang}">${esc(x.lang.toUpperCase())}</span>` : "";
+
 loaders.tickets = async () => {
   const assigned = $("ticketAssigned").value;
   const qs = new URLSearchParams({limit: "200"});
@@ -617,7 +621,7 @@ loaders.tickets = async () => {
     const action = t.status === "handoff" ? `<button class="ghost" data-close="${t.id}">Mark done</button>`
       : t.status === "closed" ? `<button class="link" data-reopen="${t.id}">Reopen</button>` : "";
     return `<tr class="${openTicket === t.id ? "picked" : ""}"><td>${t.id}</td><td class="small">${when(t.created_at)}</td><td>${fromCell(t)}</td>
-      <td>${esc(t.question)}<div class="reply">${esc(t.answer.slice(0, 180))}${t.answer.length > 180 ? "…" : ""}</div></td>
+      <td>${esc(t.question)}${langTag(t)}${t.question_en ? `<div class="small muted">In English: ${esc(t.question_en)}</div>` : ""}<div class="reply">${esc(t.answer.slice(0, 180))}${t.answer.length > 180 ? "…" : ""}</div></td>
       <td>${t.status === "ai_resolved" ? "" : assignSelect(t)}</td>
       <td><span class="tag ${cls}">${label}</span></td><td><button class="link" data-openticket="${t.id}">Open</button> ${action}</td></tr>`;
   }).join("") : `<tr><td colspan="7" class="muted">Nothing here.</td></tr>`;
@@ -639,7 +643,10 @@ async function showTicket(id, scroll = true) {
   box.innerHTML = `<div class="title-row"><h2>Ticket #${t.id} <span class="tag ${cls}">${label}</span></h2><button class="x" data-closedetail aria-label="Close">×</button></div>
     <div class="meta small"><span>${esc(t.channel)} · ${when(t.created_at)}</span>${contact}
       ${t.status === "ai_resolved" ? "" : `<span><b>Assigned to:</b> ${assignSelect(t)}</span>`}</div>
-    <div class="q">${esc(t.question)}</div><div class="reply">AI: ${esc(t.answer)}</div>
+    <div class="q">${esc(t.question)}${langTag(t)}</div>
+    ${t.question_en ? `<p class="small muted">In English: ${esc(t.question_en)}</p>` : ""}
+    <div class="reply">AI: ${esc(t.answer)}</div>
+    ${t.answer_en ? `<details class="small"><summary>The English answer it was translated from</summary><div class="reply">${esc(t.answer_en)}</div></details>` : ""}
     ${t.intake && t.intake.length ? `<dl class="answers">${t.intake.map(x => `<dt>${esc(x.q)}</dt><dd>${esc(x.a)}</dd>`).join("")}</dl>` : ""}
     ${t.call_id && t.channel === "voice" ? `<p class="small"><button class="link" data-opencall="${esc(t.call_id)}">Open the call transcript</button></p>`
       : t.chat_id ? `<p class="small"><button class="link" data-openchat="${t.chat_id}">Open the chat</button></p>` : ""}
@@ -1142,6 +1149,32 @@ loaders.settings = async () => {
   $("engine").innerHTML = `Answers: <b>${esc(s.ai_mode)}</b><br>Search: <b>${esc(s.search_mode)}</b>`;
   await loadBookingSettings();
   await loadIntake();
+  await loadLanguages();
+};
+
+// ---------------- Languages (admins) ----------------
+async function loadLanguages() {
+  const r = await api("/api/settings/languages");
+  const box = $("langSpanish");
+  box.checked = r.spanish;
+  box.disabled = !r.translation.available && !r.spanish;
+  $("langMsg").textContent = r.translation.available
+    ? (r.spanish ? "On: Spanish-speaking customers are answered in Spanish." : "")
+    : "Translation isn't installed on this server, so Spanish can't be turned on.";
+  $("langPreview").classList.add("hidden");
+}
+$("langSpanish").onchange = async e => {
+  const on = e.target.checked;
+  try {
+    const r = await api("/api/settings/languages", {method: "PUT", json: {spanish: on}});
+    $("langMsg").textContent = on ? "On: Spanish-speaking customers are answered in Spanish." : "Off: everyone is answered in English.";
+    const p = $("langPreview");
+    if (on && r.preview) {
+      p.innerHTML = `<p class="small"><b>Website chat greeting:</b> ${esc(r.preview.greeting)}</p><p class="small"><b>Phone greeting:</b> ${esc(r.preview.phone)}</p>`;
+      p.classList.remove("hidden");
+    } else p.classList.add("hidden");
+    toast(on ? "Spanish is on" : "Spanish is off");
+  } catch (ex) { e.target.checked = !on; $("langMsg").textContent = ex.message; }
 };
 
 // ---------------- Booking settings (admins) ----------------
@@ -1287,7 +1320,7 @@ loaders.chats = async () => {
   const list = await api("/api/chats");
   $("chatList").innerHTML = list.length ? list.map(c => `
     <button class="chat-item ${c.id === openChat ? "on" : ""}" data-chat="${c.id}">
-      <div class="top"><b>${c.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(visitorName(c))}</b>${CHAT_STATUS[c.status] || ""}</div>
+      <div class="top"><b>${c.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(visitorName(c))}${langTag(c)}</b>${CHAT_STATUS[c.status] || ""}</div>
       <div class="q">${esc(c.last_message ? c.last_message.text : c.first_question)}</div>
       <div class="muted small">${when(c.last_message_at)}${c.agent ? " · " + esc(c.agent.name) : ""}</div>
     </button>`).join("") : `<div class="empty muted">No website chats in the last two days.</div>`;
@@ -1304,7 +1337,7 @@ function drawChatHead(c) {
   const me = session.get().user.id, mine = c.status === "human" && c.agent?.id === me;
   $("chatWho").textContent = visitorName(c);
   $("chatOnline").innerHTML = c.online ? `<span class="online-dot"></span><span class="small muted">On the website now</span>` : `<span class="small muted">Not on the website</span>`;
-  $("chatMeta").textContent = [c.visitor_contact, c.page].filter(Boolean).join(" · ");
+  $("chatMeta").textContent = [c.lang === "es" ? "Writes in Spanish" : "", c.visitor_contact, c.page].filter(Boolean).join(" · ");
   let actions = "";
   if (c.status === "closed") actions = "";
   else if (mine) actions = `<button class="ghost" data-chatact="release">Hand back to AI</button><button class="danger" data-chatact="end">End chat</button>`;
@@ -1424,7 +1457,7 @@ loaders.calls = async () => {
   const list = await api("/api/calls?days=30");
   $("callList").innerHTML = list.length ? list.map(c => `
     <button class="chat-item ${c.id === openCall ? "on" : ""}" data-call="${c.id}">
-      <div class="top"><b>${esc(c.caller || "Unknown number")}</b>${callTag(c)}</div>
+      <div class="top"><b>${esc(c.caller || "Unknown number")}${langTag(c)}</b>${callTag(c)}</div>
       <div class="q">${esc(c.summary || (c.status === "in_progress" ? "Call in progress…" : ""))}</div>
       <div class="muted small">${when(c.started_at)}${c.length ? " · " + esc(c.length) : ""}</div>
     </button>`).join("") : `<div class="empty muted">No calls in the last 30 days. Connect a phone number in Website &amp; phone.</div>`;

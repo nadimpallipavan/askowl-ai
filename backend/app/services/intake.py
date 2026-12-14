@@ -93,20 +93,43 @@ def answers_for_web(org: Organization, given: dict) -> list[dict]:
     return out
 
 
-def spoken(q: dict) -> str:
-    """How a question is asked on the phone."""
-    text = q["label"]
+def spoken(q: dict, lang: str = "en") -> str:
+    """How a question is asked on the phone (in the caller's language)."""
+    from app.services import i18n
+
+    if lang == "en":
+        text = q["label"]
+        if q["kind"] == "choice":
+            opts = q.get("options", [])
+            text += " You can say " + (", ".join(opts[:-1]) + " or " + opts[-1] if len(opts) > 1 else opts[0]) + "."
+        return text
+    text = i18n.business_text(q["label"], lang)
     if q["kind"] == "choice":
-        opts = q.get("options", [])
-        text += " You can say " + (", ".join(opts[:-1]) + " or " + opts[-1] if len(opts) > 1 else opts[0]) + "."
+        opts = [i18n.business_text(o, lang) for o in q.get("options", [])]
+        joined = ", ".join(opts[:-1]) + f" {i18n.t(lang, 'or')} " + opts[-1] if len(opts) > 1 else opts[0]
+        text += " " + i18n.t(lang, "call_options", options=joined)
     return text
 
 
-def match_choice(q: dict, said: str) -> str:
-    """On the phone: match what the caller said to one of the options, or keep their words."""
+def localized(q: dict, lang: str) -> dict:
+    """A question for the chat form in the visitor's language. Options keep their original value."""
+    from app.services import i18n
+
+    out = {k: q.get(k) for k in ("id", "label", "kind", "required", "options") if k in q}
+    if lang != "en":
+        out["label"] = i18n.business_text(q["label"], lang)
+        if q.get("options"):
+            out["option_labels"] = [i18n.business_text(o, lang) for o in q["options"]]
+    return out
+
+
+def match_choice(q: dict, said: str, lang: str = "en") -> str:
+    """On the phone: match what the caller said to one of the options (or its translation), or keep their words."""
+    from app.services import i18n
+
     s = said.lower()
     for o in q.get("options", []):
-        if o.lower() in s:
+        if o.lower() in s or (lang != "en" and i18n.business_text(o, lang).lower() in s):
             return o
     return _clean(said, 300)
 

@@ -51,7 +51,17 @@ async def voice_respond(slug: str, request: Request, db: Session = Depends(get_d
     if not org:
         return _xml(voice.unknown_line())
     p = await _params(request)
-    return _xml(voice.respond(db, org, p.get("SpeechResult", ""), p.get("From", ""), p.get("CallSid", "")))
+    return _xml(
+        voice.respond(
+            db,
+            org,
+            p.get("SpeechResult", ""),
+            p.get("From", ""),
+            p.get("CallSid", ""),
+            digits=p.get("Digits", ""),
+            lang=p.get("lang", ""),
+        )
+    )
 
 
 @router.post("/voice/{slug}/intake")
@@ -71,6 +81,7 @@ async def voice_intake(slug: str, request: Request, db: Session = Depends(get_db
             p.get("SpeechResult", ""),
             p.get("CallSid", ""),
             retry=p.get("r") == "1",
+            lang=p.get("lang", ""),
         )
     )
 

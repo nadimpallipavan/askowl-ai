@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Chunk, Organization
-from app.services import embeddings, llm, semantic
+from app.services import embeddings, i18n, language, llm, semantic, translate
 
 # Worded so they're true whether or not someone from the team is free right now.
 HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll pass it to our team so the right person can help."
@@ -35,7 +35,10 @@ EMPTY_KB_MESSAGE = "I don't have any information loaded yet, so I'll pass this t
 _HUMAN_PATTERNS = re.compile(
     r"\b(human|real person|live person|agent|representative|operator|speak to (someone|somebody|a person)"
     r"|talk to (someone|somebody|a person)|manager|supervisor)\b"
-    r"|\b(angry|furious|ridiculous|unacceptable|lawyer|sue)\b",
+    r"|\b(angry|furious|ridiculous|unacceptable|lawyer|sue)\b"
+    # Spanish: "una persona", "un agente", "hablar con alguien", "gerente", "abogado", "demandar"
+    r"|\b(una persona|persona real|un agente|representante|operador(a)?|hablar con (alguien|una persona)"
+    r"|gerente|supervisor(a)?|abogado|demandar|inaceptable|furioso|furiosa)\b",
     re.I,
 )
 
@@ -49,7 +52,7 @@ def wants_human(text: str) -> bool:
     return bool(_HUMAN_PATTERNS.search(text or ""))
 
 
-_TOKEN = re.compile(r"[a-z0-9]+")
+_TOKEN = re.compile(r"[a-z0-9áéíóúüñ]+")
 
 
 def _stem(word: str) -> str:
@@ -67,7 +70,7 @@ _FILLER = frozenset(
     "long take takes taking get gets give gives need needs want wants know tell please way "
     "number possible able kind sort thing things like usually exactly really".split()
 )
-_STOP = ENGLISH_STOP_WORDS | _FILLER
+_STOP = ENGLISH_STOP_WORDS | _FILLER | language.SPANISH_STOP
 
 
 def _analyze(text: str) -> list[str]:
@@ -117,6 +120,10 @@ class Answer:
     sources: list = field(default_factory=list)
     context: str = ""
     mode: str = "keyword"
+    lang: str = "en"  # language of the question and the answer
+    question_en: str = ""  # English version of a non-English question (what was searched)
+    answer_en: str = ""  # English answer before translation
+    translated: bool = False  # the answer was machine-translated
 
     def to_dict(self) -> dict:
         return {
@@ -126,6 +133,9 @@ class Answer:
             "handoff": self.handoff,
             "sources": self.sources,
             "mode": self.mode,
+            "lang": self.lang,
+            "translated": self.translated,
+            "question_en": self.question_en,
         }
 
 
@@ -285,30 +295,38 @@ def can_answer(db: Session, org: Organization, question: str) -> bool:
     return bool(hits) and _confident(index, question, hits[0], mode)
 
 
-def answer(db: Session, org: Organization, question: str) -> Answer:
+def _find(index: OrgIndex, question: str) -> tuple[list[Hit], bool, str]:
+    result = index.hybrid(question)
+    if result is not None:
+        return result[0][: config.TOP_K], result[1], "hybrid"
+    hits, mode = index.search(question, config.TOP_K)
+    return hits, bool(hits) and _confident(index, question, hits[0], mode), mode
+
+
+def _sources(hits: list[Hit]) -> list[dict]:
+    return [{"source": h.source, "section": h.heading, "score": round(h.score, 3)} for h in hits]
+
+
+def answer(db: Session, org: Organization, question: str, lang: str = "en") -> Answer:
     question = question.strip()
+    if lang != "en":
+        return _answer_other(db, org, question, lang)
     if wants_human(question):
-        return Answer(question, HUMAN_REQUEST_MESSAGE, 1.0, True)
+        return Answer(question, i18n.t("en", "human"), 1.0, True)
 
     index = get_index(db, org)
     if not index.items:
-        return Answer(question, EMPTY_KB_MESSAGE, 0.0, True, mode="keyword")
-    result = index.hybrid(question)
-    if result is not None:
-        hits, confident = result[0][: config.TOP_K], result[1]
-        mode = "hybrid"
-    else:
-        hits, mode = index.search(question, config.TOP_K)
-        confident = bool(hits) and _confident(index, question, hits[0], mode)
+        return Answer(question, i18n.t("en", "empty"), 0.0, True, mode="keyword")
+    hits, confident, mode = _find(index, question)
     if not hits:
-        return Answer(question, EMPTY_KB_MESSAGE, 0.0, True, mode=mode)
+        return Answer(question, i18n.t("en", "empty"), 0.0, True, mode=mode)
 
     top = hits[0]
-    sources = [{"source": h.source, "section": h.heading, "score": round(h.score, 3)} for h in hits]
+    sources = _sources(hits)
     context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
 
     if not confident:
-        return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
+        return Answer(question, i18n.t("en", "handoff"), top.score, True, sources, context, mode)
 
     generated = llm.generate(
         SYSTEM_PROMPT.format(org_name=org.name),
@@ -316,7 +334,76 @@ def answer(db: Session, org: Organization, question: str) -> Answer:
     )
     if generated is not None:
         if generated.strip().upper().startswith("UNKNOWN"):
-            return Answer(question, HANDOFF_MESSAGE, top.score, True, sources, context, mode)
+            return Answer(question, i18n.t("en", "handoff"), top.score, True, sources, context, mode)
         return Answer(question, generated, top.score, False, sources, context, mode)
     offline = _extractive(top.text, question=question)
     return Answer(question, offline, top.score, False, sources, context, mode)
+
+
+def _answer_other(db: Session, org: Organization, question: str, lang: str) -> Answer:
+    """A question in Spanish (or another supported language).
+
+    1. If a section written in that language matches by its words, answer from it as it is.
+    2. Otherwise translate the question to English, search as usual, and translate the answer back
+       (numbers checked). If the answer can't be translated safely, show the English text with a note.
+    3. Not sure → hand off, in the customer's language. The team sees the question in English too.
+    """
+    out = Answer(question, i18n.t(lang, "handoff"), 0.0, True, lang=lang)
+    q_en = translate.translate(question, lang, "en") or ""
+    out.question_en = q_en
+    if wants_human(question) or (q_en and wants_human(q_en)):
+        out.answer, out.confidence = i18n.t(lang, "human"), 1.0
+        return out
+    index = get_index(db, org)
+    if not index.items:
+        out.answer = i18n.t(lang, "empty")
+        return out
+
+    # 1. Sections in the customer's own language, matched by words
+    kw_i, kw_score = index.keyword_top(question)
+    own = index.hit(kw_i, kw_score)
+    own_ok = (
+        language.detect(own.text) == lang
+        and kw_score >= config.CONFIDENCE_THRESHOLD
+        and index.coverage(question, own.heading, own.text) >= config.MIN_COVERAGE
+    )
+
+    # 2. English sections, through the English question
+    hits, confident, mode = _find(index, q_en) if q_en else ([], False, "keyword")
+    out.mode = mode
+    if own_ok and not (
+        confident and hits and hits[0].chunk_id != own.chunk_id and language.detect(hits[0].text) != lang
+    ):
+        out.sources, out.context = _sources([own]), f"[{own.heading}]\n{own.text}"
+        out.answer, out.confidence, out.handoff = _extractive(own.text, question=question), own.score, False
+        return out
+    if not hits:
+        return out
+    top = hits[0]
+    out.sources = _sources(hits)
+    out.context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
+    out.confidence = top.score
+    if not confident:
+        return out
+
+    names = {"es": "Spanish"}
+    generated = llm.generate(
+        SYSTEM_PROMPT.format(org_name=org.name) + f"\nAlways reply in {names.get(lang, 'English')}.",
+        f"CONTEXT:\n{out.context}\n\nQUESTION: {question}",
+    )
+    if generated is not None:
+        if not generated.strip().upper().startswith("UNKNOWN"):
+            out.answer, out.handoff = generated, False
+        return out
+
+    if language.detect(top.text) == lang:  # the best section is already in their language
+        out.answer, out.handoff = _extractive(top.text, question=question), False
+        return out
+    english = _extractive(top.text, question=q_en)
+    out.answer_en, out.handoff = english, False
+    spanish = translate.translate(english, "en", lang)
+    if spanish:
+        out.answer, out.translated = f"{spanish}\n\n{i18n.TRANSLATED_NOTE[lang]}", True
+    else:
+        out.answer = f"{i18n.ONLY_ENGLISH[lang]}\n\n{english}"
+    return out

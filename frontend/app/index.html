@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.22.1">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.23.0">
 </head>
 <body>
 
@@ -580,6 +580,18 @@
           <p class="small muted">Plumber: "What's the address?", "How urgent is it?" (Today / This week / No rush). Dental office: "Are you a new or existing patient?" (New / Existing). Internet provider: "What's your account number?" On the phone, email and phone-number questions are skipped (the caller's number is already known).</p>
         </details>
       </div>
+      <div class="card" id="langCard">
+        <h2>Languages</h2>
+        <p class="muted small">Answer customers in Spanish as well as English. Your documents can stay in English: AskOwl translates the question, finds the answer in your information, and translates the answer back on this server, checking that every price, time and number is unchanged. Answers say they were translated automatically. If you upload pages written in Spanish, those are used as they are.</p>
+        <label class="check"><input type="checkbox" id="langSpanish"> Answer customers in Spanish too</label>
+        <ul class="small muted tight">
+          <li>Website chat: switches to Spanish when a visitor writes in Spanish or their browser is in Spanish, and has an English / Español button.</li>
+          <li>Phone: callers hear "Para español, oprima dos" after your greeting, then the whole call is in Spanish.</li>
+          <li>Your team sees each Spanish question with an English translation, and Insights groups it with English questions.</li>
+        </ul>
+        <p id="langMsg" class="small"></p>
+        <div id="langPreview" class="preview hidden"></div>
+      </div>
       <div class="card" id="bookingCard">
         <h2>Online booking</h2>
         <p class="muted small">Customers pick a free time in your website chat. AskOwl only offers times inside your opening hours that don't overlap another booking.</p>
@@ -622,6 +634,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.22.0"></script>
+<script src="/assets/js/app.js?v=0.23.0"></script>
 </body>
 </html>

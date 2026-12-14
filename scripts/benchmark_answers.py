@@ -22,7 +22,7 @@ config.SEED_DEMO = False
 
 from app.db import session  # noqa: E402
 from app.db.models import Organization  # noqa: E402
-from app.services import documents, orgs, rag, semantic  # noqa: E402
+from app.services import documents, orgs, rag, semantic, translate  # noqa: E402
 
 
 def businesses(db):
@@ -38,10 +38,10 @@ def businesses(db):
     return out
 
 
-def grade(db, org, cases) -> dict:
+def grade(db, org, cases, lang: str = "en") -> dict:
     res = {"right": 0, "wrong": 0, "handed_off": 0, "wrong_questions": []}
     for c in cases:
-        a = rag.answer(db, org, c["question"])
+        a = rag.answer(db, org, c["question"], lang)
         if c.get("should_handoff"):
             ok = a.handoff
             res["right" if ok else "wrong"] += 1
@@ -49,7 +49,8 @@ def grade(db, org, cases) -> dict:
             res["handed_off"] += 1
             continue
         else:
-            ok = all(k.lower() in a.answer.lower() for k in c.get("expected_keywords", []))
+            text = f"{a.answer}\n{a.answer_en}".lower()  # Spanish: graded on the English answer before translation
+            ok = all(k.lower() in text for k in c.get("expected_keywords", []))
             res["right" if ok else "wrong"] += 1
         if not ok:
             res["wrong_questions"].append(c["question"])
@@ -91,6 +92,19 @@ def main():
         print(f"{name:20} original: {r['original']}   reworded: {r['reworded']}")
         for q in r["wrong_questions"]:
             print(f"    wrong: {q}")
+    if semantic.available() and translate.installed():
+        spanish = json.loads((ROOT / "backend/tests/data/spanish_questions.json").read_text())
+        total = {"right": 0, "wrong": 0, "handed_off": 0}
+        missed = []
+        for key, (org, _) in biz.items():
+            r = grade(db, org, spanish[key], "es")
+            for k in total:
+                total[k] += r[k]
+            missed += r["wrong_questions"]
+        print(f"{'Spanish questions':20} {total}")
+        for q in missed:
+            print(f"    wrong: {q}")
+        results.append({"mode": "spanish", **total, "wrong_questions": missed})
     return results
 
 

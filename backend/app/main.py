@@ -26,13 +26,19 @@ async def lifespan(_: FastAPI):
             seed_demo(db)
     if config.APP_ENV == "production" and config.SECRET_KEY.startswith("dev-only"):
         raise RuntimeError("Set SECRET_KEY in production.")
+    from sqlalchemy import select
+
     from app.db import session as db_session
-    from app.services import semantic, site_import
+    from app.db.models import Organization
+    from app.services import semantic, site_import, translate
 
     with db_session.SessionLocal() as db:
         site_import.expire_stale(db)  # imports cut off by a restart
+        spanish = db.scalar(select(Organization.id).where(Organization.languages.like("%es%")).limit(1))
 
     semantic.warm_up()  # load the meaning-search models in the background
+    if spanish:
+        translate.warm_up()  # a business answers in Spanish: load the translators too
     yield
 
 

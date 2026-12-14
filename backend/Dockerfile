@@ -16,6 +16,13 @@ RUN cd /tmp/dl && mkdir -p app/core app/services && mv app/config.py app/core/ &
     && touch app/__init__.py app/core/__init__.py app/services/__init__.py \
     && (python -c "from app.services import semantic; semantic.download()" || echo "model download failed: keyword search only") \
     && rm -rf /tmp/dl
+# Spanish: English <-> Spanish translation models (about 225 MB, pinned versions, checked by SHA-256).
+# If the download fails, the image still builds and Spanish can't be turned on.
+COPY backend/app/core/config.py backend/app/services/translate.py backend/app/services/llm.py /tmp/dl/app/
+RUN cd /tmp/dl && mkdir -p app/core app/services && mv app/config.py app/core/ && mv app/translate.py app/llm.py app/services/ \
+    && touch app/__init__.py app/core/__init__.py app/services/__init__.py \
+    && (python -c "from app.services import translate; translate.download()" || echo "translation download failed: English only") \
+    && rm -rf /tmp/dl
 ENV HF_HUB_OFFLINE=1
 
 COPY backend/app ./app
