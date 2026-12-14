@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.core.roles import can
-from app.core.security import hash_password
+from app.core.security import hash_password, no_password
 from app.db.models import Invite, Organization, User
 
 
@@ -100,18 +100,24 @@ def find_invite(db: Session, token: str) -> Invite | None:
     return invite
 
 
-def accept_invite(db: Session, token: str, password: str, name: str = "") -> User:
+def accept_invite(
+    db: Session, token: str, password: str | None, name: str = "", email: str = "", google_sub: str = ""
+) -> User:
+    """Join with a new password, or (email + google_sub given) with the Google account of the invited email."""
     invite = find_invite(db, token)
     if not invite:
         raise TeamError("This invite link is not valid any more. Ask for a new one.")
+    if google_sub and email.lower() != invite.email.lower():
+        raise TeamError(f"This invite is for {invite.email}. Choose that Google account, or set a password instead.")
     if db.scalar(select(User.id).where(User.email == invite.email)):
         raise TeamError("This email already has an AskOwl account. Log in instead.")
     user = User(
         org_id=invite.org_id,
         email=invite.email,
-        name=name.strip(),
+        name=name.strip()[:200],
         role=invite.role,
-        password_hash=hash_password(password),
+        password_hash=hash_password(password) if password else no_password(),
+        google_sub=google_sub,
     )
     db.add(user)
     db.delete(invite)  # one use only

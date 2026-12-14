@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AskOwl AI</title>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.16.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.18.0">
 </head>
 <body>
 
@@ -18,6 +18,17 @@
       <button data-mode="login" class="on">Log in</button>
       <button data-mode="signup">Create account</button>
     </div>
+    <div class="google hidden" id="googleBox">
+      <div class="google-btn" id="googleBtn"></div>
+      <p class="or"><span>or use your email</span></p>
+    </div>
+    <form id="googleBizForm" class="hidden" novalidate>
+      <p class="center">Welcome! You're signing in as <b id="googleEmail"></b>.</p>
+      <label>What's your business called?<input name="business_name" autocomplete="organization" maxlength="120"></label>
+      <div id="googleBizErr" class="err"></div>
+      <button class="primary wide" type="submit" id="googleBizBtn">Create my account</button>
+      <p class="center small"><button type="button" class="link" id="googleBizBack">Use a different account</button></p>
+    </form>
     <form id="authForm" novalidate>
       <label class="signup-only">Business name<input name="business_name" autocomplete="organization"></label>
       <label class="signup-only">Your name<input name="name" autocomplete="name"></label>
@@ -44,6 +55,10 @@
   <div class="auth-card">
     <div class="logo big"><span class="dot">AI</span><span class="brand">AskOwl AI</span></div>
     <div id="joinInfo"><p class="muted center">Checking your invite…</p></div>
+    <div class="google hidden" id="googleJoinBox">
+      <div class="google-btn" id="googleJoinBtn"></div>
+      <p class="or"><span>or choose a password</span></p>
+    </div>
     <form id="joinForm" class="hidden" novalidate>
       <label>Email<input name="email" type="email" disabled></label>
       <label>Your name<input name="name" autocomplete="name"></label>
@@ -93,6 +108,7 @@
       <a data-view="settings" class="admin-only">Settings</a>
       <a data-view="account">My account</a>
     </nav>
+    <div class="live" id="liveDot" title="New handoffs and bookings appear here automatically"><span></span>Live</div>
     <div class="side-foot">
       <div class="muted small" id="userEmail"></div>
       <div class="muted small" id="userRole"></div>
@@ -101,6 +117,7 @@
   </aside>
 
   <main class="content">
+    <div class="updates hidden" id="updatesBar" role="status"><span id="updatesText">New updates</span> <button class="link" id="updatesShow">Show them</button></div>
     <!-- Overview -->
     <div class="view" data-view="overview">
       <h1>Overview</h1>
@@ -114,7 +131,7 @@
       <div class="card" id="checklist">
         <h2>Get live in 4 steps</h2>
         <ol class="steps">
-          <li id="st-docs">Upload your documents (FAQs, price lists, policies) in <a data-go="knowledge">Knowledge base</a></li>
+          <li id="st-docs">Import your website or upload your documents (FAQs, price lists, policies) in <a data-go="knowledge">Knowledge base</a></li>
           <li id="st-try">Ask a few real customer questions in <a data-go="playground">Try it</a></li>
           <li id="st-test">Add test questions and run <a data-go="evals">Accuracy tests</a></li>
           <li id="st-live">Paste the chat widget on your website or connect your phone line in <a data-go="install">Website &amp; phone</a></li>
@@ -409,9 +426,15 @@
         </form>
       </div>
       <div class="card">
-        <h2>Change password</h2>
+        <h2>Pop-up alerts on this device</h2>
+        <p class="muted small">The dashboard updates by itself. Turn this on to also get a pop-up from your browser when a customer needs a person or books, even when AskOwl is in another tab.</p>
+        <div class="row"><button class="ghost" id="notifyBtn">Turn on pop-up alerts</button><span id="notifyMsg" class="small muted"></span></div>
+      </div>
+      <div class="card">
+        <h2 id="passwordTitle">Change password</h2>
+        <p class="muted small hidden" id="googleNote">You sign in with Google. You can also choose a password, to log in with your email.</p>
         <form id="passwordForm" class="stack narrow" novalidate>
-          <label>Current password<input name="current_password" type="password" autocomplete="current-password"></label>
+          <label id="currentPwLabel">Current password<input name="current_password" type="password" autocomplete="current-password"></label>
           <label>New password (8+ characters)<input name="new_password" type="password" autocomplete="new-password"></label>
           <label>Type the new one again<input name="new_password2" type="password" autocomplete="new-password"></label>
           <div class="row"><button class="primary">Change password</button><span id="passwordMsg" class="small"></span></div>
@@ -516,6 +539,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.16.0"></script>
+<script src="/assets/js/app.js?v=0.18.0"></script>
 </body>
 </html>

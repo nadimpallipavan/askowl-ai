@@ -70,9 +70,15 @@ class User(Base):
     # Bumped when the password changes; logins made before that stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
     notify_handoffs: Mapped[bool] = mapped_column(Boolean, default=True)  # email me when a question needs a person
+    google_sub: Mapped[str] = mapped_column(String(64), default="")  # Google account id, once they sign in with Google
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     org: Mapped[Organization] = relationship(back_populates="users")
+
+    @property
+    def has_password(self) -> bool:
+        """False for accounts made with Google that never chose a password."""
+        return self.password_hash.startswith("pbkdf2_")
 
 
 class PasswordReset(Base):

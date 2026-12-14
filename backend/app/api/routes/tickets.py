@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, current
-from app.db.models import Ticket
+from app.db.models import Appointment, SiteImport, Ticket, TicketEvent
 from app.db.session import get_db
 from app.schemas import AssignIn, CloseQuestionIn, NoteIn, TicketUpdate
 from app.services import evals, tickets
@@ -93,4 +94,70 @@ def stats(cur: Current = Depends(current), db: Session = Depends(get_db)):
     return {
         "tickets": tickets.stats(db, cur.org),
         "eval": {k: v for k, v in latest.items() if k != "rows"} if latest else None,
+    }
+
+
+@router.get("/pulse")
+def pulse(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """A tiny summary the dashboard checks every few seconds, so new handoffs, bookings and changes
+    show up without reloading. Cheap on purpose: a few indexed counts and maximums."""
+    org_id = cur.org.id
+    open_handoffs = db.scalar(
+        select(func.count(Ticket.id)).where(
+            Ticket.org_id == org_id, Ticket.status == "handoff", Ticket.channel != "playground"
+        )
+    )
+    last_ticket = db.scalar(select(func.max(Ticket.id)).where(Ticket.org_id == org_id)) or 0
+    last_event = (
+        db.scalar(
+            select(func.max(TicketEvent.id))
+            .join(Ticket, Ticket.id == TicketEvent.ticket_id)
+            .where(Ticket.org_id == org_id)
+        )
+        or 0
+    )
+    appts = db.execute(
+        select(func.max(Appointment.id), func.count(Appointment.id).filter(Appointment.status == "cancelled")).where(
+            Appointment.org_id == org_id
+        )
+    ).one()
+    handoff = db.scalars(
+        select(Ticket)
+        .where(Ticket.org_id == org_id, Ticket.status == "handoff", Ticket.channel != "playground")
+        .order_by(Ticket.id.desc())
+        .limit(1)
+    ).first()
+    booking = db.scalars(
+        select(Appointment)
+        .where(Appointment.org_id == org_id, Appointment.status == "booked")
+        .order_by(Appointment.id.desc())
+        .limit(1)
+    ).first()
+    importing = db.scalar(
+        select(func.count(SiteImport.id)).where(SiteImport.org_id == org_id, SiteImport.status == "running")
+    )
+    return {
+        "open_handoffs": open_handoffs or 0,
+        "last_ticket": last_ticket,
+        "last_event": last_event,
+        "last_appointment": appts[0] or 0,
+        "cancelled_appointments": appts[1] or 0,
+        "kb_version": cur.org.kb_version,
+        "importing": bool(importing),
+        "latest_handoff": {
+            "id": handoff.id,
+            "question": handoff.question[:200],
+            "contact_name": handoff.contact_name,
+            "channel": handoff.channel,
+        }
+        if handoff
+        else None,
+        "latest_booking": {
+            "id": booking.id,
+            "service": booking.service_name,
+            "customer_name": booking.customer_name,
+            "start": booking.start_at.isoformat(),
+        }
+        if booking
+        else None,
     }

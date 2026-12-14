@@ -58,6 +58,10 @@ elif DATABASE_URL.startswith("postgresql://"):
 SECRET_KEY = os.getenv("SECRET_KEY") or ("dev-only-change-me-" + "x" * 32)  # empty in .env = dev default
 HANDOFF_ALERTS_PER_HOUR = int(os.getenv("HANDOFF_ALERTS_PER_HOUR", "10"))  # per business, protects email limits
 
+# Sign in with Google. Create an OAuth client ID (type "Web application") in Google Cloud Console and add
+# your site's address under "Authorized JavaScript origins". Leave empty to hide the Google button.
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+
 # Website import: read a business's own site into its knowledge base (see services/site_import.py).
 SITE_IMPORT_MAX_PAGES = int(os.getenv("SITE_IMPORT_MAX_PAGES", "50"))  # most pages one import may add
 SITE_IMPORT_DELAY_SECONDS = float(os.getenv("SITE_IMPORT_DELAY_SECONDS", "0.3"))  # pause between requests

@@ -19,6 +19,11 @@ def hash_password(password: str) -> str:
     return f"pbkdf2_sha256${_ITERATIONS}${base64.b64encode(salt).decode()}${base64.b64encode(digest).decode()}"
 
 
+def no_password() -> str:
+    """A stored value no password can match (accounts made with Google, until they choose one)."""
+    return "!google-" + os.urandom(12).hex()
+
+
 def verify_password(password: str, stored: str) -> bool:
     try:
         _, iterations, salt_b64, digest_b64 = stored.split("$")

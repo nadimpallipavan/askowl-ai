@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0 — 2026-12-14 — Sign in with Google, live dashboard
+- "Continue with Google" on the login and sign-up screens, and on team invites. New people pick a
+  business name in one step. Google's signed token is checked on the server against Google's public
+  keys (our client ID, issuer, expiry, verified email). An existing email account is linked to the
+  Google account the first time; a different Google account with the same email is refused. Google
+  users can choose a password later in My account. Set GOOGLE_CLIENT_ID to show the button.
+- Live dashboard: the dashboard checks a small summary (/api/pulse) every 4 seconds (30 when the tab
+  is in the background). New handoffs and bookings pop up, the Tickets badge and tab title count update,
+  and the screen you're on refreshes, unless you're typing, then a "New updates" button appears.
+  A green "Live" dot shows it's connected.
+- Optional pop-up alerts from the browser (My account), even when AskOwl is in another tab.
+
 ## 0.17.0 — 2026-12-14 — New homepage
 - Redesigned homepage after studying competitors' pages (Rosie, Goodcall, Smith.ai, Dialzara, Upfirst,
   My AI Front Desk, Chatbase, Tidio): a clear promise, an animated example (answer, booking, handoff),

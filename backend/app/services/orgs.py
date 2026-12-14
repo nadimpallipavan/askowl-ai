@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core import config
-from app.core.security import hash_password
+from app.core.security import hash_password, no_password
 from app.db.models import EvalCase, Organization, User
 from app.services import documents
 
@@ -33,14 +33,22 @@ def unique_slug(db: Session, name: str) -> str:
     return slug
 
 
-def create_org_with_owner(db: Session, business_name: str, email: str, password: str, name: str = "") -> User:
+def create_org_with_owner(
+    db: Session, business_name: str, email: str, password: str | None, name: str = "", google_sub: str = ""
+) -> User:
     email = email.strip().lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise EmailTakenError("An account with this email already exists.")
     org = Organization(name=business_name.strip(), slug=unique_slug(db, business_name))
     db.add(org)
     db.flush()
-    user = User(org_id=org.id, email=email, name=name.strip(), password_hash=hash_password(password))
+    user = User(
+        org_id=org.id,
+        email=email,
+        name=name.strip()[:200],
+        password_hash=hash_password(password) if password else no_password(),
+        google_sub=google_sub,
+    )
     db.add(user)
     db.commit()
     db.refresh(user)

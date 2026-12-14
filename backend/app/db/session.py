@@ -80,6 +80,7 @@ _ADDED_COLUMNS = [
     ("organizations", "calendar_token", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("chunks", "semantic_vec", "TEXT NOT NULL DEFAULT ''"),  # v0.14
     ("documents", "source_url", "VARCHAR(500) NOT NULL DEFAULT ''"),  # v0.16
+    ("users", "google_sub", "VARCHAR(64) NOT NULL DEFAULT ''"),  # v0.18
 ]
 
 

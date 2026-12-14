@@ -51,6 +51,19 @@ Meaning vectors are stored per section as `model|base64 float32` (`chunks.semant
 at upload or on first use, and recalculated if the model changes. About 430 MB of memory and
 ~0.2 s per question per server process.
 
+## Sign in with Google
+The page loads Google Identity Services (accounts.google.com/gsi/client) only when GOOGLE_CLIENT_ID is set and
+shows Google's button. Google returns a signed ID token to the page, which posts it to /api/auth/google. The
+server verifies it with Google's published keys (PyJWT + JWKS, cached): RS256, audience = our client ID,
+issuer accounts.google.com, not expired, email_verified. Accounts are matched by Google id (`users.google_sub`),
+else by email (then linked). New Google accounts have no usable password until the person chooses one.
+
+## Live dashboard
+`GET /api/pulse` returns a few indexed counts/maximums per business (open handoffs, newest ticket, ticket event,
+appointment, kb_version). The dashboard polls it every 4 s while visible (30 s in the background) and refreshes
+what changed. Polling instead of WebSockets/SSE: works across both server processes with no message broker,
+survives restarts and proxies, and costs a few cheap queries per open dashboard.
+
 ## Website import (Knowledge base)
 `services/site_import.py`: a background job (`site_imports` table; the page polls it) that fetches the start
 page, robots.txt and sitemap(s), then walks same-site links breadth-first up to the page limit (at most 4×

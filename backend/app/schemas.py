@@ -100,7 +100,7 @@ class ResetIn(BaseModel):
 
 
 class PasswordChangeIn(BaseModel):
-    current_password: str = Field(..., max_length=200)
+    current_password: str = Field("", max_length=200)  # not needed for Google accounts with no password yet
     new_password: str = Field(..., min_length=8, max_length=200)
 
 
@@ -172,3 +172,12 @@ class WebhookUpdate(BaseModel):
 class SiteImportIn(BaseModel):
     url: str = Field(..., min_length=4, max_length=500)
     max_pages: int = Field(25, ge=1, le=200)
+
+
+class GoogleSignIn(BaseModel):
+    credential: str = Field(..., min_length=20, max_length=5000)  # Google's signed ID token
+    business_name: str = Field("", max_length=120)  # only when creating a new account
+
+
+class GoogleJoin(BaseModel):
+    credential: str = Field(..., min_length=20, max_length=5000)

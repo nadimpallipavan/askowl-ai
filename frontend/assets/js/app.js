@@ -32,6 +32,87 @@ async function submitAuth(e) {
   $("authBtn").disabled = false;
 }
 
+// ---------------- Sign in with Google ----------------
+// Google's own button (Google Identity Services). It gives us a signed token, which the server checks.
+let googleClientId = "", googleCredential = "", googleScript = null;
+
+function loadGoogle() {
+  if (!googleClientId) return Promise.reject(new Error("off"));
+  if (!googleScript) googleScript = new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+    s.onload = ok; s.onerror = () => { googleScript = null; fail(new Error("Google sign-in couldn't load.")); };
+    document.head.appendChild(s);
+  });
+  return googleScript.then(() => {
+    google.accounts.id.initialize({client_id: googleClientId, callback: r => onGoogle(r.credential), ux_mode: "popup", itp_support: true});
+  });
+}
+
+function drawGoogleButton(boxId, btnId, text) {
+  loadGoogle().then(() => {
+    const el = $(btnId); el.innerHTML = "";
+    google.accounts.id.renderButton(el, {theme: "outline", size: "large", shape: "rectangular", text, width: 340, logo_alignment: "center"});
+    $(boxId).classList.remove("hidden");
+  }).catch(() => $(boxId).classList.add("hidden"));
+}
+
+async function onGoogle(credential) {
+  googleCredential = credential;
+  const err = !$("join").classList.contains("hidden") ? $("joinErr") : $("authErr");
+  err.textContent = "";
+  try {
+    let s;
+    if (joinToken) {
+      s = await api(`/api/invites/${encodeURIComponent(joinToken)}/accept-google`, {method: "POST", json: {credential}});
+      joinToken = "";
+    } else {
+      s = await api("/api/auth/google", {method: "POST", json: {credential}});
+      if (s.need_business) return showGoogleBusiness(s.email, s.name);
+    }
+    finishGoogle(s);
+  } catch (ex) { err.textContent = ex.message; }
+}
+
+function showGoogleBusiness(email) {
+  $("googleEmail").textContent = email;
+  ["authForm", "googleBox", "forgotForm"].forEach(id => $(id).classList.add("hidden"));
+  document.querySelector("#auth .seg").classList.add("hidden");
+  $("googleBizForm").classList.remove("hidden");
+  $("googleBizForm").business_name.focus();
+}
+
+function hideGoogleBusiness() {
+  $("googleBizForm").classList.add("hidden");
+  $("authForm").classList.remove("hidden");
+  document.querySelector("#auth .seg").classList.remove("hidden");
+  if (googleClientId) $("googleBox").classList.remove("hidden");
+  googleCredential = "";
+}
+
+function finishGoogle(s) {
+  session.set(s);
+  googleCredential = "";
+  $("googleBizForm").reset(); hideGoogleBusiness();
+  try { history.replaceState(null, "", "#overview"); } catch {}
+  startApp();
+}
+
+$("googleBizForm").onsubmit = async e => {
+  e.preventDefault();
+  const name = e.target.business_name.value.trim(), err = $("googleBizErr");
+  if (name.length < 2) return (err.textContent = "Enter your business name.");
+  $("googleBizBtn").disabled = true; err.textContent = "";
+  try {
+    finishGoogle(await api("/api/auth/google", {method: "POST", json: {credential: googleCredential, business_name: name}}));
+  } catch (ex) {
+    err.textContent = ex.status === 401 ? "That Google sign-in has expired. Please sign in with Google again." : ex.message;
+    if (ex.status === 401) setTimeout(hideGoogleBusiness, 2500);
+  }
+  $("googleBizBtn").disabled = false;
+};
+$("googleBizBack").onclick = hideGoogleBusiness;
+
 function showAuth() {
   $("app").classList.add("hidden");
   $("join").classList.add("hidden");
@@ -39,7 +120,12 @@ function showAuth() {
   setAuthMode("login");  // after a logout, offer "Log in", not "Create account"
   showForgot(false);
   $("auth").classList.remove("hidden");
-  api("/api/info").then(i => $("demoHint").classList.toggle("hidden", !i.demo_login)).catch(() => {});
+  stopLive();
+  api("/api/info").then(i => {
+    $("demoHint").classList.toggle("hidden", !i.demo_login);
+    googleClientId = i.google_client_id || "";
+    drawGoogleButton("googleBox", "googleBtn", authMode === "signup" ? "signup_with" : "continue_with");
+  }).catch(() => {});
 }
 
 // ---------------- Navigation ----------------
@@ -81,6 +167,7 @@ async function startApp() {
   const start = location.hash.slice(1);
   go(loaders[start] ? start : "overview");
   refreshBadge();
+  startLive();
 }
 
 // ---------------- Forgot password ----------------
@@ -157,6 +244,10 @@ async function showJoin(token) {
     $("joinInfo").innerHTML = `<p class="center">You're invited to join <b>${esc(i.business)}</b> as an <b>${esc(ROLE_NAME[i.role] || i.role)}</b>.</p>`;
     f.email.value = i.email;
     f.classList.remove("hidden");
+    api("/api/info").then(info => {
+      googleClientId = info.google_client_id || "";
+      drawGoogleButton("googleJoinBox", "googleJoinBtn", "continue_with");
+    }).catch(() => {});
     f.name.focus();
   } catch (ex) {
     $("joinInfo").innerHTML = `<p class="err center">${esc(ex.message)}</p>`;
@@ -876,6 +967,11 @@ loaders.account = async () => {
   $("accEmail").textContent = s.user.name ? s.user.email : "";
   $("accRole").textContent = ROLE_NAME[s.user.role] || "";
   $("accOrg").textContent = s.org.name;
+  const googleOnly = s.user.google && !s.user.has_password;
+  $("googleNote").classList.toggle("hidden", !googleOnly);
+  $("currentPwLabel").classList.toggle("hidden", googleOnly);
+  $("passwordTitle").textContent = googleOnly ? "Choose a password (optional)" : "Change password";
+  showNotifyState();
 };
 
 async function saveProfile(e) {
@@ -898,7 +994,8 @@ async function changePassword(e) {
   try {
     const s = await api("/api/auth/password", {method: "POST", json: {current_password: f.current_password.value, new_password: f.new_password.value}});
     session.set(s);  // this device stays logged in; others are logged out
-    f.reset(); msg.className = "small muted"; msg.textContent = "Password changed. Other devices have been logged out.";
+    f.reset(); loaders.account();
+    msg.className = "small muted"; msg.textContent = "Password saved. Other devices have been logged out.";
   } catch (ex) { msg.textContent = ex.message; }
 }
 
@@ -1169,11 +1266,100 @@ async function saveSettings(e) {
   } catch (ex) { $("settingsMsg").textContent = ex.message; }
 }
 
+// ---------------- Live dashboard ----------------
+// Every few seconds the dashboard asks the server for a tiny summary (/api/pulse). When something changed,
+// the badge updates, the screen you're on refreshes, and new handoffs and bookings pop up.
+// If you're typing on that screen, it waits and shows "New updates" instead of losing your text.
+let liveTimer = null, livePrev = null, liveFails = 0, pendingRefresh = false;
+const LIVE_VIEWS = {tickets: ["ticket", "event"], overview: ["ticket", "event", "appointment"], appointments: ["appointment"],
+  insights: ["ticket"], knowledge: ["kb"]};
+
+function stopLive() { clearTimeout(liveTimer); liveTimer = null; livePrev = null; }
+function startLive() { stopLive(); liveTick(); }
+
+function scheduleLive() {
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(liveTick, document.hidden ? 30000 : 4000);
+}
+
+function typingInView() {
+  const a = document.activeElement;
+  return a && a.closest(".view:not(.hidden)") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox";
+}
+
+function refreshView() {
+  pendingRefresh = false; $("updatesBar").classList.add("hidden");
+  loaders[current]?.();
+}
+
+async function liveTick() {
+  if (!session.get()) return;
+  try {
+    const p = await api("/api/pulse");
+    liveFails = 0; $("liveDot").classList.remove("off");
+    if (livePrev) {
+      const changed = new Set();
+      if (p.last_ticket !== livePrev.last_ticket || p.open_handoffs !== livePrev.open_handoffs) changed.add("ticket");
+      if (p.last_event !== livePrev.last_event) changed.add("event");
+      if (p.last_appointment !== livePrev.last_appointment || p.cancelled_appointments !== livePrev.cancelled_appointments) changed.add("appointment");
+      if (p.kb_version !== livePrev.kb_version) changed.add("kb");
+      const h = p.latest_handoff, b = p.latest_booking;
+      if (h && h.id > (livePrev.latest_handoff?.id || 0) && h.id > livePrev.last_ticket) {
+        alertUser("A customer needs a person", `“${h.question}”`, "tickets");
+      }
+      if (b && b.id > livePrev.last_appointment) {
+        alertUser("New booking", `${b.service} for ${b.customer_name}, ${when(b.start)}`, "appointments");
+      }
+      if (changed.has("ticket") || changed.has("event")) refreshBadge();
+      const watch = LIVE_VIEWS[current] || [];
+      if (watch.some(k => changed.has(k))) {
+        if (typingInView()) { pendingRefresh = true; $("updatesBar").classList.remove("hidden"); }
+        else refreshView();
+      }
+    }
+    livePrev = p;
+    document.title = (p.open_handoffs ? `(${p.open_handoffs}) ` : "") + `${session.get().org.name} – AskOwl AI`;
+  } catch (ex) {
+    if (ex.status === 401) return stopLive();
+    if (++liveFails >= 2) $("liveDot").classList.add("off");
+  }
+  scheduleLive();
+}
+
+function alertUser(title, body, view) {
+  toast(`${title}: ${body}`);
+  try {
+    if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+      const n = new Notification(title, {body, tag: "askowl-" + view});
+      n.onclick = () => { window.focus(); go(view); n.close(); };
+    }
+  } catch {}
+}
+
+function showNotifyState() {
+  const btn = $("notifyBtn"), msg = $("notifyMsg");
+  if (!("Notification" in window)) { btn.disabled = true; msg.textContent = "This browser can't show pop-ups."; return; }
+  const p = Notification.permission;
+  btn.disabled = p !== "default";
+  btn.textContent = p === "granted" ? "Pop-up alerts are on" : "Turn on pop-up alerts";
+  msg.textContent = p === "denied" ? "Blocked in your browser settings. Allow notifications for this site to turn them on." : "";
+}
+$("notifyBtn").onclick = async () => {
+  try { await Notification.requestPermission(); } catch {}
+  showNotifyState();
+  if (Notification.permission === "granted") toast("Pop-up alerts are on for this device");
+};
+$("updatesShow").onclick = refreshView;
+document.addEventListener("visibilitychange", () => { if (!document.hidden && liveTimer) { clearTimeout(liveTimer); liveTick(); } });
+
 // ---------------- Wiring ----------------
-document.querySelectorAll(".seg [data-mode]").forEach(b => (b.onclick = () => setAuthMode(b.dataset.mode)));
+document.querySelectorAll(".seg [data-mode]").forEach(b => (b.onclick = () => {
+  setAuthMode(b.dataset.mode);
+  if (googleClientId) drawGoogleButton("googleBox", "googleBtn", b.dataset.mode === "signup" ? "signup_with" : "continue_with");
+}));
 $("authForm").onsubmit = submitAuth;
 $("authForm").addEventListener("input", () => ($("authErr").textContent = ""));
-$("logout").onclick = () => { session.clear(); showAuth(); };
+$("logout").onclick = () => { session.clear(); showAuth(); try { google.accounts.id.disableAutoSelect(); } catch {} };
 window.addEventListener("askowl:logout", showAuth);
 
 document.querySelectorAll("#nav a").forEach(a => (a.onclick = () => go(a.dataset.view)));

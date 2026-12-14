@@ -8,8 +8,8 @@ from app.api.routes.auth import session_for
 from app.core import config
 from app.db.models import Organization
 from app.db.session import get_db
-from app.schemas import AcceptInviteIn, InviteIn, RoleIn
-from app.services import email, team
+from app.schemas import AcceptInviteIn, GoogleJoin, InviteIn, RoleIn
+from app.services import email, google_auth, team
 
 router = APIRouter(tags=["team"])
 
@@ -112,6 +112,22 @@ def invite_info(token: str, db: Session = Depends(get_db)):
 def accept(token: str, body: AcceptInviteIn, db: Session = Depends(get_db)):
     try:
         user = team.accept_invite(db, token, body.password, body.name)
+    except team.TeamError as e:
+        _fail(e)
+    return session_for(user)
+
+
+@router.post("/api/invites/{token}/accept-google", status_code=201)
+def accept_with_google(token: str, body: GoogleJoin, db: Session = Depends(get_db)):
+    """Join a team with the Google account that has the invited email address."""
+    try:
+        claims = google_auth.verify(body.credential)
+    except google_auth.GoogleAuthError as e:
+        raise HTTPException(401, str(e)) from e
+    try:
+        user = team.accept_invite(
+            db, token, None, claims.get("name", ""), email=claims["email"], google_sub=claims["sub"]
+        )
     except team.TeamError as e:
         _fail(e)
     return session_for(user)

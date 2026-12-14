@@ -146,3 +146,19 @@ fieldset.events .check input { margin-top:3px }
 .hook-secret { font-family:ui-monospace, Menlo, monospace; font-size:13px }
 .howto { padding-left:18px; line-height:1.55 } .howto li { margin-bottom:6px }
 details summary { cursor:pointer; font-weight:550; margin-top:8px }
+
+/* Sign in with Google */
+.google { margin:18px 0 6px }
+.google-btn { display:flex; justify-content:center; min-height:44px }
+.or { display:flex; align-items:center; gap:10px; color:var(--muted); font-size:13px; margin:16px 0 4px }
+.or::before, .or::after { content:""; flex:1; height:1px; background:var(--line) }
+/* Live dashboard */
+.live { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); padding:8px 12px; margin-top:auto }
+.live span { width:8px; height:8px; border-radius:50%; background:#16a34a; box-shadow:0 0 0 0 rgba(22,163,74,.5); animation:pulse 2.4s infinite }
+.live.off span { background:#98a2b3; animation:none }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(22,163,74,.45) } 70% { box-shadow:0 0 0 7px rgba(22,163,74,0) } 100% { box-shadow:0 0 0 0 rgba(22,163,74,0) } }
+@media (prefers-reduced-motion: reduce) { .live span { animation:none } }
+.updates { position:sticky; top:12px; z-index:5; display:flex; gap:10px; align-items:center; justify-content:center; margin:0 auto 14px; width:max-content;
+  max-width:100%; background:var(--ink, #101828); color:#fff; padding:8px 16px; border-radius:999px; font-size:14px; box-shadow:0 6px 20px rgba(0,0,0,.15) }
+.updates .link { color:#c7d2fe }
+.live + .side-foot { margin-top:0 }

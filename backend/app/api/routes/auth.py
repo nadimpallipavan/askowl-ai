@@ -8,8 +8,8 @@ from app.core.ratelimit import Limiter, client_ip, wait_text
 from app.core.security import create_token, verify_password
 from app.db.models import User
 from app.db.session import get_db
-from app.schemas import ForgotIn, LoginRequest, PasswordChangeIn, ProfileIn, ResetIn, SignupRequest
-from app.services import email, orgs, passwords
+from app.schemas import ForgotIn, GoogleSignIn, LoginRequest, PasswordChangeIn, ProfileIn, ResetIn, SignupRequest
+from app.services import email, google_auth, orgs, passwords
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -20,6 +20,7 @@ login_fails_ip = Limiter(30, 15 * 60)
 forgot_email = Limiter(3, 60 * 60)
 forgot_ip = Limiter(10, 60 * 60)
 reset_tries_ip = Limiter(20, 60 * 60)
+google_ip = Limiter(30, 15 * 60)
 
 _FORGOT_REPLY = "If that email has an account, we've sent a link to reset the password. Check your inbox and spam."
 
@@ -36,6 +37,8 @@ def _profile(user: User) -> dict:
             "name": user.name,
             "role": user.role,
             "notify_handoffs": bool(user.notify_handoffs),
+            "has_password": user.has_password,
+            "google": bool(user.google_sub),
         },
         "org": {"id": user.org.id, "name": user.org.name, "slug": user.org.slug},
     }
@@ -67,6 +70,47 @@ def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)):
         login_fails_ip.hit(ip)
         raise HTTPException(401, "Wrong email or password.")
     login_fails_email.reset(address)
+    return session_for(user)
+
+
+def google_user(db: Session, claims: dict) -> User | None:
+    """The account for this Google login: matched by Google id, else by the verified email (then linked)."""
+    user = db.scalar(select(User).where(User.google_sub == claims["sub"]))
+    if user:
+        return user
+    user = db.scalar(select(User).where(User.email == claims["email"]))
+    if user and user.google_sub and user.google_sub != claims["sub"]:
+        raise HTTPException(401, "This email is linked to a different Google account.")
+    if user:
+        user.google_sub = claims["sub"]
+        db.commit()
+    return user
+
+
+@router.post("/google")
+def google(body: GoogleSignIn, request: Request, db: Session = Depends(get_db)):
+    """Log in, or create an account, with a Google ID token from the "Sign in with Google" button."""
+    ip = client_ip(request)
+    wait = google_ip.blocked(ip)
+    if wait:
+        _too_many(wait, "sign-in attempts")
+    try:
+        claims = google_auth.verify(body.credential)
+    except google_auth.GoogleAuthError as e:
+        google_ip.hit(ip)
+        raise HTTPException(401, str(e)) from e
+    user = google_user(db, claims)
+    if user:
+        return session_for(user)
+    if len(body.business_name.strip()) < 2:
+        # New person: the page asks for the business name, then sends the same token again.
+        return {"need_business": True, "email": claims["email"], "name": claims.get("name", "")}
+    try:
+        user = orgs.create_org_with_owner(
+            db, body.business_name, claims["email"], None, claims.get("name", ""), google_sub=claims["sub"]
+        )
+    except orgs.EmailTakenError as e:
+        raise HTTPException(409, str(e)) from e
     return session_for(user)
 
 
@@ -122,7 +166,7 @@ def update_me(body: ProfileIn, cur: Current = Depends(current), db: Session = De
 @router.post("/password")
 def change_password(body: PasswordChangeIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
     """Change your password. Other devices are logged out; this one gets a fresh login."""
-    if not verify_password(body.current_password, cur.user.password_hash):
+    if cur.user.has_password and not verify_password(body.current_password, cur.user.password_hash):
         raise HTTPException(400, "Your current password is not right.")
     passwords.set_password(db, cur.user, body.new_password)
     return session_for(cur.user)

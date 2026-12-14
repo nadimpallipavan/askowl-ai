@@ -23,6 +23,7 @@ def info():
         else ("semantic" if embeddings.is_enabled() else "keyword"),
         "meaning_search": semantic.status(),
         "demo_login": config.SEED_DEMO,
+        "google_client_id": config.GOOGLE_CLIENT_ID,
         "email": email.enabled(),
         "demo_business": config.DEMO_BUSINESS,
         "contact_email": config.CONTACT_EMAIL,
