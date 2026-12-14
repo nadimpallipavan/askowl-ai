@@ -2,10 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AskOwl AI</title>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.19.0">
+  <link rel="manifest" href="/app/manifest.json">
+  <meta name="theme-color" content="#4f46e5">
+  <link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="AskOwl">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.20.0">
 </head>
 <body>
 
@@ -90,7 +98,13 @@
 
 <!-- ============ App ============ -->
 <section id="app" class="hidden">
-  <aside class="side">
+  <header class="mobile-bar">
+    <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="sideNav"><span></span><span></span><span></span></button>
+    <b id="mobileTitle">Overview</b>
+    <span class="badge hidden" id="mobileBadge" title="Waiting for your team"></span>
+  </header>
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="side" id="sideNav">
     <div class="logo"><span class="dot">AI</span><span class="brand">AskOwl AI</span></div>
     <div class="org" id="orgName"></div>
     <nav id="nav">
@@ -451,10 +465,22 @@
           <div class="row"><button class="primary">Save</button><span id="profileMsg" class="small muted"></span></div>
         </form>
       </div>
-      <div class="card">
-        <h2>Pop-up alerts on this device</h2>
-        <p class="muted small">The dashboard updates by itself. Turn this on to also get a pop-up from your browser when a customer needs a person or books, even when AskOwl is in another tab.</p>
-        <div class="row"><button class="ghost" id="notifyBtn">Turn on pop-up alerts</button><span id="notifyMsg" class="small muted"></span></div>
+      <div class="card" id="appCard">
+        <h2>Phone app and notifications</h2>
+        <p class="muted small">Put AskOwl on your phone's home screen and get a notification when a customer needs a person, writes in a chat you joined, or books. No app store needed.</p>
+        <div id="installHelp" class="install-help">
+          <div data-os="ios" class="hidden"><b>iPhone or iPad:</b> open this page in <b>Safari</b>, tap the <b>Share</b> button, then <b>Add to Home Screen</b>. Open AskOwl from your home screen, come back here and turn on notifications.</div>
+          <div data-os="android" class="hidden"><b>Android:</b> tap <b>Install app</b> below (or Chrome's menu, then <b>Install app</b>), then turn on notifications.</div>
+          <div data-os="desktop" class="hidden"><b>Computer:</b> turn on notifications to get alerts even when AskOwl is in another tab. In Chrome or Edge you can also install it as an app from the address bar.</div>
+          <div data-os="installed" class="hidden"><b>You're using the AskOwl app.</b></div>
+        </div>
+        <div class="row wrap">
+          <button class="ghost hidden" id="installBtn">Install app</button>
+          <button class="primary" id="notifyBtn">Turn on notifications on this device</button>
+          <button class="ghost hidden" id="notifyTest">Send a test</button>
+          <span id="notifyMsg" class="small muted"></span>
+        </div>
+        <div id="deviceList" class="mt-s"></div>
       </div>
       <div class="card">
         <h2 id="passwordTitle">Change password</h2>
@@ -565,6 +591,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.19.0"></script>
+<script src="/assets/js/app.js?v=0.20.0"></script>
 </body>
 </html>

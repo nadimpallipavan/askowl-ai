@@ -65,6 +65,13 @@ AI is skipped and messages are just stored) → ai/closed. The widget polls GET 
 every 3 s while open (10 s closed); the open chat in the dashboard polls every 2 s; the list refreshes via
 /api/pulse. Polling keeps it working across both server processes without a message broker.
 
+## Phone app and push
+/app/ has a web app manifest, icons and a service worker (/app/sw.js: offline page, push display, open the
+right screen on tap). Web Push (RFC 8030/8291/8292) via pywebpush: the VAPID key is generated once and stored
+in `server_keys`; subscriptions in `push_subscriptions` (endpoint host must be a known push service). Sends
+run in a small background pool; 404/410 answers remove the subscription. iPhones need iOS 16.4+ and the app
+added to the home screen.
+
 ## Live dashboard
 `GET /api/pulse` returns a few indexed counts/maximums per business (open handoffs, newest ticket, ticket event,
 appointment, kb_version). The dashboard polls it every 4 s while visible (30 s in the background) and refreshes

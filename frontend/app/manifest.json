@@ -1,0 +1,20 @@
+{
+  "name": "AskOwl AI",
+  "short_name": "AskOwl",
+  "description": "Answer your customers' chats, handoffs and bookings from your phone.",
+  "id": "/app/",
+  "start_url": "/app/#overview",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f6f7f9",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {"src": "/app/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/app/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/app/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Live chats", "url": "/app/#chats", "icons": [{"src": "/app/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Tickets", "url": "/app/#tickets", "icons": [{"src": "/app/icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

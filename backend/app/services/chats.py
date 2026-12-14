@@ -84,6 +84,10 @@ def add(db: Session, chat: Chat, sender: str, text: str, author: User | None = N
         chat.visitor_seen_at = _now()
     db.commit()
     db.refresh(m)
+    if sender == "visitor" and chat.status == "human":
+        from app.services import push
+
+        push.chat_message(db, chat, m.text)  # tell the team member who's in the chat
     return m
 
 

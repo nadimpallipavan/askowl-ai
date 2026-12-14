@@ -13,6 +13,7 @@ from app.api.routes import (
     health,
     invoices,
     public,
+    push,
     research,
     settings,
     team,
@@ -39,6 +40,7 @@ modules = (
     voice,
     webhooks,
     chats,
+    push,
 )
 for module in modules:
     api_router.include_router(module.router)

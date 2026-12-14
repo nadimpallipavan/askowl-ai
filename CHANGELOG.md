@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.0 — 2026-12-14 — Phone app and push notifications
+- The dashboard is now an installable app (no app store): app icon, full-screen standalone mode, an
+  offline page, and shortcuts to Live chats and Tickets. iPhone: Share, then Add to Home Screen; Android:
+  Install app. My account shows the right steps for the device.
+- Push notifications (Web Push) to phones and computers, even when AskOwl is closed: a customer needs a
+  person (to everyone with handoff alerts on), a new message in a live chat you joined (to you only),
+  and new bookings (to everyone with notifications on). Tapping one opens the right screen.
+  Per-device on/off, a list of your devices, and a test button. Logging out turns them off on that device.
+- The server makes its own signing key (VAPID) once and keeps it in the database; messages are
+  encrypted end to end. Only real push services are accepted as addresses; removed devices are cleaned up.
+- Phone layout: top bar with the screen name and a badge, slide-out menu, larger tap targets, no zoom
+  on form fields, safe areas on iPhones. New dependency: pywebpush.
+
 ## 0.19.1 — 2026-12-14
 - Handoff replies no longer promise "I'm connecting you … now" when nobody may be free; they say the
   question is passed to the team ("I'll let our team know you'd like to talk to a person").

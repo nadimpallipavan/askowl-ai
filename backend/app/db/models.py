@@ -194,6 +194,30 @@ class Appointment(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
+class ServerKey(Base):
+    """Keys the server makes for itself once and keeps (e.g. the Web Push signing key)."""
+
+    __tablename__ = "server_keys"
+
+    name: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
+class PushSubscription(Base):
+    """One phone or browser that gets push notifications for one team member."""
+
+    __tablename__ = "push_subscriptions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(1000), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    label: Mapped[str] = mapped_column(String(120), default="")  # e.g. "iPhone", shown in My account
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
 class Chat(Base):
     """One website-chat conversation. AskOwl answers until someone on the team joins; then AskOwl pauses
     and the person replies, until they hand it back or end it."""

@@ -11,4 +11,5 @@ python-docx>=1.1
 psycopg[binary]>=3.1
 numpy>=1.26
 fastembed>=0.7  # meaning-based search on the server (ONNX, no GPU)
+pywebpush>=2.0  # push notifications to the phone app (Web Push, VAPID)
 tzdata>=2024.1  # time zones for booking, also on slim Docker images

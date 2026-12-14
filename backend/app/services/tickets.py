@@ -44,6 +44,9 @@ def create(
 
         notifications.dispatch(t.id)  # email the team in the background
         _webhook(db, t, "handoff.created", "created")
+        from app.services import push
+
+        push.handoff(db, t)
     return t
 
 

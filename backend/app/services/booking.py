@@ -250,6 +250,9 @@ def book(
 
     notifications.dispatch_booking(appt.id)
     _webhook(db, appt, org, "appointment.booked")
+    from app.services import push
+
+    push.booking(db, appt, when_text(appt, org))
     return appt
 
 

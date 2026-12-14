@@ -187,3 +187,19 @@ class GoogleJoin(BaseModel):
 
 class ChatReplyIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(..., min_length=10, max_length=200)
+    auth: str = Field(..., min_length=4, max_length=100)
+
+
+class PushSubscribeIn(BaseModel):
+    endpoint: str = Field(..., min_length=10, max_length=1000)
+    keys: PushKeys
+    label: str = Field("", max_length=120)
+
+
+class PushUnsubscribeIn(BaseModel):
+    endpoint: str = Field("", max_length=1000)
+    id: int | None = None

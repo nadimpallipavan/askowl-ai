@@ -142,6 +142,9 @@ function go(view) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("hidden", v.dataset.view !== view));
   try { history.replaceState(null, "", "#" + view); } catch {}
   if (view !== "chats") clearTimeout(chatTimer);
+  const link = document.querySelector(`#nav a[data-view="${view}"]`);
+  $("mobileTitle").textContent = link ? link.firstChild.textContent.trim() : "AskOwl";
+  setMenu(false);
   loaders[view]?.();
 }
 
@@ -1415,6 +1418,8 @@ async function liveTick() {
     livePrev = p;
     $("chatBadge").textContent = p.waiting_chats;
     $("chatBadge").classList.toggle("hidden", !p.waiting_chats);
+    const total = p.open_handoffs + p.waiting_chats;
+    $("mobileBadge").textContent = total; $("mobileBadge").classList.toggle("hidden", !total);
     document.title = (p.open_handoffs ? `(${p.open_handoffs}) ` : "") + `${session.get().org.name} – AskOwl AI`;
   } catch (ex) {
     if (ex.status === 401) return stopLive();
@@ -1426,26 +1431,113 @@ async function liveTick() {
 function alertUser(title, body, view) {
   toast(`${title}: ${body}`);
   try {
-    if ("Notification" in window && Notification.permission === "granted" && document.hidden) {
+    // With push on, this device already gets a notification from the server; don't show two.
+    if (!localStorage.getItem("askowl_push") && "Notification" in window && Notification.permission === "granted" && document.hidden) {
       const n = new Notification(title, {body, tag: "askowl-" + view});
       n.onclick = () => { window.focus(); go(view); n.close(); };
     }
   } catch {}
 }
 
-function showNotifyState() {
-  const btn = $("notifyBtn"), msg = $("notifyMsg");
-  if (!("Notification" in window)) { btn.disabled = true; msg.textContent = "This browser can't show pop-ups."; return; }
-  const p = Notification.permission;
-  btn.disabled = p !== "default";
-  btn.textContent = p === "granted" ? "Pop-up alerts are on" : "Turn on pop-up alerts";
-  msg.textContent = p === "denied" ? "Blocked in your browser settings. Allow notifications for this site to turn them on." : "";
+// ---------------- Phone app: install, push notifications ----------------
+const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+let installEvent = null, swReady = null;
+
+if ("serviceWorker" in navigator) {
+  swReady = navigator.serviceWorker.register("/app/sw.js", {scope: "/app/"}).then(() => navigator.serviceWorker.ready).catch(() => null);
+  navigator.serviceWorker.addEventListener("message", e => {  // a notification was tapped while the app was open
+    if (e.data?.askowl === "open") { const v = new URL(e.data.url).hash.slice(1); if (loaders[v]) go(v); }
+  });
 }
-$("notifyBtn").onclick = async () => {
-  try { await Notification.requestPermission(); } catch {}
-  showNotifyState();
-  if (Notification.permission === "granted") toast("Pop-up alerts are on for this device");
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvent = e; $("installBtn").classList.remove("hidden"); });
+window.addEventListener("appinstalled", () => { installEvent = null; $("installBtn").classList.add("hidden"); toast("AskOwl is installed"); });
+$("installBtn").onclick = async () => {
+  if (!installEvent) return;
+  installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; $("installBtn").classList.add("hidden");
 };
+
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) || isIOS() && !/iPhone/.test(ua) && navigator.maxTouchPoints > 1 ? "iPad"
+    : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "Computer";
+  const app = isStandalone() ? "app" : /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "browser";
+  return `${os} (${app})`;
+}
+
+function b64ToBytes(b64) {
+  const s = atob((b64 + "=".repeat((4 - b64.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(s, c => c.charCodeAt(0));
+}
+
+async function currentPushSub() {
+  if (!pushSupported() || !swReady) return null;
+  const reg = await swReady; return reg ? reg.pushManager.getSubscription() : null;
+}
+
+async function showNotifyState() {
+  const btn = $("notifyBtn"), msg = $("notifyMsg");
+  const os = isStandalone() ? "installed" : isIOS() ? "ios" : /Android/.test(navigator.userAgent) ? "android" : "desktop";
+  document.querySelectorAll("#installHelp [data-os]").forEach(d => d.classList.toggle("hidden", d.dataset.os !== os));
+  msg.textContent = ""; btn.disabled = false;
+  if (!pushSupported()) {
+    btn.disabled = true;
+    msg.textContent = isIOS() && !isStandalone() ? "On iPhone, add AskOwl to your home screen first (see above), then open it from there." : "This browser can't get notifications.";
+  } else if (Notification.permission === "denied") {
+    btn.disabled = true;
+    msg.textContent = "Notifications are blocked for this site. Allow them in your browser or phone settings, then come back.";
+  } else {
+    const sub = await currentPushSub().catch(() => null);
+    btn.textContent = sub ? "Turn off notifications on this device" : "Turn on notifications on this device";
+    btn.className = sub ? "ghost" : "primary";
+    $("notifyTest").classList.toggle("hidden", !sub);
+    try { sub ? localStorage.setItem("askowl_push", "1") : localStorage.removeItem("askowl_push"); } catch {}
+  }
+  try {
+    const list = await api("/api/push/devices");
+    $("deviceList").innerHTML = list.length ? `<div class="muted small">Getting notifications:</div>` + list.map(d =>
+      `<div class="device-row"><span>${esc(d.label)} <span class="muted small">since ${when(d.created_at)}</span></span><button class="link" data-unsub="${d.id}">Remove</button></div>`).join("") : "";
+  } catch {}
+}
+
+$("notifyBtn").onclick = async () => {
+  const msg = $("notifyMsg"); $("notifyBtn").disabled = true;
+  try {
+    const reg = await swReady;
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) {
+      await api("/api/push/unsubscribe", {method: "POST", json: {endpoint: existing.endpoint}}).catch(() => {});
+      await existing.unsubscribe();
+      toast("Notifications are off on this device");
+    } else {
+      if (await Notification.requestPermission() !== "granted") throw new Error("Notifications weren't allowed.");
+      const {public_key} = await api("/api/push/key");
+      const sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToBytes(public_key)});
+      await api("/api/push/subscribe", {method: "POST", json: {...sub.toJSON(), label: deviceLabel()}});
+      toast("Notifications are on for this device");
+    }
+  } catch (ex) { msg.textContent = ex.message || "Couldn't change notifications."; }
+  await showNotifyState();
+};
+$("notifyTest").onclick = async () => {
+  try { await api("/api/push/test", {method: "POST"}); toast("Test sent. It should arrive in a few seconds."); } catch (ex) { toast(ex.message); }
+};
+$("deviceList").addEventListener("click", async e => {
+  const id = e.target.dataset.unsub; if (!id) return;
+  await api("/api/push/unsubscribe", {method: "POST", json: {id: +id}}).catch(ex => toast(ex.message));
+  showNotifyState();
+});
+
+// Small screens: the menu slides out from the left.
+function setMenu(open) {
+  $("sideNav").classList.toggle("open", open);
+  $("scrim").hidden = !open;
+  $("menuBtn").setAttribute("aria-expanded", String(open));
+}
+$("menuBtn").onclick = () => setMenu(!$("sideNav").classList.contains("open"));
+$("scrim").onclick = () => setMenu(false);
+document.addEventListener("keydown", e => { if (e.key === "Escape") setMenu(false); });
 $("updatesShow").onclick = refreshView;
 document.addEventListener("visibilitychange", () => { if (!document.hidden && liveTimer) { clearTimeout(liveTimer); liveTick(); } });
 
@@ -1456,7 +1548,14 @@ document.querySelectorAll(".seg [data-mode]").forEach(b => (b.onclick = () => {
 }));
 $("authForm").onsubmit = submitAuth;
 $("authForm").addEventListener("input", () => ($("authErr").textContent = ""));
-$("logout").onclick = () => { session.clear(); showAuth(); try { google.accounts.id.disableAutoSelect(); } catch {} };
+$("logout").onclick = async () => {
+  try {  // stop this device getting the previous person's notifications
+    const sub = await currentPushSub();
+    if (sub) { await api("/api/push/unsubscribe", {method: "POST", json: {endpoint: sub.endpoint}}).catch(() => {}); await sub.unsubscribe(); }
+    localStorage.removeItem("askowl_push");
+  } catch {}
+  session.clear(); showAuth(); try { google.accounts.id.disableAutoSelect(); } catch {}
+};
 window.addEventListener("askowl:logout", showAuth);
 
 document.querySelectorAll("#nav a").forEach(a => (a.onclick = () => go(a.dataset.view)));
