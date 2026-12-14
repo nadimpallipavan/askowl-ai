@@ -13,7 +13,13 @@ class EmptyDocumentError(ValueError):
 
 
 def add_document(db: Session, org: Organization, filename: str, data: bytes, content_type: str = "") -> Document:
-    text = ingest.extract_text(filename, data)
+    return add_text(db, org, filename, ingest.extract_text(filename, data), content_type)
+
+
+def add_text(
+    db: Session, org: Organization, filename: str, text: str, content_type: str = "", source_url: str = ""
+) -> Document:
+    """Store already-extracted text (Markdown-style headings split it into sections)."""
     pieces = ingest.chunk(filename, text)
     if not pieces:
         raise EmptyDocumentError("No readable text found. Scanned PDFs need OCR first.")
@@ -26,6 +32,7 @@ def add_document(db: Session, org: Organization, filename: str, data: bytes, con
         content_type=content_type,
         chars=len(text),
         chunk_count=len(pieces),
+        source_url=source_url,
     )
     db.add(doc)
     db.flush()

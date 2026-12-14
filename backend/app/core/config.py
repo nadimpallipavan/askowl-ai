@@ -58,6 +58,14 @@ elif DATABASE_URL.startswith("postgresql://"):
 SECRET_KEY = os.getenv("SECRET_KEY") or ("dev-only-change-me-" + "x" * 32)  # empty in .env = dev default
 HANDOFF_ALERTS_PER_HOUR = int(os.getenv("HANDOFF_ALERTS_PER_HOUR", "10"))  # per business, protects email limits
 
+# Website import: read a business's own site into its knowledge base (see services/site_import.py).
+SITE_IMPORT_MAX_PAGES = int(os.getenv("SITE_IMPORT_MAX_PAGES", "50"))  # most pages one import may add
+SITE_IMPORT_DELAY_SECONDS = float(os.getenv("SITE_IMPORT_DELAY_SECONDS", "0.3"))  # pause between requests
+SITE_IMPORT_TIME_LIMIT_SECONDS = int(os.getenv("SITE_IMPORT_TIME_LIMIT_SECONDS", "300"))
+SITE_IMPORTS_PER_HOUR = int(os.getenv("SITE_IMPORTS_PER_HOUR", "6"))  # per business
+# Only for local testing: allow http:// to private network addresses. Never true in production.
+SITE_IMPORT_ALLOW_PRIVATE = os.getenv("SITE_IMPORT_ALLOW_PRIVATE", "false").lower() == "true"
+
 # Webhooks: AskOwl sends handoffs and bookings to addresses a business adds (Zapier, Make, Slack, a CRM).
 WEBHOOKS_PER_BUSINESS = int(os.getenv("WEBHOOKS_PER_BUSINESS", "5"))
 WEBHOOK_TIMEOUT_SECONDS = float(os.getenv("WEBHOOK_TIMEOUT_SECONDS", "10"))

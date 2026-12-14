@@ -4,10 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Current, admin, current
 from app.core import config
-from app.db.models import Chunk, Document
+from app.db.models import Chunk, Document, SiteImport
 from app.db.session import get_db
-from app.schemas import QuickAnswerIn
-from app.services import documents, ingest
+from app.schemas import QuickAnswerIn, SiteImportIn
+from app.services import documents, ingest, site_import
 
 router = APIRouter(prefix="/api/documents", tags=["knowledge base"])
 
@@ -18,6 +18,7 @@ def _doc(d: Document) -> dict:
         "filename": d.filename,
         "chars": d.chars,
         "chunk_count": d.chunk_count,
+        "source_url": d.source_url,
         "created_at": d.created_at.isoformat(),
     }
 
@@ -73,3 +74,31 @@ def delete(doc_id: int, cur: Current = Depends(admin), db: Session = Depends(get
     if not doc or doc.org_id != cur.org.id:
         raise HTTPException(404, "Document not found.")
     documents.delete_document(db, cur.org, doc)
+
+
+# ---------------- Import from your website ----------------
+@router.post("/import-site", status_code=202)
+def import_site(body: SiteImportIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """Start reading the business's website into the knowledge base (runs in the background)."""
+    try:
+        job = site_import.start(db, cur.org, body.url, body.max_pages)
+    except site_import.SiteImportError as e:
+        raise HTTPException(400, str(e)) from e
+    db.refresh(job)
+    return site_import.to_dict(job)
+
+
+@router.get("/imports")
+def list_imports(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    site_import.expire_stale(db, cur.org.id)
+    rows = db.scalars(select(SiteImport).where(SiteImport.org_id == cur.org.id).order_by(SiteImport.id.desc()).limit(5))
+    return [site_import.to_dict(j) for j in rows]
+
+
+@router.get("/imports/{job_id}")
+def get_import(job_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    site_import.expire_stale(db, cur.org.id)
+    job = db.get(SiteImport, job_id)
+    if not job or job.org_id != cur.org.id:
+        raise HTTPException(404, "Not found.")
+    return site_import.to_dict(job, with_details=True)

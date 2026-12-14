@@ -51,6 +51,15 @@ Meaning vectors are stored per section as `model|base64 float32` (`chunks.semant
 at upload or on first use, and recalculated if the model changes. About 430 MB of memory and
 ~0.2 s per question per server process.
 
+## Website import (Knowledge base)
+`services/site_import.py`: a background job (`site_imports` table; the page polls it) that fetches the start
+page, robots.txt and sitemap(s), then walks same-site links breadth-first up to the page limit (at most 4×
+the limit in requests). Each HTML page is converted to Markdown-style text by a small HTMLParser that drops
+nav/footer/aside/forms/scripts/hidden elements and prefers <main>/<article>; PDFs go through the normal PDF
+reader. Pages are stored with `documents.add_text(..., source_url=...)`; a re-run replaces the document with
+the same `source_url` (or leaves it if the text is identical). Jobs left "running" past the time limit after
+a restart are marked stopped (only old ones, since another server process may be running a recent one).
+
 ## Webhooks (Connections page)
 `services/webhooks.emit()` is called after tickets and appointments change (handoff.created, handoff.updated,
 appointment.booked, appointment.cancelled). It builds the event once and queues one send per subscribed

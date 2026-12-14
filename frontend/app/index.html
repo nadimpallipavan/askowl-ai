@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AskOwl AI</title>
   <meta name="robots" content="noindex">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.15.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.16.0">
 </head>
 <body>
 
@@ -169,13 +169,25 @@
     <div class="view hidden" data-view="knowledge">
       <h1>Knowledge base</h1>
       <p class="muted">The assistant answers only from these files. Update them any time; changes apply instantly.</p>
+      <div class="card admin-only" id="siteCard">
+        <h2>Import from your website</h2>
+        <p class="muted small">AskOwl reads the pages of your own website (menus and footers left out) and adds them here.
+          Run it again after you change your site to update the pages.</p>
+        <form id="siteForm" class="row wrap" novalidate>
+          <input name="url" placeholder="www.yourbusiness.com" autocomplete="url" maxlength="500">
+          <label class="inline">Up to
+            <select name="max_pages"><option>10</option><option selected>25</option><option>50</option></select> pages</label>
+          <button class="primary" id="siteGo">Import</button>
+        </form>
+        <div id="siteStatus" class="mt-s"></div>
+      </div>
       <label class="drop admin-only" id="drop">
         <input type="file" id="fileInput" multiple accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.csv">
         <strong>Drop files here or click to upload</strong>
         <span class="muted small">PDF, Word, Markdown, text, HTML, CSV · up to 15 MB each</span>
       </label>
       <div id="uploadMsg"></div>
-      <div class="card"><table id="docTable"><thead><tr><th>File</th><th>Sections</th><th>Size</th><th>Added</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="card"><table id="docTable"><thead><tr><th>Document</th><th>Sections</th><th>Size</th><th>Added</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
 
     <!-- Playground -->
@@ -504,6 +516,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.15.0"></script>
+<script src="/assets/js/app.js?v=0.16.0"></script>
 </body>
 </html>

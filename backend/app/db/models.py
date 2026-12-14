@@ -111,6 +111,7 @@ class Document(Base):
     content_type: Mapped[str] = mapped_column(String(100), default="")
     chars: Mapped[int] = mapped_column(Integer, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    source_url: Mapped[str] = mapped_column(String(500), default="")  # set for pages imported from a website
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     chunks: Mapped[list["Chunk"]] = relationship(back_populates="document", cascade="all, delete-orphan")
@@ -184,6 +185,26 @@ class Appointment(Base):
     channel: Mapped[str] = mapped_column(String(20), default="web")  # web | staff
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class SiteImport(Base):
+    """One run of "Import from your website" (runs in the background; the page polls it)."""
+
+    __tablename__ = "site_imports"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    max_pages: Mapped[int] = mapped_column(Integer, default=25)
+    status: Mapped[str] = mapped_column(String(20), default="running")  # running | done | failed
+    pages_checked: Mapped[int] = mapped_column(Integer, default=0)
+    pages_added: Mapped[int] = mapped_column(Integer, default=0)
+    pages_updated: Mapped[int] = mapped_column(Integer, default=0)
+    pages_skipped: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str] = mapped_column(String(300), default="")
+    details: Mapped[str] = mapped_column(Text, default="[]")  # JSON list of {"url", "result", "title"?}
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
 
 
 class Webhook(Base):

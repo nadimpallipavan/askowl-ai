@@ -79,6 +79,7 @@ _ADDED_COLUMNS = [
     ("organizations", "booking_days_ahead", "INTEGER NOT NULL DEFAULT 30"),
     ("organizations", "calendar_token", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("chunks", "semantic_vec", "TEXT NOT NULL DEFAULT ''"),  # v0.14
+    ("documents", "source_url", "VARCHAR(500) NOT NULL DEFAULT ''"),  # v0.16
 ]
 
 

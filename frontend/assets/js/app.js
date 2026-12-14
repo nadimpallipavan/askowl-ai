@@ -393,12 +393,61 @@ $("deleteReport").onclick = async () => {
 
 // ---------------- Knowledge base ----------------
 loaders.knowledge = async () => {
-  const docs = await api("/api/documents");
+  const [docs, imports] = await Promise.all([api("/api/documents"), api("/api/documents/imports")]);
+  if (imports[0]) showImport(imports[0]);
+  if (imports[0]?.status === "running" && !importTimer) watchImport(imports[0].id).catch(() => {});
   $("docTable").querySelector("tbody").innerHTML = docs.length ? docs.map(d => `
-    <tr><td>${esc(d.filename)}</td><td>${d.chunk_count}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td>${when(d.created_at)}</td>
+    <tr><td>${d.source_url ? `<span class="tag gray">Website</span> <a href="${esc(d.source_url)}" target="_blank" rel="noopener">${esc(d.filename)}</a>` : esc(d.filename)}</td><td>${d.chunk_count}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td>${when(d.created_at)}</td>
     <td><button class="danger" data-del="${d.id}" data-name="${esc(d.filename)}">Remove</button></td></tr>`).join("")
     : `<tr><td colspan="5" class="muted">No documents yet. Upload your FAQs, price list, policies or manuals.</td></tr>`;
 };
+
+// Import from your website: start it, then check its progress every 2 seconds until it finishes.
+let importTimer = null;
+function showImport(j) {
+  const box = $("siteStatus");
+  const got = j.pages_added + j.pages_updated;
+  const counts = `${j.pages_added} added, ${j.pages_updated} updated, ${j.pages_skipped} skipped`;
+  if (j.status === "running") {
+    box.innerHTML = `<p><span class="tag warn">Importing</span> ${esc(j.url)} · checked ${j.pages_checked} page(s) · ${counts}…</p>`;
+  } else {
+    const head = j.status === "done"
+      ? `<span class="tag ok">Imported</span> ${got} page(s) from ${esc(j.url)} <span class="muted small">(${counts}) · ${when(j.finished_at)}</span>`
+      : `<span class="tag bad">Import failed</span> ${esc(j.url)}`;
+    box.innerHTML = `<p>${head}</p>${j.error ? `<p class="small ${j.status === "failed" ? "err" : "muted"}">${esc(j.error)}</p>` : ""}
+      <button class="link" data-importdetails="${j.id}">Show pages</button><div id="importDetails"></div>`;
+  }
+  $("siteGo").disabled = j.status === "running";
+}
+async function watchImport(id) {
+  clearTimeout(importTimer);
+  const j = await api(`/api/documents/imports/${id}`);
+  showImport(j);
+  importTimer = null;
+  if (j.status === "running") importTimer = setTimeout(() => watchImport(id).catch(() => {}), 2000);
+  else { await loaders.knowledge(); if (j.status === "done") toast(`Imported ${j.pages_added + j.pages_updated} page(s)`); }
+}
+$("siteForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, url = f.url.value.trim();
+  if (!url || !url.includes(".")) return ($("siteStatus").innerHTML = `<div class="err">Enter your website address, like www.example.com</div>`);
+  $("siteGo").disabled = true;
+  try {
+    const j = await api("/api/documents/import-site", {method: "POST", json: {url, max_pages: +f.max_pages.value}});
+    showImport(j); watchImport(j.id);
+  } catch (ex) { $("siteStatus").innerHTML = `<div class="err">${esc(ex.message)}</div>`; $("siteGo").disabled = false; }
+};
+$("siteStatus").addEventListener("click", async e => {
+  const id = e.target.dataset.importdetails; if (!id) return;
+  const box = $("importDetails");
+  if (box.innerHTML) { box.innerHTML = ""; e.target.textContent = "Show pages"; return; }
+  const j = await api(`/api/documents/imports/${id}`);
+  const label = r => r === "added" ? `<span class="tag ok">Added</span>` : r === "updated" ? `<span class="tag ok">Updated</span>`
+    : r === "unchanged" ? `<span class="tag gray">No change</span>` : `<span class="tag gray">Skipped</span> <span class="muted small">${esc(r.replace(/^skipped: /, ""))}</span>`;
+  box.innerHTML = `<table class="mt-s"><tbody>${j.details.map(d =>
+    `<tr><td class="small hook-url">${esc(d.url)}</td><td>${label(d.result)}</td></tr>`).join("")}</tbody></table>`;
+  e.target.textContent = "Hide pages";
+});
 
 async function uploadFiles(fileList) {
   if (!fileList.length) return;

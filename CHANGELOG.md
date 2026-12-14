@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.16.0 — 2026-12-14 — Import from your website
+- Knowledge base → Import from your website: type the site's address and pick a page limit (10, 25 or 50).
+  AskOwl reads the business's own pages in the background and adds each as a document marked "Website",
+  with progress on screen and a list of every page (added, updated, unchanged, or why it was skipped).
+- Reads only the same site (www. and the bare domain count as one), follows the sitemap and links,
+  respects robots.txt (including Crawl-delay) and "noindex" pages, includes linked PDFs, and skips
+  images, downloads, addresses with ?query parts and pages that need JavaScript.
+- Clean text: menus, headers, footers, hidden parts, scripts and styles are left out; the page's
+  <main>/<article> is used when it has one; headings become sections; repeated pages are skipped.
+- Running it again updates pages already imported (matched by address) instead of adding copies;
+  unchanged pages are left alone.
+- Safe: public internet addresses only (every redirect re-checked), 2 MB per page (10 MB per PDF),
+  a pause between requests, a 5-minute limit, one import at a time and 6 per hour per business.
+
 ## 0.15.0 — 2026-12-14 — Connections (webhooks)
 - New Connections page (admins): add an address and AskOwl sends events to it the moment they happen:
   new handoff, handoff changed (contact details left, assigned, closed, reopened), appointment booked,

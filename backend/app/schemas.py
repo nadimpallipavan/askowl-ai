@@ -167,3 +167,8 @@ class WebhookUpdate(BaseModel):
     events: list[str] | None = Field(None, min_length=1, max_length=10)
     description: str | None = Field(None, max_length=100)
     active: bool | None = None
+
+
+class SiteImportIn(BaseModel):
+    url: str = Field(..., min_length=4, max_length=500)
+    max_pages: int = Field(25, ge=1, le=200)
