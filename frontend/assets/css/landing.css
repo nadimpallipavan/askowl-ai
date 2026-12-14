@@ -231,3 +231,16 @@ h3 { font-size: 21px; line-height: 1.25; font-weight: 600; }
   .foot-grid { grid-template-columns: 1fr 1fr; }
   .foot-grid > div:first-child { grid-column: 1 / -1; }
 }
+
+/* Privacy policy and terms */
+.legal { max-width: 760px; padding-top: 56px; padding-bottom: 80px; }
+.legal h1 { font-size: clamp(36px, 5vw, 52px); }
+.legal .updated { color: var(--muted); margin: 10px 0 28px; }
+.legal h2 { font-size: 26px; margin: 40px 0 12px; max-width: none; }
+.legal h3 { font-size: 19px; margin: 20px 0 6px; }
+.legal ul { padding-left: 22px; margin: 0 0 14px; }
+.legal li { margin-bottom: 8px; }
+.legal-foot a { color: var(--moon); }
+.foot-links { display: flex; gap: 18px; flex-wrap: wrap; }
+.foot-links a { color: var(--moon); text-decoration: none; }
+.foot-links a:hover { color: var(--white); }

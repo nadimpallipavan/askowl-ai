@@ -415,3 +415,12 @@ def test_homepage_and_dashboard_addresses(client, monkeypatch):
     info = client.get("/api/info").json()
     assert info["demo_business"] == "streamline-tv-internet-demo" and info["contact_email"] == "hello@askowl.test"
     assert config.app_url("tickets").endswith("/app/#tickets")
+
+
+def test_privacy_and_terms_pages(client):
+    for path, heading in (("/privacy/", "Privacy policy"), ("/terms/", "Terms of service")):
+        r = client.get(path)
+        assert r.status_code == 200 and f"<h1>{heading}</h1>" in r.text
+    assert client.get("/privacy", follow_redirects=True).status_code == 200
+    home = client.get("/").text
+    assert 'href="/privacy/"' in home and 'href="/terms/"' in home

@@ -32,11 +32,19 @@
     .then(function (info) {
       if (!info) return;
       if (info.contact_email) {
+        document.querySelectorAll(".contact-email").forEach(function (el) {
+          var a = document.createElement("a");
+          a.href = "mailto:" + info.contact_email;
+          a.textContent = info.contact_email;
+          el.replaceWith(a);
+        });
         var c = document.getElementById("contactLink");
-        c.href = "mailto:" + encodeURIComponent(info.contact_email).replace("%40", "@");
-        c.classList.remove("hidden");
+        if (c) {
+          c.href = "mailto:" + encodeURIComponent(info.contact_email).replace("%40", "@");
+          c.classList.remove("hidden");
+        }
       }
-      if (!info.demo_business) return;
+      if (!info.demo_business || !document.getElementById("tryChat")) return;
       var s = document.createElement("script");
       s.src = "/widget/widget.js";
       s.defer = true;

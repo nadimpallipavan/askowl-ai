@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.1 — 2026-12-14 — Privacy policy and terms
+- New /privacy/ and /terms/ pages (needed for publishing Sign in with Google, and for any professional
+  site): what we collect from businesses and their customers, how it's used, who it's shared with
+  (hosting, email, phone company, Google sign-in, connections the business sets up), retention, choices,
+  security. The contact address comes from CONTACT_EMAIL.
+- Links in the homepage footer, and "By continuing you agree to the Terms and Privacy policy" on the login screen.
+
 ## 0.18.0 — 2026-12-14 — Sign in with Google, live dashboard
 - "Continue with Google" on the login and sign-up screens, and on team invites. New people pick a
   business name in one step. Google's signed token is checked on the server against Google's public
