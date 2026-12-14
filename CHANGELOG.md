@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.19.0 — 2026-12-14 — Live chat takeover
+- New Live chats page (every role): website conversations from the last two days, people who want a
+  person first, with "On the website now" when the visitor's page is open.
+- Join a chat to reply yourself: AskOwl goes quiet, the visitor sees "<name> from the team is here" and
+  your messages within about 3 seconds. Hand it back to the AI or end the chat at any time. Only the
+  person who joined can reply; others see who is replying.
+- The widget keeps one conversation per visitor while they browse the site (same tab), shows the
+  history when they reopen it, marks new team replies with a red dot, and after a handoff says that
+  someone from the team can join.
+- Live chats badge and pop-up when a visitor wants a person; AI answers in chats are still saved as
+  tickets (linked to the chat) for Insights and accuracy.
+- Each chat has a private key held by the visitor's browser (only its hash is stored), sent in a header.
+
 ## 0.18.1 — 2026-12-14 — Privacy policy and terms
 - New /privacy/ and /terms/ pages (needed for publishing Sign in with Google, and for any professional
   site): what we collect from businesses and their customers, how it's used, who it's shared with

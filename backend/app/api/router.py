@@ -7,6 +7,7 @@ from app.api.routes import (
     assistant,
     auth,
     booking,
+    chats,
     documents,
     evals,
     health,
@@ -37,6 +38,7 @@ modules = (
     team,
     voice,
     webhooks,
+    chats,
 )
 for module in modules:
     api_router.include_router(module.router)

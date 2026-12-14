@@ -159,6 +159,7 @@ class Ticket(Base):
     )
     contact_name: Mapped[str] = mapped_column(String(100), default="")  # left by a website visitor
     contact: Mapped[str] = mapped_column(String(200), default="")  # their email or phone
+    chat_id: Mapped[int | None] = mapped_column(Integer, default=None, index=True)  # website chat it came from
 
 
 class Service(Base):
@@ -190,6 +191,38 @@ class Appointment(Base):
     status: Mapped[str] = mapped_column(String(20), default="booked", index=True)  # booked | cancelled
     channel: Mapped[str] = mapped_column(String(20), default="web")  # web | staff
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class Chat(Base):
+    """One website-chat conversation. AskOwl answers until someone on the team joins; then AskOwl pauses
+    and the person replies, until they hand it back or end it."""
+
+    __tablename__ = "chats"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    key_hash: Mapped[str] = mapped_column(String(64))  # SHA-256 of the visitor's private chat key
+    status: Mapped[str] = mapped_column(String(12), default="ai", index=True)  # ai | waiting | human | closed
+    agent_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    visitor_name: Mapped[str] = mapped_column(String(100), default="")
+    visitor_contact: Mapped[str] = mapped_column(String(200), default="")
+    page: Mapped[str] = mapped_column(String(300), default="")  # the page of the business's site it started on
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    last_message_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+    visitor_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)  # last time the widget checked in
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"), index=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    sender: Mapped[str] = mapped_column(String(10))  # visitor | ai | agent | system
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    text: Mapped[str] = mapped_column(Text)
+    ticket_id: Mapped[int | None] = mapped_column(Integer, default=None)  # the ticket an AI answer was saved as
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 

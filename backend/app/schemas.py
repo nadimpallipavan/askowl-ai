@@ -19,6 +19,8 @@ class LoginRequest(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000, examples=["My TV says no signal"])
+    chat_id: int | None = None  # website chat: continue this conversation (its key goes in the X-Chat-Key header)
+    page: str = Field("", max_length=300)  # website chat: the page it was opened on
 
 
 class SettingsUpdate(BaseModel):
@@ -181,3 +183,7 @@ class GoogleSignIn(BaseModel):
 
 class GoogleJoin(BaseModel):
     credential: str = Field(..., min_length=20, max_length=5000)
+
+
+class ChatReplyIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=2000)

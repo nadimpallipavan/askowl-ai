@@ -8,14 +8,15 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.core.ratelimit import Limiter, client_ip
-from app.db.models import Organization, Service
+from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn
-from app.services import booking, rag, tickets
+from app.services import booking, chats, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
 widget_limit = Limiter(config.PUBLIC_RATE_LIMIT, 60)  # questions per visitor per minute
+poll_limit = Limiter(150, 60)  # the open chat checks for team replies every few seconds
 
 
 def _rate_limit(request: Request) -> None:
@@ -108,15 +109,50 @@ def book_online(slug: str, body: BookIn, request: Request, db: Session = Depends
 def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depends(get_db)):
     _rate_limit(request)
     org = _org(db, slug)
-    if booking.wants_booking(body.question) and booking.is_open(db, org):
-        # Booking requests open the booking form in the chat instead of searching the documents.
-        return {"answer": "Sure, let's find you a time. Pick a service below.", "handoff": False, "booking": True}
-    answer = rag.answer(db, org, body.question)
-    ticket = tickets.create(db, org, answer, channel="web")
-    out = {"answer": answer.answer, "handoff": answer.handoff, "ticket_id": ticket.id}
+    chat = chats.for_visitor(db, org, body.chat_id, request.headers.get("x-chat-key", ""))
+    out: dict = {}
+    if not chat:  # first question (or the last chat was ended): start a conversation
+        chat, key = chats.start(db, org, body.page)
+        out["chat_key"] = key
+    out["chat_id"] = chat.id
+    try:
+        chats.add(db, chat, "visitor", body.question)
+        if chat.status == "human":
+            # Someone from the team is in the chat: AskOwl stays quiet and the message goes to them.
+            return out | {"answer": None, "handoff": False, "human": True}
+        if booking.wants_booking(body.question) and booking.is_open(db, org):
+            # Booking requests open the booking form in the chat instead of searching the documents.
+            text = "Sure, let's find you a time. Pick a service below."
+            m = chats.add(db, chat, "ai", text)
+            return out | {"answer": text, "handoff": False, "booking": True, "message_id": m.id}
+        answer = rag.answer(db, org, body.question)
+        ticket = tickets.create(db, org, answer, channel="web", chat_id=chat.id)
+        m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
+    except chats.ChatError as e:
+        raise HTTPException(400, str(e)) from e
+    if answer.handoff and chat.status == "ai":
+        chat.status = "waiting"  # shows at the top of the team's Live chats
+        db.commit()
+    out |= {"answer": answer.answer, "handoff": answer.handoff, "ticket_id": ticket.id, "message_id": m.id}
     if answer.handoff:
         out["contact_key"] = tickets.contact_key(ticket.id)  # lets this visitor leave an email or phone
     return out
+
+
+@router.get("/{slug}/chats/{chat_id}")
+def chat_updates(
+    slug: str, chat_id: int, request: Request, after: int = 0, history: bool = False, db: Session = Depends(get_db)
+):
+    """The widget checks here every few seconds for replies from the team. Needs the chat's X-Chat-Key."""
+    if not poll_limit.allow(client_ip(request)):
+        raise HTTPException(429, "Too many requests.")
+    org = _org(db, slug)
+    try:
+        chat = chats.visitor_chat(db, org, chat_id, request.headers.get("x-chat-key", ""))
+    except LookupError as e:
+        raise HTTPException(404, "Chat not found.") from e
+    chats.seen(db, chat)
+    return chats.visitor_state(db, chat, after, with_own=history)  # history: reopening the page shows everything
 
 
 @router.post("/{slug}/tickets/{ticket_id}/contact")
@@ -130,4 +166,7 @@ def leave_contact(slug: str, ticket_id: int, body: ContactIn, request: Request, 
         raise HTTPException(404, "Ticket not found.") from e
     except tickets.TicketError as e:
         raise HTTPException(400, str(e)) from e
+    if t.chat_id and (chat := db.get(Chat, t.chat_id)):
+        chat.visitor_name, chat.visitor_contact = t.contact_name, t.contact
+        db.commit()
     return {"ok": True, "contact": t.contact}

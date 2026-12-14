@@ -21,8 +21,11 @@ class TicketError(Exception):
     """A rule was broken; the message is safe to show."""
 
 
-def create(db: Session, org: Organization, answer: Answer, channel: str, caller: str = "", call_id: str = "") -> Ticket:
+def create(
+    db: Session, org: Organization, answer: Answer, channel: str, caller: str = "", call_id: str = "", chat_id=None
+) -> Ticket:
     t = Ticket(
+        chat_id=chat_id,
         org_id=org.id,
         channel=channel,
         caller=caller[:100],
@@ -161,6 +164,7 @@ def to_dict(t: Ticket, db: Session | None = None, names: dict[int, str] | None =
         "assigned_to": assigned,
         "contact_name": t.contact_name,
         "contact": t.contact,
+        "chat_id": t.chat_id,
     }
 
 

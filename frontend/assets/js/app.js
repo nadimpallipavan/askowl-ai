@@ -141,6 +141,7 @@ function go(view) {
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === view));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("hidden", v.dataset.view !== view));
   try { history.replaceState(null, "", "#" + view); } catch {}
+  if (view !== "chats") clearTimeout(chatTimer);
   loaders[view]?.();
 }
 
@@ -1266,13 +1267,102 @@ async function saveSettings(e) {
   } catch (ex) { $("settingsMsg").textContent = ex.message; }
 }
 
+// ---------------- Live chats ----------------
+// The list refreshes through the live pulse; the open conversation checks for new messages every 2 seconds.
+let openChat = null, chatLast = 0, chatTimer = null, chatData = null;
+const CHAT_STATUS = {
+  waiting: `<span class="tag warn">Wants a person</span>`, human: `<span class="tag ok">Person replying</span>`,
+  ai: `<span class="tag gray">AI answering</span>`, closed: `<span class="tag gray">Ended</span>`,
+};
+const visitorName = c => c.visitor_name || c.visitor_contact || `Visitor #${c.id}`;
+
+loaders.chats = async () => {
+  const list = await api("/api/chats");
+  $("chatList").innerHTML = list.length ? list.map(c => `
+    <button class="chat-item ${c.id === openChat ? "on" : ""}" data-chat="${c.id}">
+      <div class="top"><b>${c.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(visitorName(c))}</b>${CHAT_STATUS[c.status] || ""}</div>
+      <div class="q">${esc(c.last_message ? c.last_message.text : c.first_question)}</div>
+      <div class="muted small">${when(c.last_message_at)}${c.agent ? " · " + esc(c.agent.name) : ""}</div>
+    </button>`).join("") : `<div class="empty muted">No website chats in the last two days.</div>`;
+  if (openChat) await refreshChat();
+};
+
+function bubble(m) {
+  if (m.sender === "system") return `<div class="sysmsg">${esc(m.text)}</div>`;
+  const by = m.sender === "visitor" ? "Customer" : m.sender === "ai" ? "AskOwl (AI)" : esc(m.name || "Team");
+  return `<div class="bubble ${m.sender}"><span class="by">${by}</span>${esc(m.text)}</div>`;
+}
+
+function drawChatHead(c) {
+  const me = session.get().user.id, mine = c.status === "human" && c.agent?.id === me;
+  $("chatWho").textContent = visitorName(c);
+  $("chatOnline").innerHTML = c.online ? `<span class="online-dot"></span><span class="small muted">On the website now</span>` : `<span class="small muted">Not on the website</span>`;
+  $("chatMeta").textContent = [c.visitor_contact, c.page].filter(Boolean).join(" · ");
+  let actions = "";
+  if (c.status === "closed") actions = "";
+  else if (mine) actions = `<button class="ghost" data-chatact="release">Hand back to AI</button><button class="danger" data-chatact="end">End chat</button>`;
+  else if (c.status === "human") actions = `<span class="muted small">${esc(c.agent?.name || "Someone")} is replying</span>`;
+  else actions = `<button class="primary" data-chatact="join">Join chat</button><button class="ghost" data-chatact="end">End chat</button>`;
+  $("chatActions").innerHTML = actions;
+  $("replyForm").classList.toggle("hidden", !mine);
+  $("chatHint").textContent = c.status === "closed" ? "This chat has ended." : mine ? "" :
+    c.status === "human" ? "" : "Join to reply. AskOwl stays quiet while you're in the chat.";
+}
+
+async function showChat(id) {
+  openChat = +id; chatLast = 0;
+  $("chatEmpty").classList.add("hidden"); $("chatOpen").classList.remove("hidden");
+  $("transcript").innerHTML = "";
+  document.querySelectorAll(".chat-item").forEach(b => b.classList.toggle("on", +b.dataset.chat === openChat));
+  await refreshChat();
+}
+
+async function refreshChat() {
+  clearTimeout(chatTimer);
+  if (!openChat || current !== "chats") return;
+  try {
+    const c = await api(`/api/chats/${openChat}?after=${chatLast}`);
+    chatData = c;
+    drawChatHead(c);
+    if (c.messages.length) {
+      const t = $("transcript"), atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 60;
+      t.insertAdjacentHTML("beforeend", c.messages.map(bubble).join(""));
+      chatLast = c.messages[c.messages.length - 1].id;
+      if (atBottom || chatLast) t.scrollTop = t.scrollHeight;
+    }
+  } catch (ex) { if (ex.status === 404) { openChat = null; $("chatOpen").classList.add("hidden"); $("chatEmpty").classList.remove("hidden"); } }
+  chatTimer = setTimeout(refreshChat, document.hidden ? 15000 : 2000);
+}
+
+$("chatList").addEventListener("click", e => { const b = e.target.closest("[data-chat]"); if (b) showChat(b.dataset.chat); });
+$("chatActions").addEventListener("click", async e => {
+  const act = e.target.closest("[data-chatact]")?.dataset.chatact; if (!act || !openChat) return;
+  if (act === "end" && !confirm("End this chat? The customer will see that it has ended.")) return;
+  try {
+    await api(`/api/chats/${openChat}/${act}`, {method: "POST"});
+    if (act === "join") setTimeout(() => $("replyForm").text.focus(), 100);
+    await loaders.chats();
+  } catch (ex) { toast(ex.message); }
+});
+$("replyForm").onsubmit = async e => {
+  e.preventDefault();
+  const box = e.target.text, text = box.value.trim(); if (!text) return;
+  box.disabled = true;
+  try { await api(`/api/chats/${openChat}/reply`, {method: "POST", json: {text}}); box.value = ""; await refreshChat(); }
+  catch (ex) { toast(ex.message); }
+  box.disabled = false; box.focus();
+};
+$("replyForm").text.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("replyForm").requestSubmit(); }
+});
+
 // ---------------- Live dashboard ----------------
 // Every few seconds the dashboard asks the server for a tiny summary (/api/pulse). When something changed,
 // the badge updates, the screen you're on refreshes, and new handoffs and bookings pop up.
 // If you're typing on that screen, it waits and shows "New updates" instead of losing your text.
 let liveTimer = null, livePrev = null, liveFails = 0, pendingRefresh = false;
 const LIVE_VIEWS = {tickets: ["ticket", "event"], overview: ["ticket", "event", "appointment"], appointments: ["appointment"],
-  insights: ["ticket"], knowledge: ["kb"]};
+  insights: ["ticket"], knowledge: ["kb"], chats: ["chat"]};
 
 function stopLive() { clearTimeout(liveTimer); liveTimer = null; livePrev = null; }
 function startLive() { stopLive(); liveTick(); }
@@ -1283,6 +1373,7 @@ function scheduleLive() {
 }
 
 function typingInView() {
+  if (current === "chats") return false;  // the chat list refresh never touches the reply box
   const a = document.activeElement;
   return a && a.closest(".view:not(.hidden)") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox";
 }
@@ -1303,6 +1394,10 @@ async function liveTick() {
       if (p.last_event !== livePrev.last_event) changed.add("event");
       if (p.last_appointment !== livePrev.last_appointment || p.cancelled_appointments !== livePrev.cancelled_appointments) changed.add("appointment");
       if (p.kb_version !== livePrev.kb_version) changed.add("kb");
+      if (p.last_chat_message !== livePrev.last_chat_message || p.waiting_chats !== livePrev.waiting_chats) changed.add("chat");
+      if (p.latest_waiting_chat && p.latest_waiting_chat !== livePrev.latest_waiting_chat && p.waiting_chats > livePrev.waiting_chats) {
+        alertUser("A customer wants to chat with a person", "Open Live chats to join the conversation.", "chats");
+      }
       const h = p.latest_handoff, b = p.latest_booking;
       if (h && h.id > (livePrev.latest_handoff?.id || 0) && h.id > livePrev.last_ticket) {
         alertUser("A customer needs a person", `“${h.question}”`, "tickets");
@@ -1318,6 +1413,8 @@ async function liveTick() {
       }
     }
     livePrev = p;
+    $("chatBadge").textContent = p.waiting_chats;
+    $("chatBadge").classList.toggle("hidden", !p.waiting_chats);
     document.title = (p.open_handoffs ? `(${p.open_handoffs}) ` : "") + `${session.get().org.name} – AskOwl AI`;
   } catch (ex) {
     if (ex.status === 401) return stopLive();

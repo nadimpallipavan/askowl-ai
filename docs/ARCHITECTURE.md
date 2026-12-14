@@ -58,6 +58,13 @@ server verifies it with Google's published keys (PyJWT + JWKS, cached): RS256, a
 issuer accounts.google.com, not expired, email_verified. Accounts are matched by Google id (`users.google_sub`),
 else by email (then linked). New Google accounts have no usable password until the person chooses one.
 
+## Live chats
+`chats` + `chat_messages`. The widget's first question creates a chat and gets a private key (SHA-256 stored;
+sent back in the X-Chat-Key header). Status: ai → waiting (after a handoff) → human (a team member joined; the
+AI is skipped and messages are just stored) → ai/closed. The widget polls GET /api/public/{slug}/chats/{id}?after=
+every 3 s while open (10 s closed); the open chat in the dashboard polls every 2 s; the list refreshes via
+/api/pulse. Polling keeps it working across both server processes without a message broker.
+
 ## Live dashboard
 `GET /api/pulse` returns a few indexed counts/maximums per business (open handoffs, newest ticket, ticket event,
 appointment, kb_version). The dashboard polls it every 4 s while visible (30 s in the background) and refreshes

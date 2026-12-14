@@ -1,9 +1,11 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, current
-from app.db.models import Appointment, SiteImport, Ticket, TicketEvent
+from app.db.models import Appointment, Chat, ChatMessage, SiteImport, Ticket, TicketEvent
 from app.db.session import get_db
 from app.schemas import AssignIn, CloseQuestionIn, NoteIn, TicketUpdate
 from app.services import evals, tickets
@@ -133,6 +135,15 @@ def pulse(cur: Current = Depends(current), db: Session = Depends(get_db)):
         .order_by(Appointment.id.desc())
         .limit(1)
     ).first()
+    since = datetime.now(UTC) - timedelta(hours=48)
+    waiting = db.scalars(
+        select(Chat)
+        .where(Chat.org_id == org_id, Chat.status == "waiting", Chat.last_message_at >= since)
+        .order_by(Chat.id.desc())
+    ).all()
+    my_chat_msg = db.scalar(
+        select(func.max(ChatMessage.id)).where(ChatMessage.org_id == org_id, ChatMessage.sender == "visitor")
+    )
     importing = db.scalar(
         select(func.count(SiteImport.id)).where(SiteImport.org_id == org_id, SiteImport.status == "running")
     )
@@ -144,6 +155,9 @@ def pulse(cur: Current = Depends(current), db: Session = Depends(get_db)):
         "cancelled_appointments": appts[1] or 0,
         "kb_version": cur.org.kb_version,
         "importing": bool(importing),
+        "waiting_chats": len(waiting),
+        "latest_waiting_chat": waiting[0].id if waiting else 0,
+        "last_chat_message": my_chat_msg or 0,
         "latest_handoff": {
             "id": handoff.id,
             "question": handoff.question[:200],

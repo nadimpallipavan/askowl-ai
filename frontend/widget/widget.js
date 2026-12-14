@@ -19,7 +19,7 @@
   root.innerHTML =
     '<style>' +
     '*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
-    '.btn{width:56px;height:56px;border-radius:50%;border:0;color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:24px}' +
+    '.btn{position:relative;width:56px;height:56px;border-radius:50%;border:0;color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:24px}' +
     '.panel{display:none;position:absolute;right:0;bottom:70px;width:340px;max-width:calc(100vw - 40px);height:460px;max-height:calc(100vh - 110px);background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.22);overflow:hidden;flex-direction:column}' +
     '.panel.open{display:flex}' +
     '.head{padding:14px 16px;color:#fff;font-weight:600;font-size:15px;display:flex;justify-content:space-between;align-items:center}' +
@@ -47,27 +47,76 @@
     '.bk input{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;flex:none}' +
     '.bk .go{border:0;border-radius:8px;padding:9px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}' +
     '.bk .cerr{font-size:12px;color:#b42318}' +
+    '.who{display:block;font-size:11px;color:#6b6b76;margin-bottom:2px;font-weight:600}' +
+    '.person{border-color:#c7c7d1}' +
+    '.unread{position:absolute;top:-2px;right:-2px;width:14px;height:14px;border-radius:50%;background:#e11d48;border:2px solid #fff;display:none}' +
+    '.unread.on{display:block}' +
+    '.status{font-size:12px;font-weight:400;opacity:.9;display:block}' +
     '.bookbtn{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto;margin-right:8px}' +
     '</style>' +
     '<div class="panel" role="dialog" aria-label="Chat">' +
-    '  <div class="head"><span class="title">Chat with us</span><button class="bookbtn" type="button" hidden>Book a time</button><button class="x" aria-label="Close">×</button></div>' +
+    '  <div class="head"><span><span class="title">Chat with us</span><span class="status"></span></span><button class="bookbtn" type="button" hidden>Book a time</button><button class="x" aria-label="Close">×</button></div>' +
     '  <div class="msgs" aria-live="polite"></div>' +
     '  <form class="ask"><input placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button></form>' +
     '  <div class="foot">AI assistant · answers from this business\'s own information</div>' +
     '</div>' +
-    '<button class="btn" aria-label="Open chat">💬</button>';
+    '<button class="btn" aria-label="Open chat">💬<span class="unread" aria-hidden="true"></span></button>';
 
   var $ = function (s) { return root.querySelector(s); };
   var panel = $(".panel"), msgs = $(".msgs"), input = $("input"), color = "#4f46e5", greeted = false;
 
-  function add(text, who) {
+  function add(text, who, name) {
     var d = document.createElement("div");
-    d.className = who === "me" ? "m me" : who === "note" ? "note" : "m bot";
+    d.className = who === "me" ? "m me" : who === "note" ? "note" : "m bot" + (name ? " person" : "");
     if (who === "me") d.style.background = color;
-    d.textContent = text;
+    if (name) { var n = document.createElement("span"); n.className = "who"; n.textContent = name; d.appendChild(n); }
+    d.appendChild(document.createTextNode(text));
     msgs.appendChild(d);
     msgs.scrollTop = msgs.scrollHeight;
     return d;
+  }
+
+  // ---------- live chat: one conversation per visitor, kept while they browse the site ----------
+  // The team can join from the dashboard; the widget checks for their replies every few seconds.
+  var storeKey = "askowl-chat-" + slug, chat = null, shown = {}, pollTimer = null, chatStatus = "ai";
+  try { chat = JSON.parse(sessionStorage.getItem(storeKey) || "null"); } catch (e) { chat = null; }
+  function saveChat() { try { chat ? sessionStorage.setItem(storeKey, JSON.stringify(chat)) : sessionStorage.removeItem(storeKey); } catch (e) {} }
+  function markShown(id) { if (id) { shown[id] = 1; if (id > chat.last) chat.last = id; saveChat(); } }
+
+  function setStatus(status, agent) {
+    chatStatus = status;
+    var s = $(".status");
+    s.textContent = status === "human" ? (agent || "Someone") + " from the team is here" : "";
+    input.placeholder = status === "human" ? "Message " + (agent || "the team") + "…" : "Type your question…";
+    $(".foot").textContent = status === "human" ? "You're chatting with a person" : "AI assistant · answers from this business's own information";
+  }
+
+  function render(m) {
+    if (shown[m.id]) return;
+    if (m.sender === "system") add(m.text, "note");
+    else if (m.sender === "visitor") add(m.text, "me");
+    else add(m.text, "bot", m.sender === "agent" ? m.name : "");
+    markShown(m.id);
+    if (m.sender === "agent" && !panel.classList.contains("open")) $(".unread").classList.add("on");
+  }
+
+  function poll(history) {
+    if (!chat) return;
+    fetch(base() + "/chats/" + chat.id + "?after=" + (history ? 0 : chat.last) + (history ? "&history=1" : ""), { headers: { "X-Chat-Key": chat.key } })
+      .then(function (r) { if (r.status === 404) { chat = null; saveChat(); return null; } return r.ok ? r.json() : null; })
+      .then(function (s) {
+        if (!s) return;
+        s.messages.forEach(render);
+        setStatus(s.status, s.agent);
+        if (s.status === "closed") { chat = null; saveChat(); setStatus("ai"); }
+      })
+      .catch(function () {})
+      .then(schedule);
+  }
+  function schedule() {
+    clearTimeout(pollTimer);
+    if (!chat) return;
+    pollTimer = setTimeout(function () { poll(false); }, panel.classList.contains("open") ? 3000 : 10000);
   }
 
   fetch(api + "/api/public/" + encodeURIComponent(slug) + "/config")
@@ -87,11 +136,16 @@
 
   $(".btn").onclick = function () {
     panel.classList.toggle("open");
+    $(".unread").classList.remove("on");
     if (panel.classList.contains("open")) {
-      if (!greeted) { add(panel.dataset.greeting || "Hi! How can I help?", "bot"); greeted = true; }
+      if (!greeted) {
+        add(panel.dataset.greeting || "Hi! How can I help?", "bot"); greeted = true;
+        if (chat) poll(true);  // came back to the site in the same tab: show the conversation so far
+      }
       input.focus();
     }
   };
+  if (chat) schedule();
   $(".x").onclick = function () { panel.classList.remove("open"); };
 
   // Lets the page open the chat from its own button: window.AskOwlChat.open()
@@ -229,19 +283,26 @@
     if (!q) return;
     input.value = "";
     add(q, "me");
-    var typing = add("…", "bot");
+    var typing = chatStatus === "human" ? null : add("…", "bot");
+    var headers = { "Content-Type": "application/json" };
+    if (chat) headers["X-Chat-Key"] = chat.key;
     fetch(api + "/api/public/" + encodeURIComponent(slug) + "/ask", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: q }),
+      headers: headers,
+      body: JSON.stringify({ question: q, chat_id: chat ? chat.id : null, page: location.href.slice(0, 300) }),
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
+        if (res.ok && res.j.chat_key) { chat = { id: res.j.chat_id, key: res.j.chat_key, last: 0 }; shown = {}; saveChat(); }
+        if (res.ok) { markShown(res.j.message_id); schedule(); }
+        if (res.ok && res.j.human) { if (typing) typing.remove(); return; }  // a person from the team will reply
+        if (!typing) typing = add("…", "bot");
         typing.textContent = res.ok ? res.j.answer : (res.j.detail || "Sorry, something went wrong.");
         if (res.ok && res.j.booking) { startBooking(); return; }
         if (res.ok && res.j.handoff) {
           if (res.j.contact_key) askContact(res.j.ticket_id, res.j.contact_key);
           else add("A team member will follow up. Reference #" + res.j.ticket_id, "note");
+          add("If someone from the team is available, they can join this chat.", "note");
         }
       })
       .catch(function () { typing.textContent = "Sorry, I can't connect right now. Please try again."; });

@@ -1,0 +1,219 @@
+"""Live website chat: AskOwl answers, and someone on the team can join and reply in real time.
+
+A chat starts with the visitor's first question. The widget gets a private key for it (only its SHA-256
+is stored) and checks for new messages every few seconds while the page is open. Statuses:
+  ai       AskOwl answers.
+  waiting  AskOwl handed a question to the team; it keeps answering until someone joins.
+  human    A team member joined: AskOwl stays quiet and the visitor's messages go to that person.
+  closed   Ended by the team. A new question from the visitor starts a fresh chat.
+"""
+
+import hashlib
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.db.models import Chat, ChatMessage, Organization, User
+
+MAX_MESSAGES = 500  # per chat; protects against abuse
+ONLINE_SECONDS = 25  # the widget checks in every few seconds; older than this = visitor left
+LIST_HOURS = 48  # the inbox shows chats active in the last two days
+
+
+class ChatError(Exception):
+    """The message is safe to show."""
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _hash(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def _aware(d: datetime) -> datetime:
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+
+# ---------------- Visitor side ----------------
+def start(db: Session, org: Organization, page: str = "") -> tuple[Chat, str]:
+    key = secrets.token_urlsafe(24)
+    chat = Chat(org_id=org.id, key_hash=_hash(key), page=page[:300])
+    db.add(chat)
+    db.commit()
+    db.refresh(chat)
+    return chat, key
+
+
+def for_visitor(db: Session, org: Organization, chat_id: int | None, key: str) -> Chat | None:
+    """The visitor's open chat, or None if it doesn't exist, the key is wrong, or it was ended."""
+    if not chat_id or not key:
+        return None
+    chat = db.get(Chat, chat_id)
+    if not chat or chat.org_id != org.id or not secrets.compare_digest(chat.key_hash, _hash(key)):
+        return None
+    return None if chat.status == "closed" else chat
+
+
+def visitor_chat(db: Session, org: Organization, chat_id: int, key: str) -> Chat:
+    """Like for_visitor, but ended chats are returned too (so the widget can show "The chat has ended")."""
+    chat = db.get(Chat, chat_id)
+    if not chat or chat.org_id != org.id or not key or not secrets.compare_digest(chat.key_hash, _hash(key)):
+        raise LookupError
+    return chat
+
+
+def add(db: Session, chat: Chat, sender: str, text: str, author: User | None = None, ticket_id=None) -> ChatMessage:
+    count = db.scalar(select(func.count(ChatMessage.id)).where(ChatMessage.chat_id == chat.id)) or 0
+    if count >= MAX_MESSAGES:
+        raise ChatError("This chat is too long. Please start a new one.")
+    m = ChatMessage(
+        chat_id=chat.id,
+        org_id=chat.org_id,
+        sender=sender,
+        author_id=author.id if author else None,
+        text=text.strip()[:2000],
+        ticket_id=ticket_id,
+    )
+    db.add(m)
+    chat.last_message_at = _now()
+    if sender == "visitor":
+        chat.visitor_seen_at = _now()
+    db.commit()
+    db.refresh(m)
+    return m
+
+
+def seen(db: Session, chat: Chat) -> None:
+    chat.visitor_seen_at = _now()
+    db.commit()
+
+
+def _names(db: Session, ids: set[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    return {u.id: (u.name or u.email.split("@")[0]) for u in db.scalars(select(User).where(User.id.in_(ids)))}
+
+
+def messages(db: Session, chat: Chat, after: int = 0, for_visitor: bool = False) -> list[dict]:
+    q = select(ChatMessage).where(ChatMessage.chat_id == chat.id, ChatMessage.id > after).order_by(ChatMessage.id)
+    rows = db.scalars(q.limit(200)).all()
+    names = _names(db, {m.author_id for m in rows if m.author_id})
+    out = []
+    for m in rows:
+        if for_visitor and m.sender == "visitor":
+            continue  # the widget already shows what the visitor typed
+        name = names.get(m.author_id, "Team") if m.sender == "agent" else ""
+        out.append({"id": m.id, "sender": m.sender, "name": name, "text": m.text, "at": m.created_at.isoformat()})
+    return out
+
+
+def visitor_state(db: Session, chat: Chat, after: int, with_own: bool = False) -> dict:
+    agent = _names(db, {chat.agent_id}).get(chat.agent_id, "") if chat.agent_id else ""
+    return {
+        "status": chat.status,
+        "agent": agent if chat.status == "human" else "",
+        "messages": messages(db, chat, after, for_visitor=not with_own),
+    }
+
+
+# ---------------- Team side ----------------
+def get(db: Session, org: Organization, chat_id: int) -> Chat:
+    chat = db.get(Chat, chat_id)
+    if not chat or chat.org_id != org.id:
+        raise LookupError
+    return chat
+
+
+def _system(db: Session, chat: Chat, text: str) -> None:
+    add(db, chat, "system", text)
+
+
+def _who(user: User) -> str:
+    return user.name or user.email.split("@")[0]
+
+
+def join(db: Session, chat: Chat, user: User) -> Chat:
+    if chat.status == "closed":
+        raise ChatError("This chat has ended.")
+    if chat.status == "human" and chat.agent_id and chat.agent_id != user.id:
+        other = _names(db, {chat.agent_id}).get(chat.agent_id, "someone else")
+        raise ChatError(f"{other} is already in this chat.")
+    if chat.status == "human" and chat.agent_id == user.id:
+        return chat
+    chat.status, chat.agent_id = "human", user.id
+    _system(db, chat, f"{_who(user)} from the team joined the chat.")
+    return chat
+
+
+def reply(db: Session, chat: Chat, user: User, text: str) -> dict:
+    if chat.status != "human" or chat.agent_id != user.id:
+        raise ChatError("Join the chat before replying.")
+    if not text.strip():
+        raise ChatError("Type a message first.")
+    m = add(db, chat, "agent", text, author=user)
+    return messages(db, chat, m.id - 1)[0]
+
+
+def release(db: Session, chat: Chat, user: User) -> Chat:
+    if chat.status != "human":
+        raise ChatError("Nobody from the team is in this chat.")
+    chat.status, chat.agent_id = "ai", None
+    _system(db, chat, f"{_who(user)} handed the chat back to the AI assistant.")
+    return chat
+
+
+def end(db: Session, chat: Chat, user: User) -> Chat:
+    if chat.status == "closed":
+        return chat
+    chat.status, chat.agent_id = "closed", None
+    _system(db, chat, "The chat has ended. Thanks for getting in touch!")
+    return chat
+
+
+def to_dict(db: Session, chat: Chat, names: dict[int, str] | None = None) -> dict:
+    names = names if names is not None else _names(db, {chat.agent_id} if chat.agent_id else set())
+    last = db.scalars(
+        select(ChatMessage)
+        .where(ChatMessage.chat_id == chat.id, ChatMessage.sender != "system")
+        .order_by(ChatMessage.id.desc())
+        .limit(1)
+    ).first()
+    first_q = db.scalars(
+        select(ChatMessage.text)
+        .where(ChatMessage.chat_id == chat.id, ChatMessage.sender == "visitor")
+        .order_by(ChatMessage.id)
+        .limit(1)
+    ).first()
+    online = (_now() - _aware(chat.visitor_seen_at)).total_seconds() < ONLINE_SECONDS and chat.status != "closed"
+    return {
+        "id": chat.id,
+        "status": chat.status,
+        "agent": {"id": chat.agent_id, "name": names.get(chat.agent_id, "")} if chat.agent_id else None,
+        "visitor_name": chat.visitor_name,
+        "visitor_contact": chat.visitor_contact,
+        "page": chat.page,
+        "online": online,
+        "first_question": (first_q or "")[:200],
+        "last_message": {"sender": last.sender, "text": last.text[:160]} if last else None,
+        "created_at": chat.created_at.isoformat(),
+        "last_message_at": chat.last_message_at.isoformat(),
+    }
+
+
+def list_for(db: Session, org: Organization) -> list[dict]:
+    since = _now() - timedelta(hours=LIST_HOURS)
+    rows = db.scalars(
+        select(Chat)
+        .where(Chat.org_id == org.id, Chat.last_message_at >= since)
+        .order_by(Chat.last_message_at.desc())
+        .limit(100)
+    ).all()
+    names = _names(db, {c.agent_id for c in rows if c.agent_id})
+    order = {"waiting": 0, "human": 1, "ai": 2, "closed": 3}
+    out = [to_dict(db, c, names) for c in rows]
+    # People who are waiting first, then chats with a person in them, then the rest; newest first within each.
+    return sorted(out, key=lambda c: (order.get(c["status"], 9), not c["online"]))
