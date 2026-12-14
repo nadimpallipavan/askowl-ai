@@ -434,17 +434,82 @@ async function ask(e) {
 let ticketStatus = "handoff";
 const STATUS = {ai_resolved: ["ok", "AI solved"], handoff: ["warn", "Needs your team"], closed: ["gray", "Closed"]};
 
+let teamMembers = [], openTicket = null;
+
+const EVENT_TEXT = {
+  note: e => `${esc(e.author)} added a note`,
+  assigned: e => e.body ? `${esc(e.author)} assigned it to ${esc(e.body)}` : `${esc(e.author)} unassigned it`,
+  closed: e => `${esc(e.author)} marked it done`,
+  reopened: e => `${esc(e.author)} reopened it`,
+  contact: () => "The customer left contact details",
+};
+
+function contactLink(c) {
+  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return `<a href="mailto:${encodeURIComponent(c)}">${esc(c)}</a>`;
+  const digits = c.replace(/[^\d+]/g, "");
+  return digits.length >= 7 ? `<a href="tel:${esc(digits)}">${esc(c)}</a>` : esc(c);
+}
+
+function assignSelect(t) {
+  const cur = t.assigned_to?.id ?? "";
+  return `<select data-assign="${t.id}" aria-label="Assigned to"><option value="">Nobody</option>${teamMembers.map(m =>
+    `<option value="${m.id}" ${m.id === cur ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select>`;
+}
+
+function fromCell(t) {
+  const who = t.contact ? `<div class="small">${esc(t.contact_name || "")} ${contactLink(t.contact)}</div>` : t.caller ? `<div class="muted small">${esc(t.caller)}</div>` : "";
+  return `${esc(t.channel)}${who}`;
+}
+
 loaders.tickets = async () => {
-  const rows = await api(`/api/tickets?limit=200${ticketStatus ? "&status=" + ticketStatus : ""}`);
+  const assigned = $("ticketAssigned").value;
+  const qs = new URLSearchParams({limit: "200"});
+  if (ticketStatus) qs.set("status", ticketStatus);
+  if (assigned) qs.set("assigned", assigned);
+  const [rows, members] = await Promise.all([api(`/api/tickets?${qs}`), api("/api/members")]);
+  teamMembers = members;
   $("ticketTable").querySelector("tbody").innerHTML = rows.length ? rows.map(t => {
     const [cls, label] = STATUS[t.status] || ["gray", t.status];
     const action = t.status === "handoff" ? `<button class="ghost" data-close="${t.id}">Mark done</button>`
       : t.status === "closed" ? `<button class="link" data-reopen="${t.id}">Reopen</button>` : "";
-    return `<tr><td>${t.id}</td><td class="small">${when(t.created_at)}</td><td>${esc(t.channel)}${t.caller ? `<div class="muted small">${esc(t.caller)}</div>` : ""}</td>
-      <td>${esc(t.question)}<div class="reply">${esc(t.answer.slice(0, 180))}${t.answer.length > 180 ? "…" : ""}</div>${t.note ? `<div class="reply">Note: ${esc(t.note)}</div>` : ""}</td>
-      <td><span class="tag ${cls}">${label}</span></td><td>${action}</td></tr>`;
-  }).join("") : `<tr><td colspan="6" class="muted">Nothing here.</td></tr>`;
+    return `<tr class="${openTicket === t.id ? "picked" : ""}"><td>${t.id}</td><td class="small">${when(t.created_at)}</td><td>${fromCell(t)}</td>
+      <td>${esc(t.question)}<div class="reply">${esc(t.answer.slice(0, 180))}${t.answer.length > 180 ? "…" : ""}</div></td>
+      <td>${t.status === "ai_resolved" ? "" : assignSelect(t)}</td>
+      <td><span class="tag ${cls}">${label}</span></td><td><button class="link" data-openticket="${t.id}">Open</button> ${action}</td></tr>`;
+  }).join("") : `<tr><td colspan="7" class="muted">Nothing here.</td></tr>`;
+  if (openTicket) showTicket(openTicket, false);
 };
+
+async function showTicket(id, scroll = true) {
+  const t = await api(`/api/tickets/${id}`);
+  openTicket = t.id;
+  const [cls, label] = STATUS[t.status] || ["gray", t.status];
+  const actions = t.status === "handoff" ? `<button class="primary" data-close="${t.id}">Mark done</button>`
+    : t.status === "closed" ? `<button class="ghost" data-reopen="${t.id}">Reopen</button>` : "";
+  const events = t.events.length ? `<ul class="events">${t.events.map(e =>
+    `<li><span class="small muted">${when(e.at)}</span> · ${(EVENT_TEXT[e.kind] || (() => esc(e.kind)))(e)}${e.body && e.kind !== "assigned" ? `<div class="reply">${esc(e.body)}</div>` : ""}</li>`).join("")}</ul>`
+    : `<p class="muted small">No activity yet.</p>`;
+  const contact = t.contact ? `<span><b>Contact:</b> ${esc(t.contact_name || "")} ${contactLink(t.contact)}</span>`
+    : t.caller ? `<span><b>Caller:</b> ${esc(t.caller)}</span>` : t.channel === "web" ? `<span class="muted">No contact details left yet</span>` : "";
+  const box = $("ticketDetail");
+  box.innerHTML = `<div class="title-row"><h2>Ticket #${t.id} <span class="tag ${cls}">${label}</span></h2><button class="x" data-closedetail aria-label="Close">×</button></div>
+    <div class="meta small"><span>${esc(t.channel)} · ${when(t.created_at)}</span>${contact}
+      ${t.status === "ai_resolved" ? "" : `<span><b>Assigned to:</b> ${assignSelect(t)}</span>`}</div>
+    <div class="q">${esc(t.question)}</div><div class="reply">AI: ${esc(t.answer)}</div>
+    <h3 class="mt">History</h3>${events}
+    <form id="noteForm" class="stack" novalidate><textarea name="body" maxlength="2000" placeholder="Add a note for the team, e.g. 'Called back, booked for Friday'"></textarea>
+      <div class="row"><button class="ghost">Add note</button>${actions}</div></form>`;
+  box.classList.remove("hidden");
+  document.querySelectorAll("#ticketTable tbody tr").forEach(tr => tr.classList.toggle("picked", tr.querySelector(`[data-openticket="${t.id}"]`) !== null));
+  $("noteForm").onsubmit = async e => {
+    e.preventDefault();
+    const body = e.target.body.value.trim();
+    if (!body) return toast("Write a note first");
+    try { await api(`/api/tickets/${t.id}/notes`, {method: "POST", json: {body}}); showTicket(t.id, false); }
+    catch (ex) { toast(ex.message); }
+  };
+  if (scroll) box.scrollIntoView({behavior: "smooth", block: "start"});
+}
 
 async function setTicket(id, status) {
   const note = status === "closed" ? (prompt("Add a note (optional), e.g. 'Called back, fixed':") ?? null) : "";
@@ -453,6 +518,20 @@ async function setTicket(id, status) {
   toast(status === "closed" ? "Ticket closed" : "Ticket reopened");
   loaders.tickets(); refreshBadge();
 }
+
+document.addEventListener("change", async e => {
+  const sel = e.target.closest("[data-assign]"); if (!sel) return;
+  try {
+    await api(`/api/tickets/${sel.dataset.assign}/assign`, {method: "POST", json: {user_id: sel.value ? Number(sel.value) : null}});
+    toast(sel.value ? `Assigned to ${sel.selectedOptions[0].textContent}` : "Unassigned");
+    loaders.tickets();
+  } catch (ex) { toast(ex.message); }
+});
+document.addEventListener("click", e => {
+  const o = e.target.closest("[data-openticket]");
+  if (o) showTicket(Number(o.dataset.openticket)).catch(ex => toast(ex.message));
+  if (e.target.closest("[data-closedetail]")) { openTicket = null; $("ticketDetail").classList.add("hidden"); loaders.tickets(); }
+});
 
 // ---------------- Evals ----------------
 loaders.evals = async () => {
@@ -633,11 +712,25 @@ document.addEventListener("click", async e => {
 // ---------------- My account ----------------
 loaders.account = async () => {
   const s = session.get();
+  const pf = $("profileForm");
+  pf.name.value = s.user.name || "";
+  pf.notify_handoffs.checked = s.user.notify_handoffs !== false;
   $("accName").textContent = s.user.name || s.user.email;
   $("accEmail").textContent = s.user.name ? s.user.email : "";
   $("accRole").textContent = ROLE_NAME[s.user.role] || "";
   $("accOrg").textContent = s.org.name;
 };
+
+async function saveProfile(e) {
+  e.preventDefault();
+  const f = e.target, msg = $("profileMsg");
+  try {
+    const me = await api("/api/auth/me", {method: "PATCH", json: {name: f.name.value.trim(), notify_handoffs: f.notify_handoffs.checked}});
+    session.set({...session.get(), ...me});
+    loaders.account();
+    msg.textContent = "Saved."; setTimeout(() => (msg.textContent = ""), 2000);
+  } catch (ex) { msg.textContent = ex.message; }
+}
 
 async function changePassword(e) {
   e.preventDefault();
@@ -844,6 +937,8 @@ $("voiceProvider").onchange = saveProvider;
 $("limitsForm").onsubmit = saveLimits;
 $("inviteForm").onsubmit = sendInvite;
 $("passwordForm").onsubmit = changePassword;
+$("profileForm").onsubmit = saveProfile;
+$("ticketAssigned").onchange = () => loaders.tickets();
 $("joinForm").onsubmit = submitJoin;
 $("forgotLink").onclick = () => showForgot(true);
 $("forgotBack").onclick = () => showForgot(false);

@@ -61,6 +61,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), default="owner")  # owner | admin | agent
     # Bumped when the password changes; logins made before that stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
+    notify_handoffs: Mapped[bool] = mapped_column(Boolean, default=True)  # email me when a question needs a person
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     org: Mapped[Organization] = relationship(back_populates="users")
@@ -135,7 +136,26 @@ class Ticket(Base):
     confidence: Mapped[float] = mapped_column(Float, default=0.0)
     status: Mapped[str] = mapped_column(String(20), index=True)  # ai_resolved | handoff | closed
     sources: Mapped[str] = mapped_column(Text, default="[]")
-    note: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")  # latest closing note (history is in ticket_events)
+    assigned_to_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), default=None, index=True
+    )
+    contact_name: Mapped[str] = mapped_column(String(100), default="")  # left by a website visitor
+    contact: Mapped[str] = mapped_column(String(200), default="")  # their email or phone
+
+
+class TicketEvent(Base):
+    """History of a ticket: notes, assignments, closing and reopening, contact details added."""
+
+    __tablename__ = "ticket_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    author: Mapped[str] = mapped_column(String(200), default="")  # name at the time, kept if the user is removed
+    kind: Mapped[str] = mapped_column(String(20))  # note | assigned | closed | reopened | contact
+    body: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
 class VoiceCall(Base):

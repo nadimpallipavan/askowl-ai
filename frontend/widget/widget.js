@@ -33,11 +33,16 @@
     'input{flex:1;border:0;padding:12px 14px;font-size:14px;outline:none}' +
     'button.send{border:0;background:none;padding:0 14px;font-weight:600;cursor:pointer}' +
     '.foot{font-size:11px;color:#9a9aa5;text-align:center;padding:4px 0 6px;background:#fff}' +
+    '.cform{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #e6e6ea}' +
+    '.cform p{margin:0;font-size:13px;color:#1b1b1f}' +
+    '.cform input{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;flex:none}' +
+    '.cform button{border:0;border-radius:8px;padding:9px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}' +
+    '.cform .cerr{font-size:12px;color:#b42318;min-height:0}' +
     '</style>' +
     '<div class="panel" role="dialog" aria-label="Chat">' +
     '  <div class="head"><span class="title">Chat with us</span><button class="x" aria-label="Close">×</button></div>' +
     '  <div class="msgs" aria-live="polite"></div>' +
-    '  <form><input placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button></form>' +
+    '  <form class="ask"><input placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button></form>' +
     '  <div class="foot">AI assistant · answers from this business\'s own information</div>' +
     '</div>' +
     '<button class="btn" aria-label="Open chat">💬</button>';
@@ -78,7 +83,40 @@
   };
   $(".x").onclick = function () { panel.classList.remove("open"); };
 
-  $("form").onsubmit = function (e) {
+  function askContact(ticketId, key) {
+    var f = document.createElement("form");
+    f.className = "cform";
+    f.setAttribute("novalidate", "");
+    f.innerHTML =
+      '<p>Leave your email or phone and the team will get back to you.</p>' +
+      '<input name="name" placeholder="Your name (optional)" maxlength="100" autocomplete="name" aria-label="Your name">' +
+      '<input name="contact" placeholder="Email or phone" maxlength="200" autocomplete="email" aria-label="Email or phone">' +
+      '<div class="cerr" aria-live="polite"></div>' +
+      '<button type="submit">Send my details</button>';
+    f.querySelector("button").style.background = color;
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      var name = f.elements.name.value.trim(), contact = f.elements.contact.value.trim(), err = f.querySelector(".cerr");
+      if (contact.length < 3) { err.textContent = "Please enter an email or phone number."; return; }
+      f.querySelector("button").disabled = true;
+      fetch(api + "/api/public/" + encodeURIComponent(slug) + "/tickets/" + ticketId + "/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: key, name: name, contact: contact }),
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) { err.textContent = res.j.detail || "Sorry, that didn't work."; f.querySelector("button").disabled = false; return; }
+          f.remove();
+          add("Thanks" + (name ? ", " + name : "") + "! We'll contact you at " + contact + ". Reference #" + ticketId, "note");
+        })
+        .catch(function () { err.textContent = "Sorry, I can't connect right now."; f.querySelector("button").disabled = false; });
+    };
+    msgs.appendChild(f);
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  $("form.ask").onsubmit = function (e) {
     e.preventDefault();
     var q = input.value.trim();
     if (!q) return;
@@ -93,7 +131,10 @@
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {
         typing.textContent = res.ok ? res.j.answer : (res.j.detail || "Sorry, something went wrong.");
-        if (res.ok && res.j.handoff) add("A team member will follow up. Reference #" + res.j.ticket_id, "note");
+        if (res.ok && res.j.handoff) {
+          if (res.j.contact_key) askContact(res.j.ticket_id, res.j.contact_key);
+          else add("A team member will follow up. Reference #" + res.j.ticket_id, "note");
+        }
       })
       .catch(function () { typing.textContent = "Sorry, I can't connect right now. Please try again."; });
   };

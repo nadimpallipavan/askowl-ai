@@ -68,6 +68,10 @@ _ADDED_COLUMNS = [
     ("organizations", "voice_max_call_minutes", "INTEGER NOT NULL DEFAULT 10"),
     ("users", "role", "VARCHAR(16) NOT NULL DEFAULT 'owner'"),  # v0.9: everyone before teams was an owner
     ("users", "token_version", "INTEGER NOT NULL DEFAULT 0"),  # v0.10
+    ("users", "notify_handoffs", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.11
+    ("tickets", "assigned_to_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),
+    ("tickets", "contact_name", "VARCHAR(100) NOT NULL DEFAULT ''"),
+    ("tickets", "contact", "VARCHAR(200) NOT NULL DEFAULT ''"),
 ]
 
 

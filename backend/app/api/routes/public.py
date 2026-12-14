@@ -8,7 +8,7 @@ from app.core import config
 from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Organization
 from app.db.session import get_db
-from app.schemas import AskRequest
+from app.schemas import AskRequest, ContactIn
 from app.services import rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
@@ -44,4 +44,21 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
     org = _org(db, slug)
     answer = rag.answer(db, org, body.question)
     ticket = tickets.create(db, org, answer, channel="web")
-    return {"answer": answer.answer, "handoff": answer.handoff, "ticket_id": ticket.id}
+    out = {"answer": answer.answer, "handoff": answer.handoff, "ticket_id": ticket.id}
+    if answer.handoff:
+        out["contact_key"] = tickets.contact_key(ticket.id)  # lets this visitor leave an email or phone
+    return out
+
+
+@router.post("/{slug}/tickets/{ticket_id}/contact")
+def leave_contact(slug: str, ticket_id: int, body: ContactIn, request: Request, db: Session = Depends(get_db)):
+    """A website visitor whose question went to the team leaves an email or phone number."""
+    _rate_limit(request)
+    org = _org(db, slug)
+    try:
+        t = tickets.add_contact(db, org, ticket_id, body.key, body.name, body.contact)
+    except LookupError as e:
+        raise HTTPException(404, "Ticket not found.") from e
+    except tickets.TicketError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"ok": True, "contact": t.contact}

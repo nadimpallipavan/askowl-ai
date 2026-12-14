@@ -8,7 +8,7 @@ from app.core.ratelimit import Limiter, client_ip, wait_text
 from app.core.security import create_token, verify_password
 from app.db.models import User
 from app.db.session import get_db
-from app.schemas import ForgotIn, LoginRequest, PasswordChangeIn, ResetIn, SignupRequest
+from app.schemas import ForgotIn, LoginRequest, PasswordChangeIn, ProfileIn, ResetIn, SignupRequest
 from app.services import email, orgs, passwords
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -30,7 +30,13 @@ def _too_many(seconds: float, what: str):
 
 def _profile(user: User) -> dict:
     return {
-        "user": {"id": user.id, "email": user.email, "name": user.name, "role": user.role},
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "notify_handoffs": bool(user.notify_handoffs),
+        },
         "org": {"id": user.org.id, "name": user.org.name, "slug": user.org.slug},
     }
 
@@ -99,6 +105,17 @@ def reset(token: str, body: ResetIn, request: Request, db: Session = Depends(get
 
 @router.get("/me")
 def me(cur: Current = Depends(current)):
+    return _profile(cur.user)
+
+
+@router.patch("/me")
+def update_me(body: ProfileIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """Your own name and email alert setting."""
+    if body.name is not None:
+        cur.user.name = " ".join(body.name.split())
+    if body.notify_handoffs is not None:
+        cur.user.notify_handoffs = body.notify_handoffs
+    db.commit()
     return _profile(cur.user)
 
 

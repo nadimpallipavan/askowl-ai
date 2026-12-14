@@ -56,6 +56,7 @@ elif DATABASE_URL.startswith("postgresql://"):
 
 # Auth. ALWAYS set SECRET_KEY in production (any long random string).
 SECRET_KEY = os.getenv("SECRET_KEY") or ("dev-only-change-me-" + "x" * 32)  # empty in .env = dev default
+HANDOFF_ALERTS_PER_HOUR = int(os.getenv("HANDOFF_ALERTS_PER_HOUR", "10"))  # per business, protects email limits
 RESET_MINUTES = int(os.getenv("RESET_MINUTES", "60"))  # "forgot password" links stop working after this
 INVITE_DAYS = int(os.getenv("INVITE_DAYS", "7"))  # invite links stop working after this
 TOKEN_HOURS = int(os.getenv("TOKEN_HOURS", "72"))

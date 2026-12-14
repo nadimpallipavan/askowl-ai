@@ -54,7 +54,7 @@ async def upload(files: list[UploadFile] = File(...), cur: Current = Depends(adm
 @router.post("/quick-answer", status_code=201)
 def quick_answer(body: QuickAnswerIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Answer a question the AI couldn't: saved to the knowledge base and used immediately."""
-    doc, closed = documents.add_quick_answer(db, cur.org, body.question, body.answer)
+    doc, closed = documents.add_quick_answer(db, cur.org, body.question, body.answer, actor=cur.user)
     return {"document": _doc(doc), "tickets_closed": closed}
 
 

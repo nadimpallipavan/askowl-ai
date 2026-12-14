@@ -100,3 +100,22 @@ class ResetIn(BaseModel):
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(..., max_length=200)
     new_password: str = Field(..., min_length=8, max_length=200)
+
+
+class ContactIn(BaseModel):
+    key: str = Field(..., max_length=64)
+    name: str = Field("", max_length=100)
+    contact: str = Field(..., min_length=3, max_length=200)
+
+
+class AssignIn(BaseModel):
+    user_id: int | None = None  # None = unassign
+
+
+class NoteIn(BaseModel):
+    body: str = Field(..., min_length=1, max_length=2000)
+
+
+class ProfileIn(BaseModel):
+    name: str | None = Field(None, max_length=200)
+    notify_handoffs: bool | None = None

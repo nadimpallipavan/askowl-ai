@@ -1,12 +1,24 @@
-"""Tickets: every phone call, widget chat and playground question is logged per business."""
+"""Tickets: every phone call, widget chat and playground question is logged per business.
 
+Handed-off tickets can be assigned to a team member, get internal notes, and collect the website
+visitor's contact details. Every change is kept in ticket_events, so the team sees who did what.
+"""
+
+import hashlib
+import hmac
 import json
+import re
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Organization, Ticket
+from app.core import config
+from app.db.models import Organization, Ticket, TicketEvent, User
 from app.services.rag import Answer
+
+
+class TicketError(Exception):
+    """A rule was broken; the message is safe to show."""
 
 
 def create(db: Session, org: Organization, answer: Answer, channel: str, caller: str = "", call_id: str = "") -> Ticket:
@@ -24,10 +36,104 @@ def create(db: Session, org: Organization, answer: Answer, channel: str, caller:
     db.add(t)
     db.commit()
     db.refresh(t)
+    if t.status == "handoff" and channel in ("web", "voice"):
+        from app.services import notifications
+
+        notifications.dispatch(t.id)  # email the team in the background
     return t
 
 
-def to_dict(t: Ticket) -> dict:
+def contact_key(ticket_id: int) -> str:
+    """Secret code that lets the website visitor who asked add contact details to their own ticket."""
+    return hmac.new(config.SECRET_KEY.encode(), f"ticket-contact:{ticket_id}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _valid_contact(contact: str) -> bool:
+    digits = re.sub(r"\D", "", contact)
+    return bool(_EMAIL.match(contact)) or (
+        7 <= len(digits) <= 15 and re.fullmatch(r"[+\d\s().-]+", contact) is not None
+    )
+
+
+def _event(db: Session, t: Ticket, kind: str, body: str = "", user: User | None = None) -> None:
+    author = (user.name or user.email) if user else ""
+    db.add(TicketEvent(ticket_id=t.id, user_id=user.id if user else None, author=author[:200], kind=kind, body=body))
+
+
+def add_contact(db: Session, org: Organization, ticket_id: int, key: str, name: str, contact: str) -> Ticket:
+    t = db.get(Ticket, ticket_id)
+    if not t or t.org_id != org.id or not hmac.compare_digest(key or "", contact_key(ticket_id)):
+        raise LookupError
+    contact, name = contact.strip()[:200], " ".join(name.split())[:100]
+    if not _valid_contact(contact):
+        raise TicketError("Please enter an email address or a phone number.")
+    if t.channel != "web":
+        raise TicketError("Contact details can only be added to website chats.")
+    t.contact_name, t.contact = name, contact
+    _event(db, t, "contact", f"{name} · {contact}" if name else contact)
+    db.commit()
+    return t
+
+
+def get(db: Session, org: Organization, ticket_id: int) -> Ticket:
+    t = db.get(Ticket, ticket_id)
+    if not t or t.org_id != org.id:
+        raise LookupError
+    return t
+
+
+def assign(db: Session, actor: User, t: Ticket, user_id: int | None) -> Ticket:
+    member = None
+    if user_id is not None:
+        member = db.get(User, user_id)
+        if not member or member.org_id != t.org_id:
+            raise TicketError("That person isn't on your team.")
+    if t.assigned_to_id == (member.id if member else None):
+        return t
+    t.assigned_to_id = member.id if member else None
+    _event(db, t, "assigned", (member.name or member.email) if member else "", actor)
+    db.commit()
+    return t
+
+
+def add_note(db: Session, actor: User, t: Ticket, body: str) -> Ticket:
+    body = body.strip()
+    if not body:
+        raise TicketError("Write a note first.")
+    _event(db, t, "note", body[:2000], actor)
+    db.commit()
+    return t
+
+
+def set_status(db: Session, actor: User, t: Ticket, status: str, note: str = "") -> Ticket:
+    if t.status != status:
+        _event(db, t, "closed" if status == "closed" else "reopened", note.strip()[:2000], actor)
+    elif note.strip():
+        _event(db, t, "note", note.strip()[:2000], actor)
+    t.status = status
+    if note.strip():
+        t.note = note.strip()[:2000]
+    db.commit()
+    return t
+
+
+def detail(db: Session, t: Ticket) -> dict:
+    events = db.scalars(select(TicketEvent).where(TicketEvent.ticket_id == t.id).order_by(TicketEvent.id)).all()
+    return to_dict(t, db) | {
+        "events": [{"kind": e.kind, "author": e.author, "body": e.body, "at": e.created_at.isoformat()} for e in events]
+    }
+
+
+def to_dict(t: Ticket, db: Session | None = None, names: dict[int, str] | None = None) -> dict:
+    assigned = None
+    if t.assigned_to_id:
+        if names is None and db is not None:
+            u = db.get(User, t.assigned_to_id)
+            names = {u.id: u.name or u.email} if u else {}
+        assigned = {"id": t.assigned_to_id, "name": (names or {}).get(t.assigned_to_id, "")}
     return {
         "id": t.id,
         "created_at": t.created_at.isoformat(),
@@ -39,15 +145,30 @@ def to_dict(t: Ticket) -> dict:
         "status": t.status,
         "sources": json.loads(t.sources or "[]"),
         "note": t.note,
+        "assigned_to": assigned,
+        "contact_name": t.contact_name,
+        "contact": t.contact,
     }
 
 
-def list_for(db: Session, org: Organization, status: str | None = None, limit: int = 100) -> list[dict]:
+def list_for(
+    db: Session,
+    org: Organization,
+    status: str | None = None,
+    limit: int = 100,
+    assigned: str | None = None,
+    me: User | None = None,
+) -> list[dict]:
     q = select(Ticket).where(Ticket.org_id == org.id)
     if status:
         q = q.where(Ticket.status == status)
+    if assigned == "me" and me:
+        q = q.where(Ticket.assigned_to_id == me.id)
+    elif assigned == "none":
+        q = q.where(Ticket.assigned_to_id.is_(None))
     rows = db.scalars(q.order_by(Ticket.id.desc()).limit(limit)).all()
-    return [to_dict(t) for t in rows]
+    names = {u.id: u.name or u.email for u in db.scalars(select(User).where(User.org_id == org.id))}
+    return [to_dict(t, names=names) for t in rows]
 
 
 def stats(db: Session, org: Organization) -> dict:

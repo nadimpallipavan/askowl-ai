@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.11.0 — 2026-12-13 — Handoffs your team can act on
+- Website chat: when a question goes to the team, the visitor can leave their name and email or
+  phone. A per-ticket secret code (HMAC of the ticket id) stops anyone writing on other tickets.
+- Email alert to the team for every new handoff from the website or phone (not from Try it), sent
+  in the background so nobody waits. Each person can turn alerts off in My account. At most
+  HANDOFF_ALERTS_PER_HOUR (10) alert emails per business per hour.
+- Tickets: assign to a team member (any role), internal notes, and a history of who did what
+  (`ticket_events`): contact left, assigned, note, done, reopened. "Assigned to: me / nobody" filter.
+  Ticket detail panel with clickable email/phone. `GET /api/members` lists the team for any role.
+- Closing from Insights ("Answer this", "Close tickets") is recorded in the history too.
+- My account: change your name (shown on tickets) and the alert setting (`PATCH /api/auth/me`).
+- Database upgrade: tickets.assigned_to_id/contact_name/contact and users.notify_handoffs added at
+  start-up; new `ticket_events` table. Removing a member unassigns their tickets but keeps history.
+
 ## 0.10.0 — 2026-12-13 — Forgot password and login protection
 - "Forgot password?" on the login screen emails a reset link (works once, expires after
   RESET_MINUTES = 60; only its SHA-256 is stored). The reply is the same whether or not the email

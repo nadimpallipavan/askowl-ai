@@ -124,3 +124,12 @@ h2.mt { margin-top:22px }
 .stack.narrow label { max-width:360px }
 .auth.signup .login-only { display:none }
 #forgotMsg { margin:4px 0 10px }
+.ticket-assigned { margin:0 0 14px 12px; display:inline-flex }
+#ticketDetail .meta { display:flex; flex-wrap:wrap; gap:6px 18px; margin:6px 0 12px }
+#ticketDetail .q { font-weight:600; margin:10px 0 4px }
+#ticketDetail .events { list-style:none; padding:0; margin:8px 0 12px; border-left:2px solid var(--line) }
+#ticketDetail .events li { padding:4px 0 6px 12px }
+#ticketDetail textarea { width:100%; min-height:64px }
+.title-row .x { background:none; border:0; font-size:22px; cursor:pointer; color:var(--muted) }
+tr.picked td { background:rgba(79,70,229,.06) }
+h3.mt { font-size:15px; margin:18px 0 4px }
