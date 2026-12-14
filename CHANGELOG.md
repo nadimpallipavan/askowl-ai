@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.10.0 — 2026-12-13 — Forgot password and login protection
+- "Forgot password?" on the login screen emails a reset link (works once, expires after
+  RESET_MINUTES = 60; only its SHA-256 is stored). The reply is the same whether or not the email
+  has an account, so nobody can use it to find out who has one.
+- Any password change (reset or My account) logs out every other device: logins carry a version
+  that must match `users.token_version`. My account keeps you logged in on the current device.
+- Login protection: 10 wrong passwords for an email in 15 minutes pauses that email; 30 from one
+  visitor address pauses that visitor. Reset requests: 3 emails per address and 10 requests per
+  visitor per hour. A successful reset clears the pause.
+- One shared rate limiter (`app/core/ratelimit.py`) for logins, resets and the chat widget; old
+  entries are cleaned up so memory doesn't grow.
+- Invite and reset emails share one escaped HTML layout.
+- Fixes: after being logged out, the login box now opens on "Log in" (it could stay on "Create
+  account"); a late "logged out" reply from an old login can no longer end a newer login.
+- Database upgrade: `users.token_version` added at start-up; new `password_resets` table.
+
 ## 0.9.1 — 2026-12-13 — Invite emails
 - Team invites can be emailed automatically over SMTP (Gmail app password, Brevo, or any SMTP
   service; settings SMTP_HOST/PORT/SECURITY/USER/PASSWORD/FROM/FROM_NAME). No new packages.

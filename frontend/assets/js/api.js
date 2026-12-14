@@ -26,7 +26,8 @@ async function api(path, {method = "GET", json, form} = {}) {
   if (!r.ok) {
     let msg = data.detail || `Request failed (${r.status})`;
     if (Array.isArray(msg)) msg = msg.map(e => `${(e.loc || []).slice(-1)[0]}: ${e.msg}`).join("; ");
-    if (r.status === 401 && s) { session.clear(); window.dispatchEvent(new Event("askowl:logout")); }
+    // Only log out if this request used the login we still have (a late reply from an old login must not end a new one).
+    if (r.status === 401 && s && session.get()?.token === s.token) { session.clear(); window.dispatchEvent(new Event("askowl:logout")); }
     throw new ApiError(r.status, msg);
   }
   return data;

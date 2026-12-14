@@ -1,5 +1,7 @@
 """Shared test setup: every test session uses a throwaway database, never the real one."""
 
+import smtplib
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -41,3 +43,57 @@ def demo(client) -> dict:
     data = r.json()
     data["headers"] = {"Authorization": f"Bearer {data['token']}"}
     return data
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Each test starts with no login/reset/widget attempts counted."""
+    from app.api.routes import auth, public
+
+    for limiter in (
+        auth.login_fails_email,
+        auth.login_fails_ip,
+        auth.forgot_email,
+        auth.forgot_ip,
+        auth.reset_tries_ip,
+        public.widget_limit,
+    ):
+        limiter.clear()
+
+
+class FakeSMTP:
+    sent: list = []
+    fail_login = False
+
+    def __init__(self, host, port, timeout=None, **kw):
+        self.host, self.port = host, port
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def starttls(self, context=None):
+        self.tls = True
+
+    def login(self, user, password):
+        if FakeSMTP.fail_login:
+            raise smtplib.SMTPAuthenticationError(535, b"bad login")
+
+    def send_message(self, msg):
+        FakeSMTP.sent.append(msg)
+
+
+@pytest.fixture
+def mail(monkeypatch):
+    """A pretend SMTP server: emails land in mail.sent instead of being sent."""
+    from app.core import config
+
+    FakeSMTP.sent, FakeSMTP.fail_login = [], False
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.com")
+    monkeypatch.setattr(config, "SMTP_USER", "me@example.com")
+    monkeypatch.setattr(config, "SMTP_PASSWORD", "secret-app-password")
+    monkeypatch.setattr(config, "SMTP_FROM", "me@example.com")
+    return FakeSMTP

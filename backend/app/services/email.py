@@ -68,6 +68,32 @@ ROLE_TEXT = {
 }
 
 
+def button_message(heading: str, lines: list[str], button: str, link: str, footer: str) -> str:
+    """A simple branded HTML email with one button. Every value is escaped."""
+    font = "font-family:-apple-system,Segoe UI,Arial,sans-serif"
+    table = 'role="presentation" width="100%" cellpadding="0" cellspacing="0"'
+    card = "max-width:520px;background:#fff;border:1px solid #e5e7eb;border-radius:12px"
+    btn = (
+        "display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;"
+        "padding:12px 20px;border-radius:8px;font-weight:600"
+    )
+    small = "font-size:13px;color:#6b7280"
+    paragraphs = "".join(f'<p style="margin:0 0 12px">{line}</p>' for line in lines)  # lines are pre-escaped HTML
+    return (
+        f'<!DOCTYPE html><html><body style="margin:0;background:#f5f6f8;{font};color:#111827">'
+        f'<table {table}><tr><td align="center" style="padding:32px 12px">'
+        f'<table {table} style="{card}">'
+        f'<tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:700">{escape(heading)}</td></tr>'
+        f'<tr><td style="padding:8px 28px;font-size:15px;line-height:1.55">{paragraphs}'
+        f'<a href="{escape(link, quote=True)}" style="{btn};margin-top:8px">{escape(button)}</a>'
+        f'<p style="margin:20px 0 0;{small}">{escape(footer)} '
+        f"If the button doesn't work, copy this address into your browser:<br>"
+        f'<span style="word-break:break-all">{escape(link)}</span></p>'
+        '<div style="height:24px"></div>'
+        "</td></tr></table></td></tr></table></body></html>"
+    )
+
+
 def invite_message(business: str, inviter: str, role: str, link: str, days: int) -> tuple[str, str, str]:
     """Subject, plain text and HTML for a team invite."""
     role_name = role.capitalize()
@@ -79,30 +105,16 @@ def invite_message(business: str, inviter: str, role: str, link: str, days: int)
         f"The link works once and stops working after {days} days. "
         "If you weren't expecting this, you can ignore this email.\n"
     )
-    b, i, r, brand = escape(business), escape(inviter), escape(role_name), escape(config.BRAND_NAME)
-    href = escape(link, quote=True)
-    font = "font-family:-apple-system,Segoe UI,Arial,sans-serif"
-    table = 'role="presentation" width="100%" cellpadding="0" cellspacing="0"'
-    card = "max-width:520px;background:#fff;border:1px solid #e5e7eb;border-radius:12px"
-    button = (
-        "display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;"
-        "padding:12px 20px;border-radius:8px;font-weight:600"
-    )
-    small = "font-size:13px;color:#6b7280"
-    html = (
-        f'<!DOCTYPE html><html><body style="margin:0;background:#f5f6f8;{font};color:#111827">'
-        f'<table {table}><tr><td align="center" style="padding:32px 12px">'
-        f'<table {table} style="{card}">'
-        f'<tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:700">{brand}</td></tr>'
-        f'<tr><td style="padding:8px 28px;font-size:15px;line-height:1.55">'
-        f'<p style="margin:0 0 12px"><b>{i}</b> invited you to join <b>{b}</b> as <b>{r}</b>, '
-        f"so you can {escape(does)}.</p>"
-        f'<p style="margin:0 0 20px">Choose a password and you\'re in.</p>'
-        f'<a href="{href}" style="{button}">Join {b}</a>'
-        f'<p style="margin:20px 0 0;{small}">The link works once and stops working after {days} days. '
-        f"If the button doesn't work, copy this address into your browser:<br>"
-        f'<span style="word-break:break-all">{escape(link)}</span></p>'
-        f'<p style="margin:16px 0 24px;{small}">If you weren\'t expecting this, you can ignore this email.</p>'
-        "</td></tr></table></td></tr></table></body></html>"
+    html = button_message(
+        heading=config.BRAND_NAME,
+        lines=[
+            f"<b>{escape(inviter)}</b> invited you to join <b>{escape(business)}</b> as <b>{escape(role_name)}</b>, "
+            f"so you can {escape(does)}.",
+            "Choose a password and you're in.",
+        ],
+        button=f"Join {business}",
+        link=link,
+        footer=f"The link works once and stops working after {days} days. "
+        "If you weren't expecting this, you can ignore this email.",
     )
     return subject, text, html

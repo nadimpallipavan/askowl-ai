@@ -138,7 +138,10 @@ def test_invite_edge_cases_and_password_change(client):
     ok = client.post(
         "/api/auth/password", json={"current_password": "correct-horse-1", "new_password": "new-pass-123"}, headers=h
     )
-    assert ok.status_code == 204
+    assert ok.status_code == 200
+    # This device gets a fresh login; the old one is ended.
+    assert client.get("/api/auth/me", headers=h).status_code == 401
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {ok.json()['token']}"}).status_code == 200
     assert (
         client.post("/api/auth/login", json={"email": "boss@edgeflorist.com", "password": "new-pass-123"}).status_code
         == 200

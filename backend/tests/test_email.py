@@ -1,47 +1,8 @@
 """Invite emails over SMTP, checked with a pretend mail server."""
 
-import smtplib
-
-import pytest
-
 from app.core import config
 from app.services import email
 from tests.conftest import signup
-
-
-class FakeSMTP:
-    sent: list = []
-    fail_login = False
-
-    def __init__(self, host, port, timeout=None, **kw):
-        self.host, self.port = host, port
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
-        return False
-
-    def starttls(self, context=None):
-        self.tls = True
-
-    def login(self, user, password):
-        if FakeSMTP.fail_login:
-            raise smtplib.SMTPAuthenticationError(535, b"bad login")
-
-    def send_message(self, msg):
-        FakeSMTP.sent.append(msg)
-
-
-@pytest.fixture
-def mail(monkeypatch):
-    FakeSMTP.sent, FakeSMTP.fail_login = [], False
-    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
-    monkeypatch.setattr(config, "SMTP_HOST", "smtp.example.com")
-    monkeypatch.setattr(config, "SMTP_USER", "me@example.com")
-    monkeypatch.setattr(config, "SMTP_PASSWORD", "secret-app-password")
-    monkeypatch.setattr(config, "SMTP_FROM", "me@example.com")
-    return FakeSMTP
 
 
 def _body(msg, kind):

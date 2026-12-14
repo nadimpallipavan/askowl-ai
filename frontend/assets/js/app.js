@@ -35,6 +35,9 @@ async function submitAuth(e) {
 function showAuth() {
   $("app").classList.add("hidden");
   $("join").classList.add("hidden");
+  $("reset").classList.add("hidden");
+  setAuthMode("login");  // after a logout, offer "Log in", not "Create account"
+  showForgot(false);
   $("auth").classList.remove("hidden");
   api("/api/info").then(i => $("demoHint").classList.toggle("hidden", !i.demo_login)).catch(() => {});
 }
@@ -70,6 +73,7 @@ async function startApp() {
   if (!s) return showAuth();
   $("auth").classList.add("hidden");
   $("join").classList.add("hidden");
+  $("reset").classList.add("hidden");
   $("app").classList.remove("hidden");
   // Roles can change while someone is logged in, so ask the server who we are.
   try { const me = await api("/api/auth/me"); s = {...s, ...me}; session.set(s); } catch (ex) { if (ex.status === 401) return; }
@@ -77,6 +81,64 @@ async function startApp() {
   const start = location.hash.slice(1);
   go(loaders[start] ? start : "overview");
   refreshBadge();
+}
+
+// ---------------- Forgot password ----------------
+function showForgot(on) {
+  $("authForm").classList.toggle("hidden", on);
+  $("forgotForm").classList.toggle("hidden", !on);
+  document.querySelector("#auth .seg").classList.toggle("hidden", on);
+  $("forgotMsg").textContent = ""; $("forgotMsg").className = "small";
+  if (on) { $("forgotForm").email.value = $("authForm").email.value; $("forgotForm").email.focus(); }
+}
+
+async function submitForgot(e) {
+  e.preventDefault();
+  const f = e.target, msg = $("forgotMsg"), email = f.email.value.trim();
+  msg.className = "small err";
+  if (!email.includes("@")) return (msg.textContent = "Enter a valid email.");
+  $("forgotBtn").disabled = true;
+  try {
+    const r = await api("/api/auth/forgot", {method: "POST", json: {email}});
+    msg.className = "small"; msg.textContent = `${r.message} The link works for ${r.minutes} minutes.`;
+  } catch (ex) { msg.textContent = ex.message; }
+  $("forgotBtn").disabled = false;
+}
+
+// ---------------- Choose a new password (reset link) ----------------
+let resetToken = "";
+
+async function showReset(token) {
+  resetToken = token;
+  session.clear();
+  ["auth", "app", "join"].forEach(id => $(id).classList.add("hidden"));
+  $("reset").classList.remove("hidden");
+  const f = $("resetForm");
+  try {
+    const r = await api(`/api/auth/reset/${encodeURIComponent(token)}`);
+    $("resetInfo").innerHTML = `<p class="center">Choose a new password for your account.</p>`;
+    f.email.value = r.email; f.classList.remove("hidden"); f.password.focus();
+  } catch (ex) {
+    $("resetInfo").innerHTML = `<p class="err center">${esc(ex.message)}</p>`;
+    f.classList.add("hidden");
+  }
+}
+
+async function submitReset(e) {
+  e.preventDefault();
+  const f = e.target, err = $("resetErr");
+  err.textContent = "";
+  if (f.password.value.length < 8) return (err.textContent = "Password must be at least 8 characters.");
+  if (f.password.value !== f.password2.value) return (err.textContent = "The two passwords don't match.");
+  $("resetBtn").disabled = true;
+  try {
+    const s = await api(`/api/auth/reset/${encodeURIComponent(resetToken)}`, {method: "POST", json: {password: f.password.value}});
+    session.set(s); f.reset(); resetToken = "";
+    try { history.replaceState(null, "", "#overview"); } catch {}
+    startApp();
+    toast("Password changed. You've been logged out everywhere else.");
+  } catch (ex) { err.textContent = ex.message; }
+  $("resetBtn").disabled = false;
 }
 
 // ---------------- Join a team (invite link) ----------------
@@ -87,6 +149,7 @@ async function showJoin(token) {
   session.clear();  // the link is for someone new; don't mix it with another login on this browser
   $("auth").classList.add("hidden");
   $("app").classList.add("hidden");
+  $("reset").classList.add("hidden");
   $("join").classList.remove("hidden");
   const f = $("joinForm");
   try {
@@ -583,8 +646,9 @@ async function changePassword(e) {
   if (f.new_password.value.length < 8) return (msg.textContent = "New password must be at least 8 characters.");
   if (f.new_password.value !== f.new_password2.value) return (msg.textContent = "The new passwords don't match.");
   try {
-    await api("/api/auth/password", {method: "POST", json: {current_password: f.current_password.value, new_password: f.new_password.value}});
-    f.reset(); msg.className = "small muted"; msg.textContent = "Password changed.";
+    const s = await api("/api/auth/password", {method: "POST", json: {current_password: f.current_password.value, new_password: f.new_password.value}});
+    session.set(s);  // this device stays logged in; others are logged out
+    f.reset(); msg.className = "small muted"; msg.textContent = "Password changed. Other devices have been logged out.";
   } catch (ex) { msg.textContent = ex.message; }
 }
 
@@ -781,6 +845,11 @@ $("limitsForm").onsubmit = saveLimits;
 $("inviteForm").onsubmit = sendInvite;
 $("passwordForm").onsubmit = changePassword;
 $("joinForm").onsubmit = submitJoin;
+$("forgotLink").onclick = () => showForgot(true);
+$("forgotBack").onclick = () => showForgot(false);
+$("forgotForm").onsubmit = submitForgot;
+$("resetForm").onsubmit = submitReset;
+$("resetToLogin").onclick = () => { try { history.replaceState(null, "", "#"); } catch {} showAuth(); };
 $("joinToLogin").onclick = () => { try { history.replaceState(null, "", "#"); } catch {} showAuth(); };
 
 // Catch-all so a failed screen load shows a message instead of failing silently.
@@ -792,7 +861,9 @@ for (const k of Object.keys(loaders)) {
 function route() {
   const m = location.hash.match(/^#invite=([A-Za-z0-9_-]+)$/);
   if (m) return showJoin(m[1]);
+  const r = location.hash.match(/^#reset=([A-Za-z0-9_-]+)$/);
+  if (r) return showReset(r[1]);
   session.get() ? startApp() : showAuth();
 }
 route();
-window.addEventListener("hashchange", () => { if (location.hash.startsWith("#invite=")) route(); });
+window.addEventListener("hashchange", () => { if (/^#(invite|reset)=/.test(location.hash)) route(); });

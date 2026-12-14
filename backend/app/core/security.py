@@ -28,10 +28,11 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
-def create_token(user_id: int, org_id: int) -> str:
+def create_token(user_id: int, org_id: int, version: int = 0) -> str:
     payload = {
         "sub": str(user_id),
         "org": org_id,
+        "ver": version,  # must match users.token_version, so a password change logs out old logins
         "exp": datetime.now(UTC) + timedelta(hours=config.TOKEN_HOURS),
     }
     return jwt.encode(payload, config.SECRET_KEY, algorithm="HS256")

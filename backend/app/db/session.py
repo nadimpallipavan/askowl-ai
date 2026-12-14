@@ -67,6 +67,7 @@ _ADDED_COLUMNS = [
     ("organizations", "voice_minutes_limit", "INTEGER NOT NULL DEFAULT 0"),
     ("organizations", "voice_max_call_minutes", "INTEGER NOT NULL DEFAULT 10"),
     ("users", "role", "VARCHAR(16) NOT NULL DEFAULT 'owner'"),  # v0.9: everyone before teams was an owner
+    ("users", "token_version", "INTEGER NOT NULL DEFAULT 0"),  # v0.10
 ]
 
 

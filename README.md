@@ -4,7 +4,7 @@
 A business signs up, uploads its FAQs, price lists and policies, and gets:
 
 - a **chat widget** for its website (one line of code),
-- **team logins** with roles (owner, admin, agent) and invite links,
+- **team logins** with roles (owner, admin, agent), emailed invites, "forgot password" by email and login attempt limits,
 - a **phone line** answered by AI (Telnyx or Twilio), with monthly minute limits and a minutes counter,
 - **tickets** for everything the AI couldn't handle, for staff to close,
 - **accuracy tests** that prove the AI is right before customers see it,

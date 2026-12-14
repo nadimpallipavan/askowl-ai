@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AskOwl AI</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=0.9.1">
+  <link rel="stylesheet" href="assets/css/styles.css?v=0.10.0">
 </head>
 <body>
 
@@ -24,6 +24,14 @@
       <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
       <div id="authErr" class="err"></div>
       <button class="primary wide" type="submit" id="authBtn">Log in</button>
+      <p class="center small login-only"><button type="button" class="link" id="forgotLink">Forgot password?</button></p>
+    </form>
+    <form id="forgotForm" class="hidden" novalidate>
+      <p class="muted small">Type the email you log in with. We'll send you a link to choose a new password.</p>
+      <label>Email<input name="email" type="email" autocomplete="email"></label>
+      <div id="forgotMsg" class="small"></div>
+      <button class="primary wide" type="submit" id="forgotBtn">Email me a reset link</button>
+      <p class="center small"><button type="button" class="link" id="forgotBack">Back to log in</button></p>
     </form>
     <p id="demoHint" class="muted small center hidden">Demo login: <code>demo@askowl.ai</code> / <code>demo1234</code></p>
   </div>
@@ -43,6 +51,22 @@
       <button class="primary wide" type="submit" id="joinBtn">Join the team</button>
     </form>
     <p class="muted small center"><button class="link" id="joinToLogin">Already have an account? Log in</button></p>
+  </div>
+</section>
+
+<!-- ============ Choose a new password (reset link) ============ -->
+<section id="reset" class="auth hidden">
+  <div class="auth-card">
+    <div class="logo big"><span class="dot">AI</span><span class="brand">AskOwl AI</span></div>
+    <div id="resetInfo"><p class="muted center">Checking your link…</p></div>
+    <form id="resetForm" class="hidden" novalidate>
+      <label>Email<input name="email" type="email" disabled></label>
+      <label>New password (8+ characters)<input name="password" type="password" autocomplete="new-password"></label>
+      <label>Type it again<input name="password2" type="password" autocomplete="new-password"></label>
+      <div id="resetErr" class="err"></div>
+      <button class="primary wide" type="submit" id="resetBtn">Save new password</button>
+    </form>
+    <p class="muted small center"><button class="link" id="resetToLogin">Back to log in</button></p>
   </div>
 </section>
 
@@ -361,8 +385,8 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="assets/js/config.js?v=0.9.1"></script>
-<script src="assets/js/api.js?v=0.9.1"></script>
-<script src="assets/js/app.js?v=0.9.1"></script>
+<script src="assets/js/config.js?v=0.10.0"></script>
+<script src="assets/js/api.js?v=0.10.0"></script>
+<script src="assets/js/app.js?v=0.10.0"></script>
 </body>
 </html>

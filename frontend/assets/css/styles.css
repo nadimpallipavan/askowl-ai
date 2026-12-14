@@ -122,3 +122,5 @@ body.role-agent [data-closeq] { display:none !important }
 .roles td:not(:first-child), .roles th:not(:first-child) { text-align:center; width:80px }
 h2.mt { margin-top:22px }
 .stack.narrow label { max-width:360px }
+.auth.signup .login-only { display:none }
+#forgotMsg { margin:4px 0 10px }

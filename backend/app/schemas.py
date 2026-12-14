@@ -89,6 +89,14 @@ class AcceptInviteIn(BaseModel):
     password: str = Field(..., min_length=8, max_length=200)
 
 
+class ForgotIn(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+
+
+class ResetIn(BaseModel):
+    password: str = Field(..., min_length=8, max_length=200)
+
+
 class PasswordChangeIn(BaseModel):
     current_password: str = Field(..., max_length=200)
     new_password: str = Field(..., min_length=8, max_length=200)

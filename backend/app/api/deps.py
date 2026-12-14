@@ -23,7 +23,7 @@ def current(authorization: str = Header(""), db: Session = Depends(get_db)) -> C
     if not payload:
         raise HTTPException(401, "Please log in.")
     user = db.get(User, int(payload["sub"]))
-    if not user or user.org_id != payload.get("org"):
+    if not user or user.org_id != payload.get("org") or payload.get("ver", 0) != (user.token_version or 0):
         raise HTTPException(401, "Session expired. Please log in again.")
     return Current(user=user, org=user.org)
 
