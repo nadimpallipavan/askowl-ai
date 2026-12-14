@@ -84,6 +84,8 @@ _ADDED_COLUMNS = [
     ("tickets", "chat_id", "INTEGER"),  # v0.19
     ("voice_calls", "outcome", "VARCHAR(20) NOT NULL DEFAULT ''"),  # v0.21
     ("voice_calls", "summary", "TEXT NOT NULL DEFAULT ''"),  # v0.21
+    ("organizations", "intake_questions", "TEXT NOT NULL DEFAULT '[]'"),  # v0.22
+    ("tickets", "intake", "TEXT NOT NULL DEFAULT '[]'"),  # v0.22
 ]
 
 

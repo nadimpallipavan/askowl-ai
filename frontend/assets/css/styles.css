@@ -225,3 +225,16 @@ details summary { cursor:pointer; font-weight:550; margin-top:8px }
 .bubble.caller { background:#fff; border:1px solid var(--line); align-self:flex-start }
 .bubble.assistant { background:#eef2ff; align-self:flex-end }
 .bubble .tlink { display:block; font-size:11px; margin-top:4px }
+
+/* Intake questions editor */
+.intake-rows { display:grid; gap:10px; margin:12px 0 }
+.intake-row { border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:grid; gap:8px; background:#fcfcfd }
+.intake-row .line { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+.intake-row .line > input[name="label"] { flex:1 1 260px }
+.intake-row .line > input[name="options"] { flex:1 1 260px }
+.intake-row .moves { margin-left:auto; display:flex; gap:4px }
+.intake-row .moves button { padding:4px 9px }
+.answers { margin:10px 0; padding:10px 12px; background:#f8f9fb; border:1px solid var(--line); border-radius:10px; font-size:14px }
+.answers dt { color:var(--muted); font-size:12px; margin-top:6px } .answers dt:first-child { margin-top:0 }
+.answers dd { margin:1px 0 0 }
+.intake-row select { width:auto; flex:0 1 210px }

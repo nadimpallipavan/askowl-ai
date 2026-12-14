@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.21.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.22.0">
 </head>
 <body>
 
@@ -567,6 +567,19 @@
         </form>
       </div>
 
+      <div class="card" id="intakeCard">
+        <h2>Questions before a handoff</h2>
+        <p class="muted small">When AskOwl passes a customer to your team, it can collect what you need first, like an address, an account number or how urgent it is. In the chat they're extra fields in the contact form; on the phone AskOwl asks them out loud before transferring or ending the call. Name and email or phone are always asked in the chat.</p>
+        <div id="intakeRows" class="intake-rows"></div>
+        <div class="row wrap">
+          <button class="ghost" type="button" id="intakeAdd">Add a question</button>
+          <button class="primary" type="button" id="intakeSave">Save questions</button>
+          <span id="intakeMsg" class="small muted"></span>
+        </div>
+        <details class="mt-s"><summary class="small">Ideas</summary>
+          <p class="small muted">Plumber: "What's the address?", "How urgent is it?" (Today / This week / No rush). Dental office: "Are you a new or existing patient?" (New / Existing). Internet provider: "What's your account number?" On the phone, email and phone-number questions are skipped (the caller's number is already known).</p>
+        </details>
+      </div>
       <div class="card" id="bookingCard">
         <h2>Online booking</h2>
         <p class="muted small">Customers pick a free time in your website chat. AskOwl only offers times inside your opening hours that don't overlap another booking.</p>
@@ -609,6 +622,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.21.0"></script>
+<script src="/assets/js/app.js?v=0.22.0"></script>
 </body>
 </html>

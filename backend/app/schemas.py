@@ -110,6 +110,7 @@ class ContactIn(BaseModel):
     key: str = Field(..., max_length=64)
     name: str = Field("", max_length=100)
     contact: str = Field(..., min_length=3, max_length=200)
+    answers: dict[str, str] = Field(default_factory=dict, max_length=10)  # intake question id -> answer
 
 
 class AssignIn(BaseModel):
@@ -203,3 +204,16 @@ class PushSubscribeIn(BaseModel):
 class PushUnsubscribeIn(BaseModel):
     endpoint: str = Field("", max_length=1000)
     id: int | None = None
+
+
+class IntakeQuestionIn(BaseModel):
+    id: str = Field("", max_length=16)
+    label: str = Field(..., max_length=200)
+    kind: str = Field("text", max_length=10)
+    required: bool = False
+    channel: str = Field("both", max_length=6)
+    options: list[str] = Field(default_factory=list, max_length=10)
+
+
+class IntakeIn(BaseModel):
+    questions: list[IntakeQuestionIn] = Field(default_factory=list, max_length=6)

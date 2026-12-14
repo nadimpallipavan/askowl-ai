@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import CallTurn, Organization, VoiceCall
-from app.services import calls, rag, tickets
+from app.services import calls, intake, rag, tickets
 
 # After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
 # Any other word ("no signal on my TV") means it's a real question.
@@ -279,16 +279,95 @@ def respond(db: Session, org: Organization, speech: str, caller: str = "", call_
     _log(db, call, "caller", speech, ticket.id)
 
     if answer.handoff:
-        if org.handoff_number:
-            said = f"{answer.answer} Your ticket number is {ticket.id}."
-            _log_end(db, org, call, said)
-            return _twiml(_say(said) + f"<Dial>{escape(org.handoff_number)}</Dial>")
-        said = f"{answer.answer} Our team will call you back shortly. Your ticket number is {ticket.id}. Goodbye."
-        _log(db, call, "assistant", said, ticket.id)
-        return _twiml(_say(said) + "<Hangup/>")
+        qs = intake.questions(org, "phone")
+        if qs:  # ask the business's questions first, so the team has what they need
+            n = len(qs)
+            how_many = "one quick question" if n == 1 else f"{n} quick questions"
+            intro = f"{answer.answer} Before I pass this on, I have {how_many}."
+            _log(db, call, "assistant", intro, ticket.id)
+            _log(db, call, "assistant", intake.spoken(qs[0]))
+            return _twiml(_say(intro) + _intake_gather(org, ticket.id, 0, qs[0], call))
+        return _handoff_end(db, org, call, ticket.id, answer.answer)
     _log(db, call, "assistant", answer.answer, ticket.id)
     _log(db, call, "assistant", "Is there anything else I can help you with?")
     return _twiml(_say(answer.answer) + _gather(org, "Is there anything else I can help you with?"))
+
+
+def _handoff_end(db: Session, org: Organization, call: VoiceCall | None, ticket_id: int, lead: str) -> str:
+    """Transfer to the team, or tell the caller they'll be called back."""
+    if org.handoff_number:
+        said = f"{lead} Your ticket number is {ticket_id}.".strip()
+        _log_end(db, org, call, said)
+        return _twiml(_say(said) + f"<Dial>{escape(org.handoff_number)}</Dial>")
+    said = f"{lead} Our team will call you back shortly. Your ticket number is {ticket_id}. Goodbye.".strip()
+    _log(db, call, "assistant", said, ticket_id)
+    return _twiml(_say(said) + "<Hangup/>")
+
+
+def _intake_gather(org: Organization, ticket_id: int, index: int, q: dict, call, retry: bool = False) -> str:
+    key = tickets.contact_key(ticket_id)
+    action = (
+        f"{config.PUBLIC_BASE_URL.rstrip('/')}/voice/{org.slug}/intake"
+        f"?t={ticket_id}&amp;k={key}&amp;i={index}{'&amp;r=1' if retry else ''}"
+    )
+    extra = f" transcriptionEngine={quoteattr(config.TELNYX_SPEECH_ENGINE)}" if org.voice_provider == "telnyx" else ""
+    prompt = intake.spoken(q)
+    return (
+        f'<Gather input="speech" action="{action}" method="POST" speechTimeout="auto" language="en-US"{extra}>'
+        f"{_say(prompt)}</Gather>"
+        + f'<Redirect method="POST">{action}</Redirect>'  # carriers skip the Gather action when nothing is said
+    )
+
+
+def intake_answer(
+    db: Session,
+    org: Organization,
+    ticket_id: str,
+    key: str,
+    index: str,
+    speech: str,
+    call_id: str = "",
+    retry: bool = False,
+) -> str:
+    """The caller answered (or didn't answer) intake question number `index`."""
+    import hmac
+    import json
+
+    from app.db.models import Ticket
+
+    try:
+        tid, i = int(ticket_id), int(index)
+    except ValueError:
+        return unknown_line()
+    t = db.get(Ticket, tid)
+    if not t or t.org_id != org.id or not hmac.compare_digest(key or "", tickets.contact_key(tid)):
+        return unknown_line()
+    qs = intake.questions(org, "phone")
+    call = _find_call(db, org, call_id)
+    if i >= len(qs):
+        return _handoff_end(db, org, call, tid, "Thank you.")
+    q, said = qs[i], (speech or "").strip()
+    if said:
+        _log(db, call, "caller", said)
+        a = intake.match_choice(q, said) if q["kind"] == "choice" else said[:1000]
+        items = json.loads(t.intake or "[]")
+        items.append({"q": q["label"], "a": a})
+        t.intake = json.dumps(items)
+        db.commit()
+    elif q["required"] and not retry:  # ask a required question once more
+        _log(db, call, "event", "No answer heard.")
+        return _twiml(_say("Sorry, I didn't catch that.") + _intake_gather(org, tid, i, q, call, retry=True))
+    else:
+        _log(db, call, "event", f"No answer to: {q['label']}")
+    if i + 1 < len(qs):
+        nxt = qs[i + 1]
+        _log(db, call, "assistant", intake.spoken(nxt))
+        return _twiml(_intake_gather(org, tid, i + 1, nxt, call))
+    if t.intake and t.intake != "[]":
+        from app.services.tickets import _webhook
+
+        _webhook(db, t, "handoff.updated", "contact")  # the team's systems get the answers
+    return _handoff_end(db, org, call, tid, "Thank you, I've noted that.")
 
 
 def status(db: Session, org: Organization, call_id: str, call_status: str, duration: str = "") -> None:

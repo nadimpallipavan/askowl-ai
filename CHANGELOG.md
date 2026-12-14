@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.22.0 — 2026-12-14 — Questions before a handoff
+- Settings → Questions before a handoff: up to 6 questions per business (short or longer answer, phone,
+  email, or pick one option), each required or not, and asked in the chat, on the phone, or both.
+  Reorder, remove, and ideas for common businesses.
+- Website chat: the questions appear in the contact form after a handoff, with checks (required answers,
+  valid email or phone, options).
+- Phone: after a handoff, AskOwl says how many questions it has, asks them one by one, repeats a required
+  one once if it hears nothing, matches spoken choices to the options, then transfers the call or says
+  the team will call back. Email and phone-number questions are skipped on calls.
+- Answers are saved on the ticket (with the question as worded at the time), shown in the ticket, appear in
+  the call transcript, and are sent to connected systems with the handoff.updated webhook.
+
 ## 0.21.0 — 2026-12-14 — Call transcripts and summaries
 - New Calls page: every call from the last 30 days with an outcome (answered by AI, passed to your team,
   transferred, no question asked, not answered because of the minute limit), its length, a short summary,

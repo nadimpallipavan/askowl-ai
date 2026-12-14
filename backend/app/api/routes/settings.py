@@ -1,11 +1,13 @@
-from fastapi import APIRouter, Depends
+import json
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
-from app.schemas import SettingsUpdate
-from app.services import embeddings, llm, semantic, voice
+from app.schemas import IntakeIn, SettingsUpdate
+from app.services import embeddings, intake, llm, semantic, voice
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -52,3 +54,20 @@ def update_settings(body: SettingsUpdate, cur: Current = Depends(admin), db: Ses
         setattr(cur.org, field, (value or None) if field in optional else value)
     db.commit()
     return _settings(cur.org)
+
+
+@router.get("/intake")
+def get_intake(cur: Current = Depends(current)):
+    return {"questions": intake.questions(cur.org), "max": intake.MAX_QUESTIONS}
+
+
+@router.put("/intake")
+def save_intake(body: IntakeIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """Questions to ask before a handoff, in the website chat and on the phone."""
+    try:
+        qs = intake.parse([q.model_dump() for q in body.questions])
+    except intake.IntakeError as e:
+        raise HTTPException(400, str(e)) from e
+    cur.org.intake_questions = json.dumps(qs)
+    db.commit()
+    return {"questions": qs, "max": intake.MAX_QUESTIONS}

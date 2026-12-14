@@ -54,6 +54,27 @@ async def voice_respond(slug: str, request: Request, db: Session = Depends(get_d
     return _xml(voice.respond(db, org, p.get("SpeechResult", ""), p.get("From", ""), p.get("CallSid", "")))
 
 
+@router.post("/voice/{slug}/intake")
+async def voice_intake(slug: str, request: Request, db: Session = Depends(get_db)):
+    """The caller's answer to one of the business's intake questions."""
+    org = _org(db, slug)
+    if not org:
+        return _xml(voice.unknown_line())
+    p = await _params(request)
+    return _xml(
+        voice.intake_answer(
+            db,
+            org,
+            p.get("t", ""),
+            p.get("k", ""),
+            p.get("i", ""),
+            p.get("SpeechResult", ""),
+            p.get("CallSid", ""),
+            retry=p.get("r") == "1",
+        )
+    )
+
+
 @router.post("/voice/{slug}/status")
 async def voice_status(slug: str, request: Request, db: Session = Depends(get_db)):
     org = _org(db, slug)

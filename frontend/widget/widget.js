@@ -35,7 +35,9 @@
     '.foot{font-size:11px;color:#9a9aa5;text-align:center;padding:4px 0 6px;background:#fff}' +
     '.cform{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #e6e6ea}' +
     '.cform p{margin:0;font-size:13px;color:#1b1b1f}' +
-    '.cform input{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;flex:none}' +
+    '.cform input,.cform textarea,.cform select{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;flex:none;font-family:inherit;background:#fff;color:#1b1b1f}' +
+    '.cform label{font-size:12px;color:#4b4b55;display:flex;flex-direction:column;gap:3px}' +
+    '.cform textarea{resize:vertical;min-height:54px}' +
     '.cform button{border:0;border-radius:8px;padding:9px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}' +
     '.cform .cerr{font-size:12px;color:#b42318;min-height:0}' +
     '.bk{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:#1b1b1f}' +
@@ -129,6 +131,7 @@
       $(".send").style.color = color;
       $(".title").textContent = cfg.name;
       panel.dataset.greeting = cfg.greeting;
+      intakeQs = cfg.intake || [];
       if (cfg.booking) { $(".bookbtn").hidden = false; $(".bookbtn").onclick = function () { startBooking(); }; }
     });
   $(".btn").style.background = color;
@@ -154,6 +157,28 @@
     book: function () { this.open(); startBooking(); },
   };
 
+  var intakeQs = [];  // the business's own questions, asked in the contact form after a handoff
+
+  function intakeField(q) {
+    var label = el("label", null, q.label + (q.required ? " *" : ""));
+    var input;
+    if (q.kind === "long") { input = document.createElement("textarea"); input.maxLength = 1000; }
+    else if (q.kind === "choice") {
+      input = document.createElement("select");
+      input.appendChild(new Option("Choose…", ""));
+      (q.options || []).forEach(function (o) { input.appendChild(new Option(o, o)); });
+    } else {
+      input = document.createElement("input"); input.maxLength = 300;
+      input.type = q.kind === "email" ? "email" : q.kind === "phone" ? "tel" : "text";
+      if (q.kind === "email") input.autocomplete = "email";
+      if (q.kind === "phone") input.autocomplete = "tel";
+    }
+    input.dataset.q = q.id;
+    if (q.required) input.required = true;
+    label.appendChild(input);
+    return label;
+  }
+
   function askContact(ticketId, key) {
     var f = document.createElement("form");
     f.className = "cform";
@@ -161,19 +186,25 @@
     f.innerHTML =
       '<p>Leave your email or phone and the team will get back to you.</p>' +
       '<input name="name" placeholder="Your name (optional)" maxlength="100" autocomplete="name" aria-label="Your name">' +
-      '<input name="contact" placeholder="Email or phone" maxlength="200" autocomplete="email" aria-label="Email or phone">' +
-      '<div class="cerr" aria-live="polite"></div>' +
-      '<button type="submit">Send my details</button>';
+      '<input name="contact" placeholder="Email or phone" maxlength="200" autocomplete="email" aria-label="Email or phone">';
+    intakeQs.forEach(function (q) { f.appendChild(intakeField(q)); });
+    f.appendChild(el("div", "cerr")).setAttribute("aria-live", "polite");
+    var send = el("button", null, "Send my details"); send.type = "submit"; f.appendChild(send);
     f.querySelector("button").style.background = color;
     f.onsubmit = function (e) {
       e.preventDefault();
       var name = f.elements.name.value.trim(), contact = f.elements.contact.value.trim(), err = f.querySelector(".cerr");
       if (contact.length < 3) { err.textContent = "Please enter an email or phone number."; return; }
+      var answers = {}, missing = null;
+      f.querySelectorAll("[data-q]").forEach(function (i) {
+        var v = i.value.trim(); if (v) answers[i.dataset.q] = v; else if (i.required && !missing) missing = i;
+      });
+      if (missing) { err.textContent = "Please answer: " + missing.parentNode.firstChild.textContent.replace(/ \*$/, ""); missing.focus(); return; }
       f.querySelector("button").disabled = true;
       fetch(api + "/api/public/" + encodeURIComponent(slug) + "/tickets/" + ticketId + "/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: key, name: name, contact: contact }),
+        body: JSON.stringify({ key: key, name: name, contact: contact, answers: answers }),
       })
         .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
         .then(function (res) {

@@ -77,7 +77,9 @@ def _event(db: Session, t: Ticket, kind: str, body: str = "", user: User | None 
     db.add(TicketEvent(ticket_id=t.id, user_id=user.id if user else None, author=author[:200], kind=kind, body=body))
 
 
-def add_contact(db: Session, org: Organization, ticket_id: int, key: str, name: str, contact: str) -> Ticket:
+def add_contact(
+    db: Session, org: Organization, ticket_id: int, key: str, name: str, contact: str, answers: dict | None = None
+) -> Ticket:
     t = db.get(Ticket, ticket_id)
     if not t or t.org_id != org.id or not hmac.compare_digest(key or "", contact_key(ticket_id)):
         raise LookupError
@@ -86,7 +88,15 @@ def add_contact(db: Session, org: Organization, ticket_id: int, key: str, name: 
         raise TicketError("Please enter an email address or a phone number.")
     if t.channel != "web":
         raise TicketError("Contact details can only be added to website chats.")
+    from app.services import intake
+
+    try:
+        given = intake.answers_for_web(org, answers or {})
+    except intake.IntakeError as e:
+        raise TicketError(str(e)) from e
     t.contact_name, t.contact = name, contact
+    if given:
+        t.intake = json.dumps([{"q": x["q"], "a": x["a"]} for x in given])
     _event(db, t, "contact", f"{name} · {contact}" if name else contact)
     db.commit()
     _webhook(db, t, "handoff.updated", "contact")
@@ -169,6 +179,7 @@ def to_dict(t: Ticket, db: Session | None = None, names: dict[int, str] | None =
         "contact": t.contact,
         "chat_id": t.chat_id,
         "call_id": t.call_id,
+        "intake": json.loads(t.intake or "[]"),
     }
 
 

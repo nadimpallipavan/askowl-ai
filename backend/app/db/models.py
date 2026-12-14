@@ -53,6 +53,8 @@ class Organization(Base):
     booking_min_notice_hours: Mapped[int] = mapped_column(Integer, default=2)
     booking_days_ahead: Mapped[int] = mapped_column(Integer, default=30)
     calendar_token: Mapped[str] = mapped_column(String(64), default="")  # secret part of the calendar feed link
+    # Questions asked before a handoff (JSON list; see services/intake.py)
+    intake_questions: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     users: Mapped[list["User"]] = relationship(back_populates="org", cascade="all, delete-orphan")
@@ -160,6 +162,7 @@ class Ticket(Base):
     contact_name: Mapped[str] = mapped_column(String(100), default="")  # left by a website visitor
     contact: Mapped[str] = mapped_column(String(200), default="")  # their email or phone
     chat_id: Mapped[int | None] = mapped_column(Integer, default=None, index=True)  # website chat it came from
+    intake: Mapped[str] = mapped_column(Text, default="[]")  # answers to the intake questions: [{"q", "a"}]
 
 
 class Service(Base):

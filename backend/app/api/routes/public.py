@@ -11,7 +11,7 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn
-from app.services import booking, chats, rag, tickets
+from app.services import booking, chats, intake, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -52,6 +52,10 @@ def widget_config(slug: str, db: Session = Depends(get_db)):
         "color": org.widget_color,
         "greeting": org.greeting or f"Hi! I'm the {org.name} assistant. How can I help?",
         "booking": booking.is_open(db, org),
+        "intake": [
+            {k: q.get(k) for k in ("id", "label", "kind", "required", "options") if k in q}
+            for q in intake.questions(org, "web")
+        ],
     }
 
 
@@ -161,7 +165,7 @@ def leave_contact(slug: str, ticket_id: int, body: ContactIn, request: Request, 
     _rate_limit(request)
     org = _org(db, slug)
     try:
-        t = tickets.add_contact(db, org, ticket_id, body.key, body.name, body.contact)
+        t = tickets.add_contact(db, org, ticket_id, body.key, body.name, body.contact, body.answers)
     except LookupError as e:
         raise HTTPException(404, "Ticket not found.") from e
     except tickets.TicketError as e:

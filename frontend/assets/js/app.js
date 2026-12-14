@@ -640,6 +640,7 @@ async function showTicket(id, scroll = true) {
     <div class="meta small"><span>${esc(t.channel)} · ${when(t.created_at)}</span>${contact}
       ${t.status === "ai_resolved" ? "" : `<span><b>Assigned to:</b> ${assignSelect(t)}</span>`}</div>
     <div class="q">${esc(t.question)}</div><div class="reply">AI: ${esc(t.answer)}</div>
+    ${t.intake && t.intake.length ? `<dl class="answers">${t.intake.map(x => `<dt>${esc(x.q)}</dt><dd>${esc(x.a)}</dd>`).join("")}</dl>` : ""}
     ${t.call_id && t.channel === "voice" ? `<p class="small"><button class="link" data-opencall="${esc(t.call_id)}">Open the call transcript</button></p>`
       : t.chat_id ? `<p class="small"><button class="link" data-openchat="${t.chat_id}">Open the chat</button></p>` : ""}
     <h3 class="mt">History</h3>${events}
@@ -1140,6 +1141,7 @@ loaders.settings = async () => {
   f.handoff_number.value = s.handoff_number; f.widget_color.value = s.widget_color;
   $("engine").innerHTML = `Answers: <b>${esc(s.ai_mode)}</b><br>Search: <b>${esc(s.search_mode)}</b>`;
   await loadBookingSettings();
+  await loadIntake();
 };
 
 // ---------------- Booking settings (admins) ----------------
@@ -1360,6 +1362,58 @@ $("replyForm").onsubmit = async e => {
 $("replyForm").text.addEventListener("keydown", e => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("replyForm").requestSubmit(); }
 });
+
+// ---------------- Questions before a handoff (Settings) ----------------
+const INTAKE_KINDS = {text: "Short answer", long: "Longer answer", choice: "Pick one option", phone: "Phone number", email: "Email"};
+const INTAKE_WHERE = {both: "Chat and phone", web: "Chat only", phone: "Phone only"};
+let intakeMax = 6;
+
+function intakeRow(q = {}) {
+  const sel = (name, opts, val) => `<select name="${name}">${Object.entries(opts).map(([k, v]) =>
+    `<option value="${k}" ${k === val ? "selected" : ""}>${v}</option>`).join("")}</select>`;
+  const d = document.createElement("div");
+  d.className = "intake-row"; d.dataset.id = q.id || "";
+  d.innerHTML = `<div class="line"><input name="label" maxlength="200" placeholder="e.g. What's the address for the visit?" value="${esc(q.label || "")}">
+      <div class="moves"><button type="button" class="ghost" data-move="-1" aria-label="Move up">↑</button><button type="button" class="ghost" data-move="1" aria-label="Move down">↓</button>
+      <button type="button" class="danger" data-remove aria-label="Remove question">Remove</button></div></div>
+    <div class="line">${sel("kind", INTAKE_KINDS, q.kind || "text")}${sel("channel", INTAKE_WHERE, q.channel || "both")}
+      <label class="check"><input type="checkbox" name="required" ${q.required ? "checked" : ""}> Required</label></div>
+    <div class="line options-line ${q.kind === "choice" ? "" : "hidden"}"><input name="options" maxlength="600" placeholder="Options, separated by commas: Today, This week, No rush" value="${esc((q.options || []).join(", "))}"></div>`;
+  d.querySelector('[name="kind"]').onchange = e => d.querySelector(".options-line").classList.toggle("hidden", e.target.value !== "choice");
+  return d;
+}
+
+async function loadIntake() {
+  const r = await api("/api/settings/intake");
+  intakeMax = r.max;
+  const box = $("intakeRows"); box.innerHTML = "";
+  r.questions.forEach(q => box.appendChild(intakeRow(q)));
+  intakeEmpty();
+}
+function intakeEmpty() {
+  const n = $("intakeRows").children.length;
+  $("intakeAdd").disabled = n >= intakeMax;
+  $("intakeMsg").textContent = n ? "" : "No questions yet: AskOwl only asks for a name and an email or phone.";
+}
+$("intakeAdd").onclick = () => { $("intakeRows").appendChild(intakeRow()); intakeEmpty(); $("intakeRows").lastChild.querySelector("input").focus(); };
+$("intakeRows").addEventListener("click", e => {
+  const row = e.target.closest(".intake-row"); if (!row) return;
+  if (e.target.dataset.remove !== undefined) { row.remove(); intakeEmpty(); }
+  const mv = +e.target.dataset.move;
+  if (mv === -1 && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
+  if (mv === 1 && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
+});
+$("intakeSave").onclick = async () => {
+  const questions = [...$("intakeRows").children].map(r => ({
+    id: r.dataset.id, label: r.querySelector('[name="label"]').value.trim(), kind: r.querySelector('[name="kind"]').value,
+    channel: r.querySelector('[name="channel"]').value, required: r.querySelector('[name="required"]').checked,
+    options: r.querySelector('[name="options"]').value.split(",").map(s => s.trim()).filter(Boolean),
+  }));
+  try {
+    await api("/api/settings/intake", {method: "PUT", json: {questions}});
+    await loadIntake(); toast("Questions saved");
+  } catch (ex) { $("intakeMsg").textContent = ex.message; }
+};
 
 // ---------------- Calls ----------------
 let openCall = null;
