@@ -5,10 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Current, admin
 from app.api.routes.auth import session_for
+from app.core import config
 from app.db.models import Organization
 from app.db.session import get_db
 from app.schemas import AcceptInviteIn, InviteIn, RoleIn
-from app.services import team
+from app.services import email, team
 
 router = APIRouter(tags=["team"])
 
@@ -21,7 +22,12 @@ def _fail(e: Exception):
 
 @router.get("/api/team")
 def list_team(cur: Current = Depends(admin), db: Session = Depends(get_db)):
-    return team.members(db, cur.org) | {"me": cur.user.id, "my_role": cur.user.role}
+    return team.members(db, cur.org) | {
+        "me": cur.user.id,
+        "my_role": cur.user.role,
+        "email_enabled": email.enabled(),
+        "invite_days": config.INVITE_DAYS,
+    }
 
 
 @router.post("/api/team/invites", status_code=201)
@@ -30,14 +36,42 @@ def invite(body: InviteIn, cur: Current = Depends(admin), db: Session = Depends(
         inv, token = team.create_invite(db, cur.user, body.email, body.role)
     except team.TeamError as e:
         _fail(e)
-    # The link is shown once; only a fingerprint of it is stored.
+    link = team.invite_link(token)
+    emailed, email_error = False, ""
+    if body.send_email and email.enabled():
+        inviter = cur.user.name or cur.user.email
+        subject, text, html = email.invite_message(cur.org.name, inviter, inv.role, link, config.INVITE_DAYS)
+        try:
+            email.send(inv.email, subject, text, html)
+            emailed = True
+        except email.EmailError as e:
+            email_error = str(e)
+    # The link is shown once (also when emailed, as a backup); only a fingerprint of it is stored.
     return {
         "id": inv.id,
         "email": inv.email,
         "role": inv.role,
         "expires_at": inv.expires_at.isoformat(),
-        "link": team.invite_link(token),
+        "link": link,
+        "emailed": emailed,
+        "email_error": email_error,
     }
+
+
+@router.post("/api/team/test-email")
+def test_email(cur: Current = Depends(admin)):
+    """Send a test email to yourself, to check the SMTP settings."""
+    if not email.enabled():
+        raise HTTPException(400, "Email is not set up on this server. Add the SMTP_ settings to the .env file.")
+    try:
+        email.send(
+            cur.user.email,
+            f"{config.BRAND_NAME} test email",
+            f"It works! {config.BRAND_NAME} can send email from this server, so team invites will be emailed.\n",
+        )
+    except email.EmailError as e:
+        raise HTTPException(502, str(e)) from e
+    return {"sent_to": cur.user.email}
 
 
 @router.delete("/api/team/invites/{invite_id}", status_code=204)

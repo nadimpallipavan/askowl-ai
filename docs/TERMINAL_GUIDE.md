@@ -208,6 +208,39 @@ Set **Call limits** on the same page (minutes per month, longest call). Call you
 
 ---
 
+## 9b. Email team invites automatically (optional)
+
+Without email settings, the Team page shows each invite link for you to send by hand.
+To have AskOwl email it, pick one free service:
+
+**Gmail (easiest, about 500 emails a day):**
+1. Your Google account → Security → turn on **2-Step Verification**.
+2. Open https://myaccount.google.com/apppasswords → create an app password named `AskOwl` → copy the 16 letters.
+   (This is not your Gmail password, and you can delete it any time.)
+
+**Brevo (300 a day, better for a real business):** sign up at brevo.com, verify a sender address,
+then copy the SMTP login and key from **SMTP & API**.
+
+Put the settings in the server's settings file (never in Git, never in a chat):
+```bash
+ssh root@187.4.219.240
+cd /opt/askowl-ai && nano deploy/.env
+```
+Add these lines (Gmail example), save with Ctrl+O, Enter, Ctrl+X:
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=abcdefghijklmnop
+SMTP_FROM=you@gmail.com
+```
+Restart and check:
+```bash
+bash scripts/update.sh
+```
+In the app: **Team → Send me a test email**. If it says it can't reach the email service, try
+`SMTP_PORT=465` and `SMTP_SECURITY=ssl`, then run `bash scripts/update.sh` again.
+
 ## 10. Docker with Postgres (production-style)
 
 Install Docker Desktop, then:

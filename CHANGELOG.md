@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 — 2026-12-13 — Invite emails
+- Team invites can be emailed automatically over SMTP (Gmail app password, Brevo, or any SMTP
+  service; settings SMTP_HOST/PORT/SECURITY/USER/PASSWORD/FROM/FROM_NAME). No new packages.
+- Branded invite email (plain text + HTML, every name escaped). The link is still shown on the
+  Team page as a backup; if sending fails, the reason is shown and the link can be copied.
+- "Email the link to them" option per invite; "Send me a test email" button (`POST /api/team/test-email`).
+- `/api/info` reports whether email is on. Email is off when SMTP_HOST is empty.
+
 ## 0.9.0 — 2026-12-13 — Team members and roles
 - A business can have several logins. Roles: **owner**, **admin**, **agent**.
   Agents handle tickets and use Overview, Insights, Try it, and view the knowledge base and test

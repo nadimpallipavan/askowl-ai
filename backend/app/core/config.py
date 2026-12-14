@@ -82,6 +82,17 @@ SEED_DEMO = os.getenv("SEED_DEMO", "true").lower() == "true"
 # Public base URL of this server (used to show webhook and widget snippets).
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
 
+# Outgoing email (team invites). Any SMTP service works: Gmail with an app password, Brevo, Resend, ...
+# Leave SMTP_HOST empty to turn email off (invite links are then copied and sent by hand).
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+# starttls (port 587) | ssl (port 465) | none (only for a local test mail server)
+SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls").strip().lower()
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+SMTP_FROM = os.getenv("SMTP_FROM", "").strip() or SMTP_USER  # the address people see the email from
+SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "").strip() or BRAND_NAME
+
 # Cost model for the dashboard (edit with the customer's real numbers).
 # Phone carriers. Estimated all-in cost per minute (line + speech recognition + voice) for the
 # minutes counter; check the carriers' pricing pages and adjust.

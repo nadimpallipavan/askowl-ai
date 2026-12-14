@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AskOwl AI</title>
-  <link rel="stylesheet" href="assets/css/styles.css?v=0.9.0">
+  <link rel="stylesheet" href="assets/css/styles.css?v=0.9.1">
 </head>
 <body>
 
@@ -246,19 +246,21 @@
       <h1>Team</h1>
       <div class="card">
         <h2>Invite someone</h2>
-        <p class="muted small">AskOwl makes a private link. Send it to them yourself (email, WhatsApp, text). It works once and stops working after 7 days.</p>
+        <p class="muted small" id="inviteHelp">AskOwl makes a private link that works once and stops working after 7 days.</p>
         <form id="inviteForm" class="row wrap" novalidate>
           <label class="inline">Email <input name="email" type="email" placeholder="sam@yourbusiness.com" style="width:260px"></label>
           <label class="inline">Role
             <select name="role"><option value="agent">Agent</option><option value="admin">Admin</option><option value="owner">Owner</option></select></label>
-          <button class="primary">Create invite link</button>
+          <label class="check" id="emailToggle"><input type="checkbox" name="send_email" checked> Email the link to them</label>
+          <button class="primary" id="inviteBtn">Send invite</button>
         </form>
         <div id="inviteErr" class="err"></div>
         <div id="inviteResult" class="hidden">
-          <p class="small">Send this link to <b id="inviteEmail"></b>. You won't be able to see it again (you can always make a new one).</p>
+          <p class="small" id="inviteStatus"></p>
           <pre id="inviteLink"></pre>
           <div class="row"><button class="ghost" data-copy="inviteLink">Copy link</button></div>
         </div>
+        <p class="muted small" id="emailSetup"></p>
       </div>
       <div class="card">
         <h2>What each role can do</h2>
@@ -359,8 +361,8 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="assets/js/config.js?v=0.9.0"></script>
-<script src="assets/js/api.js?v=0.9.0"></script>
-<script src="assets/js/app.js?v=0.9.0"></script>
+<script src="assets/js/config.js?v=0.9.1"></script>
+<script src="assets/js/api.js?v=0.9.1"></script>
+<script src="assets/js/app.js?v=0.9.1"></script>
 </body>
 </html>

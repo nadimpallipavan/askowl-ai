@@ -494,6 +494,15 @@ async function saveLimits(e) {
 loaders.team = async () => {
   const t = await api("/api/team");
   const mine = t.my_role, canOwner = mine === "owner";
+  const f = $("inviteForm");
+  f.send_email.disabled = !t.email_enabled;
+  f.send_email.checked = t.email_enabled;
+  $("emailToggle").classList.toggle("muted", !t.email_enabled);
+  $("inviteHelp").textContent = `AskOwl makes a private link that works once and stops working after ${t.invite_days} days.` +
+    (t.email_enabled ? " We email it to them, and show it here too." : " Send it to them yourself (email, WhatsApp, text).");
+  $("emailSetup").innerHTML = t.email_enabled
+    ? `Email is on. <button class="link" id="testEmail">Send me a test email</button>`
+    : `Email is off on this server, so links are sent by hand. To turn it on, add the <code>SMTP_</code> settings to the server's .env file (see docs/TERMINAL_GUIDE.md).`;
   $("inviteForm").role.querySelector('option[value="owner"]').disabled = !canOwner;
   const roleSelect = m => {
     const locked = m.id === t.me || (m.role === "owner" && !canOwner);
@@ -517,13 +526,21 @@ async function sendInvite(e) {
   const f = e.target, err = $("inviteErr"), email = f.email.value.trim();
   err.textContent = ""; $("inviteResult").classList.add("hidden");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return (err.textContent = "Enter a valid email.");
+  $("inviteBtn").disabled = true;
   try {
-    const r = await api("/api/team/invites", {method: "POST", json: {email, role: f.role.value}});
-    $("inviteEmail").textContent = r.email; $("inviteLink").textContent = r.link;
+    const r = await api("/api/team/invites", {method: "POST", json: {email, role: f.role.value, send_email: f.send_email.checked}});
+    const who = `<b>${esc(r.email)}</b>`;
+    $("inviteStatus").innerHTML = r.emailed
+      ? `✓ Invite emailed to ${who}. If it doesn't arrive in a few minutes (check spam), copy the link below and send it yourself.`
+      : r.email_error
+        ? `<span class="err">The email couldn't be sent: ${esc(r.email_error)}</span> Copy the link and send it to ${who} yourself.`
+        : `Send this link to ${who}. You won't see it again here, but you can always make a new invite.`;
+    $("inviteLink").textContent = r.link;
     $("inviteResult").classList.remove("hidden");
     f.email.value = "";
     loaders.team();
   } catch (ex) { err.textContent = ex.message; }
+  $("inviteBtn").disabled = false;
 }
 
 $("memberTable").addEventListener("change", async e => {
@@ -534,8 +551,14 @@ $("memberTable").addEventListener("change", async e => {
 });
 document.addEventListener("click", async e => {
   const rm = e.target.closest("[data-remove]"), cx = e.target.closest("[data-cancelinv]");
+  const test = e.target.closest("#testEmail");
   try {
-    if (rm) {
+    if (test) {
+      test.disabled = true;
+      const r = await api("/api/team/test-email", {method: "POST"});
+      toast(`Test email sent to ${r.sent_to}. Check your inbox (and spam).`);
+      test.disabled = false;
+    } else if (rm) {
       if (!confirm(`Remove ${rm.dataset.name}? They will be logged out and can't log in again.`)) return;
       await api(`/api/team/members/${rm.dataset.remove}`, {method: "DELETE"}); toast("Removed"); loaders.team();
     } else if (cx) {

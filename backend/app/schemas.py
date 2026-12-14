@@ -77,6 +77,7 @@ _EMAIL = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 class InviteIn(BaseModel):
     email: str = Field(..., min_length=5, max_length=254, pattern=_EMAIL)
     role: str = Field("agent", pattern=r"^(owner|admin|agent)$")
+    send_email: bool = True
 
 
 class RoleIn(BaseModel):
