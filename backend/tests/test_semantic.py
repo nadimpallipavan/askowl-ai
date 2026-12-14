@@ -69,3 +69,29 @@ def test_reworded_questions_answered_without_wrong_answers(client, meaning_on):
         from app.db.models import Chunk
 
         assert all(ch.semantic_vec for ch in db.query(Chunk).filter_by(org_id=org.id))
+
+
+def test_similar_sections_pick_the_one_the_question_names(client, meaning_on):
+    """Found in end-to-end testing: "price of a dental cleaning" got the whitening price, because the
+    checker scored both price sections alike. The question's own words now decide between them."""
+    from app.db import session
+    from app.db.models import User
+    from app.services import documents, rag
+    from app.services.orgs import DEMO_EMAIL
+
+    page = (
+        "# Services and prices\n\n## Cleaning\n"
+        "A cleaning and check-up takes 45 minutes and costs $110 without insurance.\n\n"
+        "## Teeth whitening\nIn-office whitening takes one hour and costs $320. Results usually last up to two years.\n"
+    )
+    with session.SessionLocal() as db:
+        org = db.get(Organization, db.query(User).filter_by(email=DEMO_EMAIL).one().org_id)
+        documents.add_text(db, org, "services.md", page)
+        for q, want in [
+            ("price of a dental cleaning", "$110"),
+            ("what does teeth whitening cost", "$320"),
+            ("cleaning price without insurance", "$110"),
+            ("how long do whitening results last", "two years"),
+        ]:
+            a = rag.answer(db, org, q)
+            assert not a.handoff and want in a.answer, (q, a.answer)

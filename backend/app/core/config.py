@@ -96,6 +96,9 @@ SEMANTIC_RERANK_MODEL = os.getenv("SEMANTIC_RERANK_MODEL", "Xenova/ms-marco-Mini
 # lowest value with zero wrong answers (see scripts/benchmark_answers.py). Higher = more handoffs.
 SEMANTIC_MIN_SCORE = float(os.getenv("SEMANTIC_MIN_SCORE", "-4.5"))
 SEMANTIC_THREADS = int(os.getenv("SEMANTIC_THREADS", "1"))
+# How much the question's own words count when choosing between sections the checker scores alike
+# (e.g. "price of a dental cleaning": the Cleaning section, not Teeth whitening). 0 = checker only.
+SEMANTIC_KEYWORD_WEIGHT = float(os.getenv("SEMANTIC_KEYWORD_WEIGHT", "4"))
 
 # Embeddings via OpenAI (optional). Used when OPENAI_API_KEY is set and SEMANTIC_SEARCH is off.
 EMBEDDINGS_MODEL = os.getenv("EMBEDDINGS_MODEL", "text-embedding-3-small")

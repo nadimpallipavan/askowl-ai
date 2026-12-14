@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.2 — 2026-12-14 — Fix from full end-to-end testing
+- Fix: when two sections of a page were about similar things, the wrong one could win. "Price of a dental
+  cleaning" answered with the teeth-whitening price, because the checker scored both price sections alike.
+  Among sections the checker accepts, the one that shares the question's own words now wins
+  (SEMANTIC_KEYWORD_WEIGHT, default 4). Benchmark unchanged: 48 right / 0 wrong, reworded 16 right / 0 wrong.
+- Full end-to-end test of every feature on a production-like copy (Postgres, 2 server processes, meaning
+  search on): 92 feature checks and 44 screen checks pass (owner, agent and phone screens; customer chat,
+  contact form with intake questions, booking, live chat).
+
 ## 0.22.1 — 2026-12-14
 - Tickets table: the "Assigned" menu is wide enough to read, "Mark done" stays on one line, and long
   email addresses wrap instead of stretching the table.

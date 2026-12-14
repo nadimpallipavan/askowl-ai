@@ -184,9 +184,16 @@ class OrgIndex:
         scores = semantic.check(question, [self.passage(i) for i in cand])
         if scores is None:
             return None
-        order = sorted(range(len(cand)), key=lambda j: scores[j], reverse=True)
+        # The checker decides IF a section answers the question; among sections it scores alike, the one
+        # that shares the question's words is preferred ("dental cleaning" -> Cleaning, not Whitening).
+        kw = cosine_similarity(self.vectorizer.transform([question]), self.matrix[cand])[0]
+        ranked = sorted(
+            range(len(cand)), key=lambda j: scores[j] + config.SEMANTIC_KEYWORD_WEIGHT * kw[j], reverse=True
+        )
+        sure = [j for j in ranked if scores[j] >= config.SEMANTIC_MIN_SCORE]
+        order = sure + [j for j in ranked if j not in sure]
         hits = [self.hit(cand[j], scores[j]) for j in order]
-        if scores[order[0]] >= config.SEMANTIC_MIN_SCORE:
+        if sure:
             return hits, True
         # Checker isn't sure: the keyword rule may still answer (exact names, codes, prices).
         kw = self.hit(kw_i, kw_score)

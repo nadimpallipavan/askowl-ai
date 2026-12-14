@@ -49,7 +49,7 @@ class FrontendFiles(StaticFiles):
 def create_app() -> FastAPI:
     app = FastAPI(
         title=f"{config.BRAND_NAME} API",
-        version="0.22.1",
+        version="0.22.2",
         description="Multi-business AI assistant: documents, chat widget, voice line, tickets, evals.",
         lifespan=lifespan,
     )
