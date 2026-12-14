@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.router import api_router
 from app.core import config
 from app.db.session import SessionLocal, init_db
+from app.version import VERSION
 
 
 @asynccontextmanager
@@ -47,11 +48,16 @@ class FrontendFiles(StaticFiles):
 
 
 def create_app() -> FastAPI:
+    production = config.APP_ENV == "production"
     app = FastAPI(
         title=f"{config.BRAND_NAME} API",
-        version="0.22.2",
+        version=VERSION,
         description="Multi-business AI assistant: documents, chat widget, voice line, tickets, evals.",
         lifespan=lifespan,
+        # The interactive API pages are for development; in production they'd hand out a map of every endpoint.
+        docs_url=None if production else "/docs",
+        redoc_url=None if production else "/redoc",
+        openapi_url=None if production else "/openapi.json",
     )
     # The widget runs on customers' own websites, so the public endpoints must accept any origin.
     # Logged-in endpoints use a Bearer token (not cookies), so this does not expose accounts.

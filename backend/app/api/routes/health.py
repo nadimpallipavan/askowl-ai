@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.core import config
 from app.services import email, embeddings, llm, semantic
+from app.version import VERSION
 
 router = APIRouter(tags=["system"])
 
@@ -16,6 +17,7 @@ def health():
 def info():
     return {
         "brand": config.BRAND_NAME,
+        "version": VERSION,
         "env": config.APP_ENV,
         "llm": config.LLM_PROVIDER if llm.is_enabled() else "offline",
         "search": "meaning + keywords"

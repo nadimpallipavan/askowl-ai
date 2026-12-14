@@ -9,7 +9,8 @@ The admin gives the site's address and a page limit. In the background AskOwl:
    the <main>/<article> part is used when the page has one) and stores it as a document.
 
 Running the import again updates pages already imported (matched by address) instead of adding copies.
-Safety: http(s) only, every address (and every redirect) must be on the public internet, 2 MB per
+This server's own homepage can be imported too: it's read straight from the app (see own_site.py).
+Safety: http(s) only, every other address (and every redirect) must be on the public internet, 2 MB per
 page (10 MB for PDFs), a pause between requests, a time limit, one import at a time per business.
 """
 
@@ -35,7 +36,7 @@ from app.core import config
 from app.core.ratelimit import Limiter
 from app.db import session
 from app.db.models import Document, Organization, SiteImport
-from app.services import documents, ingest
+from app.services import documents, ingest, own_site
 
 log = logging.getLogger(__name__)
 
@@ -114,12 +115,20 @@ def fetch(client: httpx.Client, url: str, same_site: str | None = None) -> Page:
     """GET with each redirect checked (public address; same site when same_site is given)."""
     current = url
     for _ in range(5):
-        check_public(current)
         if same_site and site_of(current) != same_site:
             raise SiteImportError("Redirects to another website.")
-        with client.stream("GET", current) as r:
+        if own_site.is_own(current):
+            if not own_site.is_public_page(current):
+                raise SiteImportError("Not a public page.")
+            target, extra = own_site.internal(current)
+        else:
+            check_public(current)
+            target, extra = current, {}
+        with client.stream("GET", target, headers=extra) as r:
             if r.is_redirect and r.headers.get("location"):
-                current = normalize(urljoin(current, r.headers["location"]))
+                nxt = urljoin(current, r.headers["location"])
+                # "/pricing" → "/pricing/" only adds a slash: follow it as given, or it would loop
+                current = nxt if normalize(nxt) == normalize(current) else normalize(nxt)
                 continue
             ctype = r.headers.get("content-type", "").lower()
             limit = PDF_BYTES if "pdf" in ctype else PAGE_BYTES
@@ -358,7 +367,8 @@ def to_dict(job: SiteImport, with_details: bool = False) -> dict:
 
 def start(db: Session, org: Organization, url: str, max_pages: int) -> SiteImport:
     url = normalize(url)
-    check_public(url)
+    if not own_site.is_own(url):
+        check_public(url)
     expire_stale(db, org.id)
     running = db.scalars(select(SiteImport).where(SiteImport.org_id == org.id, SiteImport.status == "running")).first()
     if running:

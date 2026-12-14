@@ -119,6 +119,8 @@ SEED_DEMO = os.getenv("SEED_DEMO", "true").lower() == "true"
 
 # Public base URL of this server (used to show webhook and widget snippets).
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "http://localhost:8000")
+# Where the app can reach itself from the inside (used to import this server's own public pages).
+INTERNAL_BASE_URL = os.getenv("INTERNAL_BASE_URL", "http://127.0.0.1:8000")
 
 
 def app_url(hash_route: str = "") -> str:

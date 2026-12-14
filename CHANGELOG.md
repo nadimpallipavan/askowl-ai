@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.22.3 — 2026-12-14 — Security tidy-up from the live test
+- The API reference pages (/docs, /redoc, /openapi.json) are off in production, so outsiders can't list
+  every endpoint. They still work on your own computer.
+- New security headers: the dashboard can't be shown inside another website's frame (stops click-tricks),
+  and the browser blocks camera, microphone, location and payment access the site never uses.
+- Fix: importing AskOwl's own homepage (srv2272263.hstgr.cloud) failed with "Addresses on private or internal
+  networks are not allowed", because the server sees its own name as an internal address. Pages on this
+  server's own address (PUBLIC_BASE_URL) are now read straight from the app (INTERNAL_BASE_URL, default
+  http://127.0.0.1:8000). Only public pages: the API, phone hooks, dashboard and API reference are never read
+  this way, and every other private address stays blocked. Works in Research links too.
+- Fix: a page that redirects only to add a slash (/pricing → /pricing/) no longer loops during an import.
+- /api/info now shows the running version. Check a deploy with:
+  curl -s https://srv2272263.hstgr.cloud/api/info
+- Sample AskOwl FAQ updated with the current prices ($19 / $49 / $99, $0.08 a minute), Google sign-in,
+  website import, live chat, the phone app and call transcripts.
+- Live test on the real site: 48 of 48 feature checks and 23 of 23 screen checks pass.
+
 ## 0.22.2 — 2026-12-14 — Fix from full end-to-end testing
 - Fix: when two sections of a page were about similar things, the wrong one could win. "Price of a dental
   cleaning" answered with the teeth-whitening price, because the checker scored both price sections alike.

@@ -424,3 +424,24 @@ def test_privacy_and_terms_pages(client):
     assert client.get("/privacy", follow_redirects=True).status_code == 200
     home = client.get("/").text
     assert 'href="/privacy/"' in home and 'href="/terms/"' in home
+
+
+def test_api_docs_are_off_in_production(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(main.config, "APP_ENV", "production")
+    monkeypatch.setattr(main.config, "SECRET_KEY", "test-production-secret-0123456789")
+    with TestClient(main.create_app()) as prod:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert prod.get(path).status_code == 404, path
+    monkeypatch.setattr(main.config, "APP_ENV", "development")
+    with TestClient(main.create_app()) as dev:
+        assert dev.get("/docs").status_code == 200
+
+
+def test_version_in_info(client):
+    from app.version import VERSION
+
+    assert client.get("/api/info").json()["version"] == VERSION

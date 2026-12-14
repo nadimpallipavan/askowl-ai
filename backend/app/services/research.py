@@ -21,7 +21,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 
 from app.core import config
-from app.services import ingest, llm
+from app.services import ingest, llm, own_site
 from app.services.rag import _analyze
 
 
@@ -78,8 +78,14 @@ def fetch(url: str) -> Source:
         current = url
         with httpx.Client(timeout=10, follow_redirects=False, headers={"User-Agent": "AskOwlResearch/1.0"}) as client:
             for _ in range(4):
-                _check_public(current)
-                with client.stream("GET", current) as r:
+                if own_site.is_own(current):
+                    if not own_site.is_public_page(current):
+                        raise FetchError("Only public pages of this site can be read.")
+                    target, extra = own_site.internal(current)
+                else:
+                    _check_public(current)
+                    target, extra = current, {}
+                with client.stream("GET", target, headers=extra) as r:
                     if r.is_redirect and r.headers.get("location"):
                         current = urljoin(current, r.headers["location"])
                         continue
