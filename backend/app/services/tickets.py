@@ -91,8 +91,8 @@ def add_contact(
     contact, name = contact.strip()[:200], " ".join(name.split())[:100]
     if not _valid_contact(contact):
         raise TicketError("Please enter an email address or a phone number.")
-    if t.channel != "web":
-        raise TicketError("Contact details can only be added to website chats.")
+    if t.channel not in ("web", "api"):
+        raise TicketError("Contact details can only be added to website chats and API questions.")
     from app.services import intake
 
     try:

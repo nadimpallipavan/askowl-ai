@@ -11,7 +11,7 @@ h1, h2, h3, .logo, .kpi .value { font-family:var(--head); letter-spacing:-0.01em
 .hidden { display:none !important }
 .muted { color:var(--muted) } .small { font-size:13px } .center { text-align:center }
 code { background:#f2f4f7; padding:1px 6px; border-radius:5px; font-size:13px }
-pre { background:#0f172a; color:#e2e8f0; padding:14px; border-radius:10px; overflow:auto; font-size:13px; white-space:pre-wrap; word-break:break-all }
+pre { background:#10231b; color:#e4efe8; padding:14px; border-radius:10px; overflow:auto; font-size:13px; white-space:pre-wrap; word-break:break-all }
 h1 { font-size:22px; margin:0 0 6px; font-weight:650 } h2 { font-size:16px; margin:0 0 8px; font-weight:620 }
 a { color:var(--brand); cursor:pointer }
 
@@ -307,3 +307,15 @@ fieldset.radios input { width:auto; margin-top:3px }
 .locked h2 { font-size:17px; margin-bottom:4px }
 .locked p { color:var(--muted); margin:0 0 12px }
 @media (max-width: 900px) { .meters, .bill-plans { grid-template-columns:1fr } }
+
+/* Developers (v0.27) */
+.dev-ways { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:16px }
+.dev-ways div { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; display:grid; gap:4px }
+.dev-ways span { color:var(--muted); font-size:13.5px }
+.dev-ways a { font-weight:600; font-size:14px; text-decoration:none }
+.new-key { background:var(--mint); border:1px solid #cfe0d6; border-radius:10px; padding:12px 14px; margin:8px 0 14px; color:var(--brand) }
+.key-row { display:flex; gap:8px; align-items:center; margin-top:8px }
+.key-row code { flex:1; background:#fff; padding:8px 10px; font-size:13px; word-break:break-all }
+#devCurl { white-space:pre; word-break:normal }
+@media (max-width: 900px) { .dev-ways { grid-template-columns:1fr } }
+#keyForm input { flex:1 1 320px; width:auto } #keyForm button { flex:0 0 auto }

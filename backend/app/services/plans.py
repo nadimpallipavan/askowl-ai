@@ -25,6 +25,7 @@ FEATURE_NAMES = {
     "connections": "Slack, Zapier and webhook connections",
     "invoices": "Invoice checks",
     "research": "The research assistant",
+    "api": "The developer API",
 }
 
 PLANS: dict[str, dict] = {
@@ -54,12 +55,13 @@ PLANS: dict[str, dict] = {
         "minutes": 500,
         "seats": None,
         "pages": 50,
-        "features": {"connections"},
+        "features": {"connections", "api"},
         "blurb": "For busy front desks and growing teams.",
         "points": [
             "Everything in Starter",
             "500 phone minutes a month",
             "Slack, Zapier and webhook connections",
+            "Developer API",
             "Import up to 50 website pages",
             "Unlimited team members",
         ],
@@ -71,7 +73,7 @@ PLANS: dict[str, dict] = {
         "minutes": 1200,
         "seats": None,
         "pages": 50,
-        "features": {"connections", "invoices", "research"},
+        "features": {"connections", "api", "invoices", "research"},
         "blurb": "For multi-location businesses and heavy phone use.",
         "points": [
             "Everything in Growth",
@@ -82,7 +84,7 @@ PLANS: dict[str, dict] = {
         ],
     },
 }
-TRIAL = {"name": "Free trial", "minutes": 30, "seats": None, "pages": 50, "features": {"connections"}}
+TRIAL = {"name": "Free trial", "minutes": 30, "seats": None, "pages": 50, "features": {"connections", "api"}}
 EARLY = {"name": "Early access", "minutes": None, "seats": None, "pages": 200, "features": set(FEATURE_NAMES)}
 ORDER = ["starter", "growth", "pro"]
 

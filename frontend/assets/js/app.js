@@ -132,7 +132,7 @@ function showAuth() {
 const loaders = {};
 let current = "overview";
 
-const ADMIN_VIEWS = new Set(["research", "install", "connections", "invoices", "team", "settings", "billing"]);  // appointments: everyone
+const ADMIN_VIEWS = new Set(["research", "install", "connections", "developers", "invoices", "team", "settings", "billing"]);  // appointments: everyone
 const isAgent = () => session.get()?.user?.role === "agent";
 
 function go(view) {
@@ -1976,6 +1976,43 @@ async function checkoutDone() {
   }
 }
 
+// ---------------- Developers (admins) ----------------
+function drawKeys(d) {
+  $("devBase").textContent = d.base_url;
+  $("devSpec").textContent = d.spec_url.replace(/^https?:\/\//, ""); $("devSpec").href = d.spec_url;
+  $("devCurl").textContent = `curl ${d.base_url}/answers \\\n  -H "Authorization: Bearer $ASKOWL_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"question": "What are your opening hours?"}'`;
+  $("keyForm").classList.toggle("hidden", !d.included);
+  if (!d.included) showLocked("developers", "The developer API is part of the Growth and Pro plans. Choose a plan in Billing to create keys.");
+  $("keyTable").innerHTML = d.keys.length
+    ? `<thead><tr><th>Name</th><th>Key</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody>` + d.keys.map(k => `<tr class="${k.revoked ? "muted" : ""}">
+        <td>${esc(k.name)}</td><td><code>${esc(k.prefix)}…</code></td><td>${when(k.created_at)}</td>
+        <td>${k.last_used_at ? when(k.last_used_at) : '<span class="muted">Never</span>'}</td>
+        <td>${k.revoked ? '<span class="tag gray">Revoked</span>' : `<button class="danger" data-revoke="${k.id}" data-name="${esc(k.name)}">Revoke</button>`}</td></tr>`).join("") + "</tbody>"
+    : `<tbody><tr><td class="muted">No keys yet.</td></tr></tbody>`;
+}
+loaders.developers = async () => { const d = await api("/api/developer"); drawKeys(d); return d.included ? null : "locked"; };
+$("keyForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target; $("keyErr").textContent = "";
+  try {
+    const k = await api("/api/developer/keys", {method: "POST", json: {name: f.name.value.trim()}});
+    f.reset();
+    $("newKeyValue").textContent = k.key; $("newKey").classList.remove("hidden");
+    await loaders.developers();
+  } catch (ex) { $("keyErr").textContent = ex.message; }
+};
+$("copyKey").onclick = async () => {
+  try { await navigator.clipboard.writeText($("newKeyValue").textContent); toast("Key copied"); }
+  catch { toast("Select the key and copy it"); }
+};
+$("keyTable").addEventListener("click", async e => {
+  const b = e.target.closest("[data-revoke]"); if (!b) return;
+  if (!confirm(`Revoke "${b.dataset.name}"? Anything using this key stops working straight away.`)) return;
+  try { await api(`/api/developer/keys/${b.dataset.revoke}`, {method: "DELETE"}); toast("Key revoked"); loaders.developers(); }
+  catch (ex) { toast(ex.message); }
+});
+document.querySelectorAll("[data-view-link]").forEach(a => a.onclick = () => go(a.dataset.viewLink));
+
 // A feature the plan doesn't include: say so on the screen, with a way to upgrade.
 function showLocked(view, message) {
   const el = document.querySelector(`.view[data-view="${view}"]`);
@@ -1991,8 +2028,8 @@ function showLocked(view, message) {
 // Catch-all so a failed screen load shows a message instead of failing silently.
 for (const k of Object.keys(loaders)) {
   const fn = loaders[k];
-  loaders[k] = () => fn().then(() => {
-    document.querySelector(`.view[data-view="${k}"] .locked`)?.remove();  // the plan includes it now
+  loaders[k] = () => fn().then(result => {
+    if (result !== "locked") document.querySelector(`.view[data-view="${k}"] .locked`)?.remove();  // the plan includes it now
   }).catch(ex => {
     if (ex.status === 402) return showLocked(k, ex.message);
     if (ex.status !== 401) toast(ex.message);

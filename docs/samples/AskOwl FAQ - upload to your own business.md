@@ -24,6 +24,9 @@ Yes. The business lists its services, such as a 60-minute cleaning, and its open
 ## Can AskOwl answer the phone?
 Yes. You connect a phone number from Telnyx or Twilio. Callers speak their question and hear the answer, and they can be transferred to your staff. You choose the most minutes per month and the longest call, so the bill never surprises you.
 
+## Can I connect AskOwl to my own website or app?
+Yes, three ways. The chat widget is one line of code on any website. Webhooks (in Connections) tell your systems or Zapier when a question needs a person, an appointment is booked or a call ends. And the developer API, on Growth and Pro, lets your own website, app or back office ask questions, book appointments, add knowledge and read calls. Create an API key in Developers in your dashboard; the developer guide is at /developers/ on the AskOwl website.
+
 ## Is there a free trial?
 Yes. Every new business gets 14 days free with everything in Growth and 30 phone minutes, and no card is needed. Choose a plan any time during the trial; billing starts when the trial ends. If you don't choose one, the assistant pauses when the trial ends and everything you set up is kept. Plans are Starter at $19 a month, Growth at $49 and Pro at $99, or pay yearly and get 2 months free ($190, $490 and $990 a year). Change plan or cancel any time from Billing in your dashboard.
 

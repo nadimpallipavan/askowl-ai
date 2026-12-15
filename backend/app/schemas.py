@@ -209,6 +209,10 @@ class PushUnsubscribeIn(BaseModel):
     id: int | None = None
 
 
+class ApiKeyIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+
+
 class CheckoutIn(BaseModel):
     plan: Literal["starter", "growth", "pro"]
     interval: Literal["month", "year"] = "month"

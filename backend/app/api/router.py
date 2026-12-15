@@ -10,6 +10,7 @@ from app.api.routes import (
     booking,
     calls,
     chats,
+    developer,
     documents,
     evals,
     health,
@@ -47,6 +48,7 @@ modules = (
     calls,
     spam,
     billing,
+    developer,
 )
 for module in modules:
     api_router.include_router(module.router)

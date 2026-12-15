@@ -74,6 +74,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     app.include_router(api_router)
+    from app.api.v1 import create_v1
+
+    app.mount("/v1", create_v1())  # the public developer API (its own spec at /v1/openapi.json)
     if config.FRONTEND_DIR.exists():
         app.mount("/", FrontendFiles(directory=config.FRONTEND_DIR, html=True), name="frontend")
     return app

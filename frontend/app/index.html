@@ -14,7 +14,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.25.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.27.0">
 </head>
 <body>
 
@@ -122,6 +122,7 @@
       <a data-view="evals">Accuracy tests</a>
       <a data-view="install" class="admin-only">Website &amp; phone</a>
       <a data-view="connections" class="admin-only">Connections</a>
+      <a data-view="developers" class="admin-only">Developers</a>
       <a data-view="invoices" class="admin-only">Invoice audit</a>
       <a data-view="team" class="admin-only">Team</a>
       <a data-view="settings" class="admin-only">Settings</a>
@@ -480,6 +481,37 @@
     </div>
 
     <!-- My account -->
+    <!-- Developers -->
+    <div class="view hidden" data-view="developers">
+      <h1>Developers</h1>
+      <p class="muted">Connect AskOwl to your own website, app or back office. Your developer can use these keys with the AskOwl API to answer questions, book appointments, add knowledge and read calls.</p>
+      <div class="dev-ways">
+        <div><b>Chat widget</b><span>No code: one line on your website.</span><a data-view-link="install">Website &amp; phone</a></div>
+        <div><b>API</b><span>Your own design and flow, from your server.</span><a href="/developers/" target="_blank" rel="noopener">Developer guide</a></div>
+        <div><b>Webhooks</b><span>Get told about handoffs, bookings and calls.</span><a data-view-link="connections">Connections</a></div>
+      </div>
+      <div class="card">
+        <h2>API keys</h2>
+        <p class="muted small">A key gives full access to your business's data. Keep it on your server, never in a web page or app. Only a fingerprint is stored, so the full key is shown once, when you create it.</p>
+        <form id="keyForm" class="row-form">
+          <input name="name" maxlength="80" placeholder="What it's for, e.g. Website or Booking app" aria-label="Key name">
+          <button class="primary" type="submit">Create key</button>
+        </form>
+        <div class="err" id="keyErr"></div>
+        <div class="new-key hidden" id="newKey" role="status">
+          <b>Your new key. Copy it now; it won't be shown again.</b>
+          <div class="key-row"><code id="newKeyValue"></code><button class="ghost" type="button" id="copyKey">Copy</button></div>
+        </div>
+        <table class="table small" id="keyTable"></table>
+      </div>
+      <div class="card">
+        <h2>Quick start</h2>
+        <p class="muted small">Ask your first question (put your key in <code>ASKOWL_API_KEY</code>):</p>
+        <pre id="devCurl"></pre>
+        <p class="small">Base URL <code id="devBase"></code>. Full reference in the <a href="/developers/" target="_blank" rel="noopener">developer guide</a>; machine-readable spec at <a id="devSpec" target="_blank" rel="noopener"></a> (for Postman and code generators).</p>
+      </div>
+    </div>
+
     <!-- Billing -->
     <div class="view hidden" data-view="billing">
       <h1>Billing</h1>
@@ -717,6 +749,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.25.0"></script>
+<script src="/assets/js/app.js?v=0.27.0"></script>
 </body>
 </html>

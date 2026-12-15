@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AskOwl API: developer guide</title>
+  <meta name="description" content="Connect AskOwl to your own website, app or back office: answers, tickets, booking, knowledge and calls over a simple REST API, plus webhooks and the chat widget.">
+  <meta name="theme-color" content="#143d2e">
+  <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/assets/css/landing.css?v=0.27.0">
+  <link rel="stylesheet" href="/assets/css/docs.css?v=0.27.0">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="/" aria-label="AskOwl home"><img class="mark" src="/assets/owl.svg" alt="" width="30" height="30">AskOwl</a>
+    <nav class="top-nav" aria-label="Main"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/developers/" aria-current="page">Developers</a></nav>
+    <div class="top-actions"><a class="btn quiet" id="loginLink" href="/app/">Log in</a><a class="btn lamp" href="/app/#signup">Start free trial</a></div>
+  </div>
+</header>
+
+<div class="wrap docs">
+  <aside class="toc" aria-label="On this page">
+    <p class="toc-title">Developer guide</p>
+    <a href="#overview">Three ways to connect</a>
+    <a href="#quickstart">Quick start</a>
+    <a href="#auth">Keys and security</a>
+    <a href="#errors">Errors and limits</a>
+    <p class="toc-title">Endpoints</p>
+    <a href="#answers">Answers</a>
+    <a href="#tickets">Tickets</a>
+    <a href="#booking">Booking</a>
+    <a href="#knowledge">Knowledge</a>
+    <a href="#calls">Calls</a>
+    <a href="#me">Your business</a>
+    <p class="toc-title">More</p>
+    <a href="#webhooks">Webhooks</a>
+    <a href="#widget">Chat widget</a>
+    <a href="#spec">OpenAPI spec</a>
+  </aside>
+
+  <main id="main" class="doc">
+    <h1>Connect AskOwl to your own systems</h1>
+    <p class="lead">Everything AskOwl does in the chat and on the phone, your website, app or back office can do through a simple REST API: answer questions from your own information, hand questions to your team, book appointments, teach it new things, and read call transcripts.</p>
+
+    <section id="overview">
+      <h2>Three ways to connect</h2>
+      <div class="ways">
+        <div><h3>Chat widget</h3><p>One line of code adds the chat to any website. No programming and no key. Best for most websites.</p><a href="#widget">Add the widget</a></div>
+        <div><h3>REST API</h3><p>Your server calls AskOwl to answer, book and look things up, with your own design and flow. Needs an API key.</p><a href="#quickstart">Start with the API</a></div>
+        <div><h3>Webhooks</h3><p>AskOwl calls your system when something happens: a handoff, a booking, a finished call. Works with Zapier and Make too.</p><a href="#webhooks">Receive events</a></div>
+      </div>
+      <p class="note">The API is included in the Growth and Pro plans and in the free trial.</p>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quick start</h2>
+      <ol class="steps">
+        <li><b>Create a key.</b> In your dashboard, open <b>Developers</b> and click <b>Create key</b>. Copy it straight away: it's shown only once.</li>
+        <li><b>Keep it on your server.</b> Put it in an environment variable such as <code>ASKOWL_API_KEY</code>.</li>
+        <li><b>Ask your first question.</b></li>
+      </ol>
+      <div class="code" data-tabs>
+        <div class="tabs" role="tablist"><button role="tab" class="on" data-lang="curl">curl</button><button role="tab" data-lang="js">JavaScript</button><button role="tab" data-lang="py">Python</button></div>
+<pre data-lang="curl"><code>curl https://<span class="host">srv2272263.hstgr.cloud</span>/v1/answers \
+  -H "Authorization: Bearer $ASKOWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Do you take Delta Dental?"}'</code></pre>
+<pre data-lang="js" hidden><code>// Node.js 18+ (runs on your server, never in the browser)
+const res = await fetch("https://<span class="host">srv2272263.hstgr.cloud</span>/v1/answers", {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.ASKOWL_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({ question: "Do you take Delta Dental?" }),
+});
+const answer = await res.json();
+console.log(answer.answer);</code></pre>
+<pre data-lang="py" hidden><code>import os, requests
+
+r = requests.post(
+    "https://<span class="host">srv2272263.hstgr.cloud</span>/v1/answers",
+    headers={"Authorization": f"Bearer {os.environ['ASKOWL_API_KEY']}"},
+    json={"question": "Do you take Delta Dental?"},
+    timeout=30,
+)
+print(r.json()["answer"])</code></pre>
+      </div>
+      <p>The reply:</p>
+<pre class="out"><code>{
+  "answer": "Yes, we accept Delta Dental, Aetna, Cigna and MetLife.",
+  "handoff": false,
+  "lang": "en",
+  "translated": false,
+  "sources": [{"source": "insurance.md", "section": "Insurance"}],
+  "ticket_id": 4821
+}</code></pre>
+      <p>When AskOwl isn't sure, <code>handoff</code> is <code>true</code> and the answer says the team will help. Ask for the customer's email or phone and send it with <a href="#tickets">add contact details</a>; your team gets the usual alert.</p>
+    </section>
+
+    <section id="auth">
+      <h2>Keys and security</h2>
+      <ul class="plain">
+        <li>Send the key in every request: <code>Authorization: Bearer aok_...</code>, or <code>X-API-Key: aok_...</code>.</li>
+        <li>A key gives full access to your business's data. <b>Use it only from your server.</b> Never put it in a web page or mobile app, where anyone could read it. For a chat on your website, use the <a href="#widget">widget</a>, which needs no key.</li>
+        <li>Keys belong to the business, not a person, so they keep working when staff change. Any admin can revoke a key in Developers; it stops working at once.</li>
+        <li>AskOwl stores only a fingerprint (hash) of each key, so keys can't be read back, even by us. Lost a key? Revoke it and make a new one.</li>
+        <li>Each business's data is separate: a key can only see and change its own business.</li>
+      </ul>
+    </section>
+
+    <section id="errors">
+      <h2>Errors and limits</h2>
+      <p>Requests and replies are JSON. Errors use the usual HTTP status codes with a plain explanation in <code>detail</code>:</p>
+<pre class="out"><code>{"detail": "Missing or invalid API key. Send it as: Authorization: Bearer aok_..."}</code></pre>
+      <table class="ref">
+        <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>400</code></td><td>Something in the request can't be used, like a time that's no longer free. <code>detail</code> says what.</td></tr>
+          <tr><td><code>401</code></td><td>The key is missing, wrong or revoked.</td></tr>
+          <tr><td><code>402</code></td><td>Your plan doesn't include the API. Choose Growth or Pro in Billing.</td></tr>
+          <tr><td><code>403</code></td><td>The assistant isn't answering because the trial ended or the plan isn't active.</td></tr>
+          <tr><td><code>404</code></td><td>Not found, or it belongs to another business.</td></tr>
+          <tr><td><code>422</code></td><td>A field is missing or the wrong type. <code>detail</code> lists which.</td></tr>
+          <tr><td><code>429</code></td><td>Too many requests: each key can make 120 a minute. Wait a moment and try again.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="answers">
+      <h2>Answers</h2>
+      <div class="ep"><span class="m post">POST</span><code>/v1/answers</code></div>
+      <p>Answers a customer's question from your own information, exactly as the chat and phone do, in English or Spanish. Every question is saved as a ticket, so it shows in your dashboard and Insights.</p>
+      <table class="ref">
+        <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead>
+        <tbody>
+          <tr><td><code>question</code></td><td>string, required</td><td>What the customer asked, up to 1,000 characters.</td></tr>
+          <tr><td><code>lang</code></td><td>string</td><td><code>"en"</code> or <code>"es"</code>. Leave out to work it out from the question (Spanish must be on in Settings).</td></tr>
+          <tr><td><code>customer</code></td><td>string</td><td>Optional: who asked, such as a name, email or your own user ID. Shown on the ticket.</td></tr>
+        </tbody>
+      </table>
+      <p>Returns <code>answer</code>, <code>handoff</code>, <code>lang</code>, <code>translated</code>, <code>sources</code> and <code>ticket_id</code>.</p>
+    </section>
+
+    <section id="tickets">
+      <h2>Tickets</h2>
+      <div class="ep"><span class="m get">GET</span><code>/v1/tickets?status=handoff&amp;limit=50</code></div>
+      <p>Recent questions, newest first. <code>status</code>: <code>handoff</code> (needs your team), <code>ai_resolved</code> or <code>closed</code>.</p>
+      <div class="ep"><span class="m get">GET</span><code>/v1/tickets/{id}</code></div>
+      <p>One ticket: question, answer, status, channel, contact details and intake answers.</p>
+      <div class="ep"><span class="m post">POST</span><code>/v1/tickets/{id}/contact</code></div>
+      <p>Adds the customer's details to a handed-off question. Your team gets the email, phone notification and <code>handoff.updated</code> webhook.</p>
+<pre class="out"><code>{"name": "Ana Lopez", "contact": "ana@example.com", "answers": {"q1": "Yes"}}</code></pre>
+      <p><code>contact</code> is an email address or phone number. <code>answers</code> holds replies to your own intake questions (Settings), by question ID.</p>
+    </section>
+
+    <section id="booking">
+      <h2>Booking</h2>
+      <p>Turn on online booking and add services in Settings first. Times are in your time zone and never double-booked.</p>
+      <div class="ep"><span class="m get">GET</span><code>/v1/services</code></div>
+      <p>Whether booking is on, your time zone, and each service's <code>id</code>, name, length and price.</p>
+      <div class="ep"><span class="m get">GET</span><code>/v1/availability?service_id=12&amp;start=2026-12-15&amp;days=7</code></div>
+      <p>Free times for up to 14 days, grouped by day. Each slot has a <code>start</code> to book with.</p>
+      <div class="ep"><span class="m post">POST</span><code>/v1/appointments</code></div>
+<pre class="out"><code>{"service_id": 12, "start": "2026-12-15T14:30:00+00:00", "name": "Ana Lopez",
+ "contact": "ana@example.com", "note": "First visit", "lang": "en"}</code></pre>
+      <p>Books the time (it's checked again first), emails a confirmation when the contact is an email address (in Spanish with <code>"lang": "es"</code>), alerts your team, adds it to your calendar feed and sends the <code>appointment.booked</code> webhook. A time that's just been taken returns <code>400</code>.</p>
+      <div class="ep"><span class="m get">GET</span><code>/v1/appointments?scope=upcoming</code></div>
+      <p><code>scope</code>: <code>upcoming</code>, <code>past</code> or <code>cancelled</code>.</p>
+      <div class="ep"><span class="m del">DELETE</span><code>/v1/appointments/{id}</code></div>
+      <p>Cancels an appointment and sends the <code>appointment.cancelled</code> webhook.</p>
+    </section>
+
+    <section id="knowledge">
+      <h2>Knowledge</h2>
+      <div class="ep"><span class="m get">GET</span><code>/v1/knowledge</code></div>
+      <p>The documents the assistant answers from.</p>
+      <div class="ep"><span class="m post">POST</span><code>/v1/knowledge</code></div>
+<pre class="out"><code>{"title": "Holiday hours", "text": "## Holiday hours\nWe're closed December 24 to 26.",
+ "source_url": "https://example.com/holidays"}</code></pre>
+      <p>Teaches it something new, used for answers straight away. Plain text or Markdown; <code>##</code> headings split it into sections. Handy for syncing price lists or policies from your own system.</p>
+      <div class="ep"><span class="m del">DELETE</span><code>/v1/knowledge/{id}</code></div>
+      <p>Removes a document.</p>
+    </section>
+
+    <section id="calls">
+      <h2>Calls</h2>
+      <div class="ep"><span class="m get">GET</span><code>/v1/calls?days=30</code></div>
+      <p>Recent phone calls with caller, length, outcome and summary.</p>
+      <div class="ep"><span class="m get">GET</span><code>/v1/calls/{id}</code></div>
+      <p>One call with its full transcript and the tickets it created.</p>
+    </section>
+
+    <section id="me">
+      <h2>Your business</h2>
+      <div class="ep"><span class="m get">GET</span><code>/v1/me</code></div>
+      <p>The business the key belongs to, its plan, whether the assistant is answering, and its languages. A good way to check a key works.</p>
+    </section>
+
+    <section id="webhooks">
+      <h2>Webhooks</h2>
+      <p>Add a URL in <b>Connections</b> and choose events. AskOwl sends a POST with JSON when they happen, retries a failed delivery twice, and keeps a delivery log you can check.</p>
+      <table class="ref">
+        <thead><tr><th scope="col">Event</th><th scope="col">When</th></tr></thead>
+        <tbody>
+          <tr><td><code>handoff.created</code></td><td>A question was handed to your team (chat, phone or API).</td></tr>
+          <tr><td><code>handoff.updated</code></td><td>Contact details left, assigned, closed or reopened.</td></tr>
+          <tr><td><code>appointment.booked</code></td><td>An appointment was booked.</td></tr>
+          <tr><td><code>appointment.cancelled</code></td><td>An appointment was cancelled.</td></tr>
+          <tr><td><code>call.ended</code></td><td>A phone call ended, with its summary and transcript.</td></tr>
+        </tbody>
+      </table>
+<pre class="out"><code>{"id": "evt_9f2c...", "event": "handoff.created", "created_at": "2026-12-15T02:14:09Z",
+ "summary": "Mark needs a person", "business": {"id": 7, "name": "BrightSmile Dental", "slug": "brightsmile"},
+ "data": { ... }}</code></pre>
+      <p>Every request is signed. Check the <code>X-AskOwl-Signature</code> header, <code>t=&lt;unix time&gt;,v1=&lt;signature&gt;</code>, where the signature is HMAC-SHA256 of <code>"&lt;t&gt;.&lt;raw body&gt;"</code> with your webhook secret:</p>
+<pre><code>import hashlib, hmac, time
+
+def is_from_askowl(raw_body: bytes, header: str, secret: str) -> bool:
+    parts = dict(p.split("=", 1) for p in header.split(","))
+    if abs(time.time() - int(parts["t"])) > 300:
+        return False  # too old
+    expected = hmac.new(secret.encode(), f"{parts['t']}.".encode() + raw_body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, parts["v1"])</code></pre>
+    </section>
+
+    <section id="widget">
+      <h2>Chat widget</h2>
+      <p>Paste this before <code>&lt;/body&gt;</code> on your website. Your exact line, with your business's name in it, is in <b>Website &amp; phone</b> in the dashboard.</p>
+<pre><code>&lt;script src="https://<span class="host">srv2272263.hstgr.cloud</span>/widget/widget.js" data-business="your-business" defer&gt;&lt;/script&gt;</code></pre>
+      <p>Open it from your own button with <code>window.AskOwlChat.open()</code>.</p>
+    </section>
+
+    <section id="spec">
+      <h2>OpenAPI spec</h2>
+      <p>The full machine-readable description of the API is at <a href="/v1/openapi.json"><code>/v1/openapi.json</code></a>. Import it into Postman, Insomnia or a code generator to get a ready-made client.</p>
+    </section>
+  </main>
+</div>
+
+<footer class="foot">
+  <div class="wrap foot-base">
+    <span>© 2026 AskOwl</span>
+    <span><a href="/">Home</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></span>
+  </div>
+</footer>
+<script src="/assets/js/docs.js?v=0.27.0" defer></script>
+</body>
+</html>

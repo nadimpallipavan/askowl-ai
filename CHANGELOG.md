@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.27.0 — 2026-12-14 — Developer API
+- Public API at /v1 for a business's own website, app or back office (Growth, Pro, free trial, early access):
+  answers (English/Spanish, handoffs as tickets), tickets and adding the customer's contact details,
+  services, free times, booking and cancelling appointments, adding and removing knowledge, and calls with
+  transcripts. Same rules as the chat and phone (never double-booked, alerts, webhooks).
+- API keys: created and revoked by admins in the new Developers page, shown once, stored only as a SHA-256
+  hash, "last used" shown, up to 20 per business, 120 requests a minute each.
+- Its own OpenAPI spec at /v1/openapi.json (only the public API; the internal API stays private).
+- Developer guide at /developers/: three ways to connect, quick start in curl, JavaScript and Python, keys and
+  security, errors and limits, every endpoint, webhooks with signature checking, the widget, and the spec.
+- Homepage: Developers link, "Developer API" in Growth and Pro and in the feature comparison.
+- API tickets accept contact details like website chats do.
+
 ## 0.26.0 — 2026-12-14 — Plans, free trial, Stripe billing and a new look
 - Plans: Starter ($19), Growth ($49), Pro ($99) a month, or yearly with 2 months free ($190, $490, $990).
   Limits per plan: phone minutes (100 / 500 / 1,200), team members (3 / unlimited), website pages per import
