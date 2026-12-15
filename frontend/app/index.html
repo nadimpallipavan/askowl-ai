@@ -111,23 +111,30 @@
     <div class="org" id="orgName"></div>
     <nav id="nav">
       <a data-view="overview" class="on">Overview</a>
-      <a data-view="insights">Insights <span class="badge hidden" id="gapBadge"></span></a>
-      <a data-view="research" class="admin-only">Research</a>
-      <a data-view="knowledge">Knowledge base</a>
-      <a data-view="playground">Try it</a>
+      <div class="nav-group">Customers</div>
       <a data-view="chats">Live chats <span class="badge hidden" id="chatBadge"></span></a>
       <a data-view="calls">Calls</a>
       <a data-view="tickets">Tickets <span class="badge hidden" id="openBadge"></span></a>
       <a data-view="appointments">Appointments</a>
+      <div class="nav-group">Your assistant</div>
+      <a data-view="knowledge">Knowledge base</a>
+      <a data-view="playground">Try it</a>
       <a data-view="evals">Accuracy tests</a>
+      <a data-view="insights">Insights <span class="badge hidden" id="gapBadge"></span></a>
+      <div class="nav-group admin-only">Tools</div>
+      <a data-view="research" class="admin-only">Research</a>
+      <a data-view="invoices" class="admin-only">Invoice audit</a>
+      <div class="nav-group admin-only">Set up</div>
       <a data-view="install" class="admin-only">Website &amp; phone</a>
       <a data-view="connections" class="admin-only">Connections</a>
       <a data-view="developers" class="admin-only">Developers</a>
-      <a data-view="invoices" class="admin-only">Invoice audit</a>
       <a data-view="team" class="admin-only">Team</a>
       <a data-view="settings" class="admin-only">Settings</a>
+      <div class="nav-group">Account</div>
       <a data-view="billing" class="admin-only">Billing</a>
       <a data-view="account">My account</a>
+      <div class="nav-group hq-only">AskOwl HQ</div>
+      <a data-view="hq" class="hq-only">All businesses</a>
     </nav>
     <div class="live" id="liveDot" title="New handoffs and bookings appear here automatically"><span></span>Live</div>
     <div class="side-foot">
@@ -348,6 +355,32 @@
         <table id="evalTable"><thead><tr><th>Question</th><th>Expect</th><th>Result</th><th>AI answer</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
 
+
+    <!-- AskOwl HQ (server owner only) -->
+    <div class="view hidden" data-view="hq">
+      <div class="title-row"><h1>AskOwl HQ</h1><span class="muted small" id="hqMode"></span></div>
+      <p class="muted">Every business on this server. Plans, sign-ups and usage only: customers' conversations stay private to each business.</p>
+      <div class="kpis hq-kpis">
+        <div class="kpi"><div class="label">Businesses</div><div class="value" id="hq-total">–</div><div class="sub" id="hq-new"></div></div>
+        <div class="kpi"><div class="label">Paying</div><div class="value" id="hq-paying">–</div><div class="sub" id="hq-conv"></div></div>
+        <div class="kpi"><div class="label">On trial</div><div class="value" id="hq-trials">–</div><div class="sub" id="hq-ended"></div></div>
+        <div class="kpi"><div class="label">Monthly revenue</div><div class="value" id="hq-mrr">–</div><div class="sub" id="hq-arr"></div></div>
+        <div class="kpi"><div class="label">Conversations, 30 days</div><div class="value" id="hq-convs">–</div><div class="sub" id="hq-solved"></div></div>
+        <div class="kpi"><div class="label">Phone this month</div><div class="value" id="hq-min">–</div><div class="sub" id="hq-cost"></div></div>
+      </div>
+      <div class="hq-grid">
+        <div class="card"><h2>Sign-ups, last 30 days</h2><div id="hqChart"></div></div>
+        <div class="card"><h2>Where businesses are</h2><div id="hqStatus" class="hq-bars"></div></div>
+      </div>
+      <div class="card">
+        <div class="title-row"><h2>Businesses</h2>
+          <form id="hqFilter" class="row wrap" role="search">
+            <input name="q" placeholder="Search name or email" style="width:220px">
+            <select name="status"><option value="">Everyone</option><option value="trial">On trial</option><option value="trial_ended">Trial ended</option><option value="active">Paying</option><option value="past_due">Payment failed</option><option value="canceled">Cancelled</option><option value="early_access">Early access</option></select>
+          </form></div>
+        <div class="table-wrap"><table id="hqTable"><thead><tr><th>Business</th><th>Signed up</th><th>Plan</th><th>Pays</th><th>Docs</th><th>Chats &amp; calls (30d)</th><th>Phone</th><th>Last active</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
     <!-- Install -->
     <div class="view hidden" data-view="install">
       <h1>Website &amp; phone</h1>

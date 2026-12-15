@@ -14,6 +14,7 @@ from app.api.routes import (
     documents,
     evals,
     health,
+    hq,
     invoices,
     numbers,
     public,
@@ -51,6 +52,7 @@ modules = (
     billing,
     developer,
     numbers,
+    hq,
 )
 for module in modules:
     api_router.include_router(module.router)

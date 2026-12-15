@@ -164,6 +164,11 @@ VOICE_NAME = os.getenv("VOICE_NAME", "Polly.Joanna")  # text-to-speech voice, bo
 VOICE_NAME_ES = os.getenv("VOICE_NAME_ES", "Polly.Lupe")  # Spanish (US) voice
 TELNYX_SPEECH_ENGINE = os.getenv("TELNYX_SPEECH_ENGINE", "Deepgram")  # Google, Telnyx, Deepgram, ...
 
+# AskOwl HQ (/app/#hq): your own view of every business on this server. Comma-separated emails of
+# EXISTING AskOwl logins (yours). Only list an address that already has an account, so nobody else can
+# sign up with it. Empty = HQ off.
+PLATFORM_ADMINS = frozenset(e.strip().lower() for e in os.getenv("PLATFORM_ADMINS", "").split(",") if e.strip())
+
 # Phone numbers businesses get from AskOwl (services/numbers.py). Bought on YOUR Telnyx account with
 # TELNYX_API_KEY; leave it empty and businesses connect their own carrier account instead.
 TELNYX_API_KEY = os.getenv("TELNYX_API_KEY", "").strip()

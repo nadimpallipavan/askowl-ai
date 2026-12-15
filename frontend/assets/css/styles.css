@@ -337,3 +337,31 @@ details#ownCarrier[open] > summary { margin-bottom:12px }
 #numberErr:empty, #numberResults:empty { display:none }
 .number-warn { background:var(--warnbg); color:var(--warn); border-radius:10px; padding:10px 14px; margin:0 0 12px; font-size:14px }
 .number-warn a { color:inherit; font-weight:600 }
+
+/* Menu sections */
+.nav-group { font-size:11.5px; font-weight:600; color:var(--muted); letter-spacing:.02em; padding:14px 10px 4px }
+.hq-only { display:none !important }
+body.platform-admin .hq-only { display:flex !important }
+body.platform-admin .nav-group.hq-only { display:block !important; color:var(--brass) }
+
+/* AskOwl HQ */
+.hq-kpis { grid-template-columns:repeat(3,1fr) }
+.hq-grid { display:grid; grid-template-columns:3fr 2fr; gap:16px; margin-top:16px }
+.hq-grid .card { margin-top:0 }
+.hq-bars { display:grid; gap:10px; margin-top:8px }
+.hq-bar { display:grid; grid-template-columns:120px 1fr 32px; align-items:center; gap:10px; font-size:14px }
+.hq-bar .track { height:10px; background:#eef1ee; border-radius:6px; overflow:hidden }
+.hq-bar .fill { height:100%; background:var(--brand); border-radius:6px }
+.hq-bar b { text-align:right; font-variant-numeric:tabular-nums }
+.table-wrap { overflow-x:auto }
+#hqTable td { vertical-align:top }
+#hqTable .biz b { display:block }
+#hqTable .actions { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end }
+#hqTable .actions button { font-size:12.5px; padding:5px 9px }
+@media (max-width: 900px) { .hq-kpis { grid-template-columns:repeat(2,1fr) } .hq-grid { grid-template-columns:1fr } }
+/* The menu scrolls on its own when the window is short; the account footer stays at the bottom. */
+@media (min-width: 901px) { .side { overflow-y:auto } }
+nav#nav { flex-shrink:0 }
+#hqFilter { flex-wrap:nowrap; gap:8px }
+#hqFilter input { width:220px } #hqFilter select { width:auto }
+@media (max-width: 600px) { #hqFilter { flex-wrap:wrap } #hqFilter input { width:100% } }

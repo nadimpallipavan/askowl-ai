@@ -9,7 +9,7 @@ from app.core.security import create_token, verify_password
 from app.db.models import User
 from app.db.session import get_db
 from app.schemas import ForgotIn, GoogleSignIn, LoginRequest, PasswordChangeIn, ProfileIn, ResetIn, SignupRequest
-from app.services import email, google_auth, orgs, passwords
+from app.services import email, google_auth, hq, orgs, passwords
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -39,6 +39,7 @@ def _profile(user: User) -> dict:
             "notify_handoffs": bool(user.notify_handoffs),
             "has_password": user.has_password,
             "google": bool(user.google_sub),
+            "platform_admin": hq.is_admin(user),
         },
         "org": {"id": user.org.id, "name": user.org.name, "slug": user.org.slug},
     }
