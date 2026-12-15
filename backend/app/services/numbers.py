@@ -8,6 +8,11 @@ How it works (Telnyx's Numbers API, on the server owner's Telnyx account, TELNYX
 3. Release: the number goes back to Telnyx and stops ringing. When a business has no numbers left,
    its voice app is deleted too.
 
+When a business stops paying (its assistant is paused), its numbers are released after
+PHONE_RELEASE_AFTER_DAYS (30) days, with an email to its owners and admins PHONE_RELEASE_WARN_DAYS (7) days
+before. sweep() does this; it runs every hour in the background (main.py) and is safe with several workers:
+each number is claimed in the database before it's touched.
+
 Each plan includes a number of phone numbers (plans.py). Owner-side guards keep the phone bill safe:
 numbers costing more than PHONE_MAX_MONTHLY_COST / PHONE_MAX_UPFRONT_COST are never offered, each business
 may place PHONE_ORDERS_PER_DAY orders a day, and the server holds at most PHONE_SERVER_MAX numbers.
@@ -18,12 +23,12 @@ import re
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Organization, PhoneNumber, User
-from app.services import plans
+from app.services import email, plans
 
 log = logging.getLogger(__name__)
 LIVE = ("pending", "active")  # statuses that count towards a plan's numbers
@@ -300,25 +305,139 @@ def refresh(db: Session, org: Organization) -> list[PhoneNumber]:
 
 
 # ---------------------------------------------------------------- release
+def _give_back(row: PhoneNumber) -> None:
+    """Return the number to the phone company (it stops ringing)."""
+    found = telnyx("GET", "phone_numbers", params={"filter[phone_number]": row.number}).get("data") or []
+    for item in found:
+        telnyx("DELETE", f"phone_numbers/{item['id']}")
+
+
+def _drop_voice_app(db: Session, org: Organization) -> None:
+    if live(db, org) or not org.telnyx_app_id:
+        return
+    try:
+        telnyx("DELETE", f"texml_applications/{org.telnyx_app_id}")
+        org.telnyx_app_id = ""
+        db.commit()
+    except NumberError:
+        log.warning("couldn't delete voice app %s", org.telnyx_app_id)
+
+
 def release(db: Session, org: Organization, number_id: int) -> PhoneNumber:
     row = db.get(PhoneNumber, number_id)
     if not row or row.org_id != org.id or row.status not in (*LIVE, "failed"):
         raise NumberError("That number isn't on your account.")
     if row.status != "failed":
-        found = telnyx("GET", "phone_numbers", params={"filter[phone_number]": row.number}).get("data") or []
-        for item in found:
-            telnyx("DELETE", f"phone_numbers/{item['id']}")
+        _give_back(row)
     row.status, row.released_at = "released", _now()
     db.commit()
     log.info("org %s released %s", org.id, row.number)
-    if not live(db, org) and org.telnyx_app_id:
-        try:
-            telnyx("DELETE", f"texml_applications/{org.telnyx_app_id}")
-            org.telnyx_app_id = ""
-            db.commit()
-        except NumberError:
-            log.warning("couldn't delete voice app %s", org.telnyx_app_id)
+    _drop_voice_app(db, org)
     return row
+
+
+# ---------------------------------------------------------------- businesses that stopped paying
+def release_on(org: Organization) -> datetime | None:
+    """When a paused business's numbers will be released, or None while its assistant answers."""
+    since = plans.paused_since(org)
+    return since + timedelta(days=config.PHONE_RELEASE_AFTER_DAYS) if since else None
+
+
+def _admins(db: Session, org: Organization) -> list[str]:
+    return list(db.scalars(select(User.email).where(User.org_id == org.id, User.role.in_(("owner", "admin")))))
+
+
+def _mail(db: Session, org: Organization, subject: str, heading: str, lines: list[str], button: str) -> None:
+    """Best effort: a failed email never stops a release."""
+    if not email.enabled():
+        return
+    from html import escape
+
+    text = "\n\n".join(lines) + f"\n\n{button}: {config.app_url('billing')}"
+    html = email.button_message(
+        heading, [escape(x) for x in lines], button, config.app_url("billing"), f"Sent by {config.BRAND_NAME}."
+    )
+    for to in _admins(db, org):
+        try:
+            email.send(to, subject, text, html)
+        except email.EmailError as e:
+            log.warning("number email to org %s failed: %s", org.id, e)
+
+
+def _claim(db: Session, row: PhoneNumber, field, frm, to) -> bool:
+    """Atomically move a row from one value to another; False if another worker got there first."""
+    done = db.execute(update(PhoneNumber).where(PhoneNumber.id == row.id, field == frm).values({field: to})).rowcount
+    db.commit()
+    return done == 1
+
+
+def sweep(db: Session, now: datetime | None = None) -> dict:
+    """Warn, then release, the numbers of businesses whose assistant has been paused too long."""
+    now = now or _now()
+    out = {"warned": 0, "released": 0, "failed": 0}
+    org_ids = sorted(set(db.scalars(select(PhoneNumber.org_id).where(PhoneNumber.status.in_(LIVE)))))
+    for org_id in org_ids:
+        org = db.get(Organization, org_id)
+        when = release_on(org) if org else None
+        rows = live(db, org) if org else []
+        if when is None:  # answering (paid again): forget any old warning
+            for row in rows:
+                if row.warned_at:
+                    row.warned_at = None
+            db.commit()
+            continue
+        nums = ", ".join(pretty(r.number) for r in rows)
+        if now >= when:
+            gone = []
+            for row in rows:
+                was = row.status
+                if not _claim(db, row, PhoneNumber.status, was, "releasing"):
+                    continue
+                try:
+                    if was == "active":
+                        _give_back(row)
+                except NumberError as e:
+                    log.warning("auto-release of %s failed: %s", row.number, e)
+                    _claim(db, row, PhoneNumber.status, "releasing", was)  # try again next hour
+                    out["failed"] += 1
+                    continue
+                row.status, row.released_at = "released", now
+                db.commit()
+                gone.append(pretty(row.number))
+                out["released"] += 1
+                log.info("org %s: %s released after the assistant was paused", org.id, row.number)
+            if gone:
+                _drop_voice_app(db, org)
+                _mail(
+                    db,
+                    org,
+                    f"Your {config.BRAND_NAME} phone number was released",
+                    "Your phone number was released",
+                    [
+                        f"Your assistant for {org.name} has been paused for {config.PHONE_RELEASE_AFTER_DAYS} days, "
+                        f"so {', '.join(gone)} went back to the phone company and no longer reaches you.",
+                        "Your account, documents and history are all still here. Choose a plan to start answering "
+                        "again, and get a new number in Website & phone.",
+                    ],
+                    "Choose a plan",
+                )
+        elif now >= when - timedelta(days=config.PHONE_RELEASE_WARN_DAYS):
+            fresh = [r for r in rows if r.warned_at is None and _claim(db, r, PhoneNumber.warned_at, None, now)]
+            if fresh:
+                out["warned"] += len(fresh)
+                _mail(
+                    db,
+                    org,
+                    f"Keep your {config.BRAND_NAME} phone number: choose a plan by {when:%B %-d}",
+                    "Your phone number will be released soon",
+                    [
+                        f"Your assistant for {org.name} is paused, so calls to {nums} aren't being answered.",
+                        f"Choose a plan by {when:%A, %B %-d} to keep {'it' if len(rows) == 1 else 'them'}. "
+                        "After that, the number goes back to the phone company and you may not get it back.",
+                    ],
+                    "Choose a plan",
+                )
+    return out
 
 
 def listing(db: Session, org: Organization) -> list[PhoneNumber]:
@@ -341,4 +460,5 @@ def overview(db: Session, org: Organization) -> dict:
         "allowed": allowed(org),
         "countries": [{"code": c, "name": COUNTRY_NAMES.get(c, c)} for c in config.PHONE_COUNTRIES],
         "answering": plans.answering(org),
+        "release_on": (lambda d: d.isoformat() if d else None)(release_on(org)),
     }

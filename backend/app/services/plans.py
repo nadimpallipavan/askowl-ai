@@ -169,6 +169,18 @@ def state(org: Organization) -> dict:
     }
 
 
+def paused_since(org: Organization) -> datetime | None:
+    """When the assistant stopped answering customers, or None while it answers."""
+    if state(org)["answering"]:
+        return None
+    if org.plan in PLANS and org.subscription_status == "canceled":
+        return _aware(org.current_period_end) or _now()
+    if org.plan in PLANS and org.subscription_status == "past_due":
+        end = _aware(org.current_period_end)
+        return end + timedelta(days=GRACE_DAYS) if end else _now()
+    return _aware(org.trial_ends_at) or _now()
+
+
 def answering(org: Organization) -> bool:
     return state(org)["answering"]
 

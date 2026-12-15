@@ -173,6 +173,10 @@ PHONE_MAX_MONTHLY_COST = float(os.getenv("PHONE_MAX_MONTHLY_COST", "2.00"))  # s
 PHONE_MAX_UPFRONT_COST = float(os.getenv("PHONE_MAX_UPFRONT_COST", "2.00"))
 PHONE_ORDERS_PER_DAY = int(os.getenv("PHONE_ORDERS_PER_DAY", "3"))  # per business, stops runaway buying
 PHONE_SERVER_MAX = int(os.getenv("PHONE_SERVER_MAX", "50"))  # numbers on your account, all businesses together
+# A business whose assistant is paused (trial over, plan cancelled, payment failed) loses its AskOwl numbers
+# after this many days, so you don't pay for numbers nobody pays for. Owners are emailed a week before.
+PHONE_RELEASE_AFTER_DAYS = int(os.getenv("PHONE_RELEASE_AFTER_DAYS", "30"))
+PHONE_RELEASE_WARN_DAYS = int(os.getenv("PHONE_RELEASE_WARN_DAYS", "7"))
 
 AI_COST_PER_MINUTE = float(os.getenv("AI_COST_PER_MINUTE", "0.08"))  # telephony + speech + LLM
 AVG_CALL_MINUTES = float(os.getenv("AVG_CALL_MINUTES", "4"))

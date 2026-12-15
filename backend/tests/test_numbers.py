@@ -227,3 +227,93 @@ def test_usage_hides_carrier_and_cost_with_an_askowl_number(client, telnyx):
     u = client.get("/api/voice/usage", headers=h).json()
     assert u["askowl_numbers"] == 1 and "month_minutes" in u
     assert not {"provider", "cost_per_minute", "month_cost"} & set(u)
+
+
+# ---------------- businesses that stop paying ----------------
+def _paused_business(client, telnyx, monkeypatch, name, email_addr, ended_days_ago):
+    from datetime import UTC, datetime, timedelta
+
+    boss = signup(client, name, email_addr, plan="trial")
+    h, slug = boss["headers"], boss["org"]["slug"]
+    assert client.post("/api/numbers", json={"phone_number": "+12125550101"}, headers=h).status_code == 200
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "sk_test_x")  # billing on: trials can end
+    set_plan(slug, "trial", trial_ends_at=datetime.now(UTC) - timedelta(days=ended_days_ago))
+    return h, slug
+
+
+def _sweep(now=None):
+    from app.db.session import SessionLocal
+
+    with SessionLocal() as db:
+        return numbers.sweep(db, now)
+
+
+def test_paused_business_is_warned_then_its_number_released(client, telnyx, monkeypatch, mail):
+    from datetime import UTC, datetime, timedelta
+
+    h, slug = _paused_business(client, telnyx, monkeypatch, "Lapsed Dental", "boss@lapseddental.com", 1)
+    # Day 1 of 30: nothing yet, but the dashboard shows the date
+    n = client.get("/api/numbers", headers=h).json()
+    release = datetime.fromisoformat(n["release_on"])
+    assert 28 <= (release - datetime.now(UTC)).days <= 29
+    before = _sweep()
+    assert before["warned"] == 0 and before["released"] == 0 and len(telnyx.owned) == 1
+    # A week before: one warning email, only once
+    warn_day = release - timedelta(days=6)
+    assert _sweep(warn_day)["warned"] == 1
+    assert _sweep(warn_day + timedelta(hours=1))["warned"] == 0
+    sent = [m for m in mail.sent if m["To"] == "boss@lapseddental.com"]
+    assert len(sent) == 1 and "choose a plan by" in sent[0]["Subject"].lower()
+    assert "(212) 555-0101" in sent[0].get_body(("plain",)).get_content()
+    # The day it's due: released at Telnyx, voice app deleted, owner told
+    done = _sweep(release + timedelta(minutes=1))
+    assert done["released"] == 1 and telnyx.owned == {} and telnyx.apps == {}
+    assert client.get("/api/numbers", headers=h).json()["numbers"] == []
+    sent = [m for m in mail.sent if m["To"] == "boss@lapseddental.com"]
+    assert len(sent) == 2 and "was released" in sent[1]["Subject"]
+    assert _sweep(release + timedelta(days=1))["released"] == 0  # nothing left to do
+
+
+def test_paying_again_keeps_the_number(client, telnyx, monkeypatch, mail):
+    from datetime import UTC, datetime, timedelta
+
+    h, slug = _paused_business(client, telnyx, monkeypatch, "Back Dental", "boss@backdental.com", 25)
+    assert _sweep()["warned"] == 1  # 5 days left
+    set_plan(slug, "growth", subscription_status="active", current_period_end=datetime.now(UTC) + timedelta(days=30))
+    assert client.get("/api/numbers", headers=h).json()["release_on"] is None
+    assert _sweep(datetime.now(UTC) + timedelta(days=10)) == {"warned": 0, "released": 0, "failed": 0}
+    assert len(telnyx.owned) == 1
+    from app.db.models import Organization, PhoneNumber
+    from app.db.session import SessionLocal
+
+    with SessionLocal() as db:  # the old warning is forgotten, so a later pause warns again
+        org = db.query(Organization).filter(Organization.slug == slug).one()
+        rows = db.query(PhoneNumber).filter(PhoneNumber.org_id == org.id).all()
+        assert rows and all(p.warned_at is None for p in rows)
+
+
+def test_release_failure_is_retried(client, telnyx, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    h, slug = _paused_business(client, telnyx, monkeypatch, "Retry Dental", "boss@retrydental.com", 31)
+    real = numbers.telnyx
+
+    def down(method, path, json=None, params=None):
+        raise numbers.NumberError("Couldn't reach the phone company.")
+
+    monkeypatch.setattr(numbers, "telnyx", down)
+    assert _sweep()["failed"] >= 1
+    assert client.get("/api/numbers", headers=h).json()["numbers"][0]["status"] == "active"  # put back
+    monkeypatch.setattr(numbers, "telnyx", real)
+    assert _sweep(datetime.now(UTC) + timedelta(hours=1))["released"] >= 1
+    assert client.get("/api/numbers", headers=h).json()["numbers"] == []
+
+
+def test_no_billing_means_no_release(client, telnyx, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    h, slug = _paused_business(client, telnyx, monkeypatch, "Free Dental", "boss@freedental.com", 60)
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "")  # billing off: nobody is ever paused
+    assert client.get("/api/numbers", headers=h).json()["release_on"] is None
+    _sweep(datetime.now(UTC) + timedelta(days=90))
+    assert client.get("/api/numbers", headers=h).json()["numbers"][0]["status"] == "active"

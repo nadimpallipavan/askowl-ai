@@ -112,6 +112,7 @@ _ADDED_COLUMNS = [
     ("organizations", "stripe_customer_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("organizations", "stripe_subscription_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("organizations", "telnyx_app_id", "VARCHAR(64) NOT NULL DEFAULT ''"),  # v0.28
+    ("phone_numbers", "warned_at", "TIMESTAMP WITH TIME ZONE"),  # v0.30
 ]
 
 

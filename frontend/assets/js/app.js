@@ -570,7 +570,7 @@ async function ask(e) {
     const a = await api("/api/ask", {method: "POST", json: {question: q}});
     const tag = a.handoff ? `<span class="tag warn">Goes to your team</span>` : `<span class="tag ok">Answered by AI</span>`;
     const src = a.sources.length ? `Source: ${esc(a.sources[0].section)} (${esc(a.sources[0].source)})` : "";
-    $("answer").innerHTML = `<div class="bubble">${tag} <span class="muted small">ticket #${a.ticket_id} · confidence ${a.confidence} · ${a.mode} search</span>\n\n${esc(a.answer)}</div><div class="muted small" style="margin-top:6px">${src}</div>`;
+    $("answer").innerHTML = `<div class="bubble">${tag} <span class="muted small">ticket #${a.ticket_id} · ${howFound(a)}</span>\n\n${esc(a.answer)}</div><div class="muted small" style="margin-top:6px">${src}</div>`;
     refreshBadge();
   } catch (ex) { $("answer").innerHTML = `<div class="err">${esc(ex.message)}</div>`; }
   btn.disabled = false;
@@ -725,6 +725,16 @@ async function runEval() {
   $("runEval").disabled = false; $("runEval").textContent = "Run all tests";
 }
 
+
+const TOPIC_NAMES = {price: "prices", payment: "payment", location: "location", hours: "hours", contact: "contact details", plans: "plans"};
+function howFound(a) {
+  // How the answer was found, in plain words (for the team; customers never see it)
+  if (a.handoff) return "not sure, passed to your team";
+  if (a.mode === "hours") return "from your office hours";
+  if ((a.mode || "").startsWith("topic:")) return `found by topic: ${TOPIC_NAMES[a.mode.slice(6)] || a.mode.slice(6)}`;
+  return {hybrid: "found by meaning", semantic: "found by meaning", keyword: "found by keywords"}[a.mode] || "answered";
+}
+
 // ---------------- Install ----------------
 loaders.install = async () => {
   const [s, u] = await Promise.all([api("/api/settings"), api("/api/voice/usage")]);
@@ -750,6 +760,12 @@ async function loadNumbers() {
   $("numbersOff").hidden = n.enabled;
   $("numbersAllowed").textContent = n.enabled ? `${working} of ${n.allowed} included in your plan` : "";
   $("numbersIntro").hidden = !n.enabled || working > 0;
+  const warn = $("numbersWarn");
+  warn.hidden = !(n.release_on && working);
+  if (!warn.hidden) {
+    const d = new Date(n.release_on).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
+    warn.innerHTML = `Your assistant is paused, so calls to ${working === 1 ? "this number" : "these numbers"} aren't being answered. <a href="#billing" data-go="billing">Choose a plan</a> by ${esc(d)} to keep ${working === 1 ? "it" : "them"}; after that ${working === 1 ? "it goes" : "they go"} back to the phone company.`;
+  }
   const sel = $("numberCountry");
   if (!sel.options.length) sel.innerHTML = n.countries.map(c => `<option value="${c.code}">${esc(c.name)}</option>`).join("");
   $("numberSearch").classList.toggle("hidden", !n.enabled || !n.can_manage || working >= n.allowed);
@@ -758,7 +774,7 @@ async function loadNumbers() {
     <div class="number-row">
       <div><div class="number-big">${esc(x.display)}</div>
         <div class="muted small">${esc([x.city, x.region].filter(Boolean).join(", ") || x.number)}${x.status === "failed" ? " · the phone company couldn't give us this one" : ""}</div></div>
-      <div class="row">${NUMBER_STATUS[x.status] || ""}
+      <div class="row">${x.status === "active" && n.release_on ? `<span class="tag warn">Paused</span>` : NUMBER_STATUS[x.status] || ""}
         ${x.status === "active" ? `<a class="ghost btnlink" href="tel:${esc(x.number)}">Call it</a>` : ""}
         ${n.can_manage ? `<button class="danger" data-release="${x.id}" data-number="${esc(x.display)}" data-state="${x.status}">${x.status === "failed" ? "Remove" : "Release"}</button>` : ""}</div>
     </div>`).join("");

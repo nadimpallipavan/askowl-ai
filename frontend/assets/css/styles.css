@@ -335,3 +335,5 @@ details#ownCarrier > summary::before { content:"+"; display:inline-block; width:
 details#ownCarrier[open] > summary::before { content:"−" }
 details#ownCarrier[open] > summary { margin-bottom:12px }
 #numberErr:empty, #numberResults:empty { display:none }
+.number-warn { background:var(--warnbg); color:var(--warn); border-radius:10px; padding:10px 14px; margin:0 0 12px; font-size:14px }
+.number-warn a { color:inherit; font-weight:600 }

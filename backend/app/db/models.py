@@ -336,6 +336,7 @@ class PhoneNumber(Base):
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     released_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    warned_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)  # "will be released" email
 
 
 class Webhook(Base):

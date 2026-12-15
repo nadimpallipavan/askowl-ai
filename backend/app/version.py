@@ -1,3 +1,3 @@
 """The running version, shown at /api/info (bump it with each release)."""
 
-VERSION = "0.29.0"
+VERSION = "0.30.0"

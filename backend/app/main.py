@@ -4,6 +4,8 @@ Development:  uvicorn app.main:app --reload --port 8000   (run inside backend/)
 API docs:     http://localhost:8000/docs
 """
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -14,6 +16,8 @@ from app.api.router import api_router
 from app.core import config
 from app.db.session import SessionLocal, init_db
 from app.version import VERSION
+
+log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -39,7 +43,29 @@ async def lifespan(_: FastAPI):
     semantic.warm_up()  # load the meaning-search models in the background
     if spanish:
         translate.warm_up()  # a business answers in Spanish: load the translators too
+    hourly = asyncio.create_task(_hourly())
     yield
+    hourly.cancel()
+
+
+async def _hourly() -> None:
+    """Background chores, once an hour: release the numbers of businesses that stopped paying."""
+    from app.services import numbers
+
+    def run() -> None:
+        with SessionLocal() as db:
+            done = numbers.sweep(db)
+        if any(done.values()):
+            log.info("phone numbers: %s", done)
+
+    await asyncio.sleep(300)  # let the server settle after a restart
+    while True:
+        if numbers.enabled():
+            try:
+                await asyncio.to_thread(run)
+            except Exception:  # never let a chore stop the loop
+                log.exception("hourly phone-number check failed")
+        await asyncio.sleep(3600)
 
 
 class FrontendFiles(StaticFiles):
