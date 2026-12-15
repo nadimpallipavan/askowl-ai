@@ -7,7 +7,7 @@ from app.core import config
 from app.db.models import Chunk, Document, SiteImport
 from app.db.session import get_db
 from app.schemas import QuickAnswerIn, SiteImportIn
-from app.services import documents, ingest, site_import
+from app.services import documents, ingest, plans, site_import
 
 router = APIRouter(prefix="/api/documents", tags=["knowledge base"])
 
@@ -81,7 +81,7 @@ def delete(doc_id: int, cur: Current = Depends(admin), db: Session = Depends(get
 def import_site(body: SiteImportIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Start reading the business's website into the knowledge base (runs in the background)."""
     try:
-        job = site_import.start(db, cur.org, body.url, body.max_pages)
+        job = site_import.start(db, cur.org, body.url, plans.max_pages(cur.org, body.max_pages))
     except site_import.SiteImportError as e:
         raise HTTPException(400, str(e)) from e
     db.refresh(job)

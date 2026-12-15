@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.26.0 — 2026-12-14 — Plans, free trial, Stripe billing and a new look
+- Plans: Starter ($19), Growth ($49), Pro ($99) a month, or yearly with 2 months free ($190, $490, $990).
+  Limits per plan: phone minutes (100 / 500 / 1,200), team members (3 / unlimited), website pages per import
+  (25 / 50), features (Growth: Slack, Zapier and webhooks; Pro: invoice checks and research). Extra minutes
+  aren't sold yet, so a plan's minutes are the cap.
+- Free trial for every new business: 14 days (TRIAL_DAYS), everything in Growth, 30 phone minutes, no card.
+  When it ends without a plan, chat and phone stop answering (politely) and the dashboard keeps working.
+  Businesses from before this release keep "Early access": everything, no limits.
+- Stripe billing (works in test mode): products and prices created automatically, Checkout (no charge until
+  the trial ends), instant prorated plan changes, Stripe's portal for cards, invoices and cancelling, and a
+  signed webhook that keeps plans in sync (paid, changed, payment failed with a 7-day grace, cancelled).
+  With no STRIPE_SECRET_KEY, billing is off and nobody is ever locked out.
+- Dashboard: Billing page (plan, status, usage meters, plan cards, monthly/yearly), a trial/paused banner,
+  and a clear "Not included in your plan" panel with See plans on locked features.
+- New look: homepage redesigned (evergreen and brass, Schibsted Grotesk and Figtree hosted on our server,
+  a new owl logo and app icons), a hero that plays a real call, product pictures, monthly/yearly pricing,
+  a full feature comparison, trial-first wording and a refreshed FAQ. Dashboard, privacy and terms match.
+- Privacy and terms updated for the trial, paid plans and Stripe.
+- Fix found by the end-to-end test: form data for Stripe is now sent the way the HTTP library expects.
+
 ## 0.25.0 — 2026-12-14 — Office hours
 - Settings → Office hours (off until turned on): weekly hours (or "Copy booking hours"), closed days with a
   reason (holidays), your own "we're closed" message, and a number for urgent calls after hours.

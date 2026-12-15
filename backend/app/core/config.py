@@ -135,6 +135,12 @@ def app_url(hash_route: str = "") -> str:
 DEMO_BUSINESS = os.getenv("DEMO_BUSINESS", "").strip()
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "").strip()
 
+# Plans and billing (Stripe). With no secret key, billing is off and nobody's trial ever ends.
+TRIAL_DAYS = int(os.getenv("TRIAL_DAYS", "14"))
+STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "").strip()  # sk_test_... while testing
+STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()  # whsec_...
+STRIPE_API = os.getenv("STRIPE_API", "https://api.stripe.com")
+
 # Outgoing email (team invites). Any SMTP service works: Gmail with an app password, Brevo, Resend, ...
 # Leave SMTP_HOST empty to turn email off (invite links are then copied and sent by hand).
 SMTP_HOST = os.getenv("SMTP_HOST", "").strip()

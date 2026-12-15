@@ -10,9 +10,9 @@ from app.core import config
 from app.db.models import Document, ResearchReport
 from app.db.session import get_db
 from app.schemas import ResearchIn
-from app.services import documents, llm, research
+from app.services import documents, llm, plans, research
 
-router = APIRouter(prefix="/api/research", tags=["research"])
+router = APIRouter(prefix="/api/research", tags=["research"], dependencies=[Depends(plans.require("research"))])
 
 
 def _out(r: ResearchReport, full: bool = True) -> dict:

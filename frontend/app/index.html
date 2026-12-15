@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>AskOwl AI</title>
+  <title>AskOwl</title>
+  <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="robots" content="noindex">
   <link rel="manifest" href="/app/manifest.json">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#143d2e">
   <link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +21,7 @@
 <!-- ============ Sign in / sign up ============ -->
 <section id="auth" class="auth hidden">
   <div class="auth-card">
-    <div class="logo big"><span class="dot">AI</span><span class="brand">AskOwl AI</span></div>
+    <div class="logo big"><img class="owl" src="/assets/owl.svg" alt=""><span class="brand">AskOwl</span></div>
     <p class="muted center">Your AI receptionist, trained on your own documents.</p>
     <div class="seg">
       <button data-mode="login" class="on">Log in</button>
@@ -44,6 +45,7 @@
       <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
       <div id="authErr" class="err"></div>
       <button class="primary wide" type="submit" id="authBtn">Log in</button>
+      <p class="center small muted signup-only trial-note">Free for 14 days. No card needed.</p>
       <p class="center small login-only"><button type="button" class="link" id="forgotLink">Forgot password?</button></p>
     </form>
     <form id="forgotForm" class="hidden" novalidate>
@@ -62,7 +64,7 @@
 <!-- ============ Join a team (invite link) ============ -->
 <section id="join" class="auth hidden">
   <div class="auth-card">
-    <div class="logo big"><span class="dot">AI</span><span class="brand">AskOwl AI</span></div>
+    <div class="logo big"><img class="owl" src="/assets/owl.svg" alt=""><span class="brand">AskOwl</span></div>
     <div id="joinInfo"><p class="muted center">Checking your invite…</p></div>
     <div class="google hidden" id="googleJoinBox">
       <div class="google-btn" id="googleJoinBtn"></div>
@@ -83,7 +85,7 @@
 <!-- ============ Choose a new password (reset link) ============ -->
 <section id="reset" class="auth hidden">
   <div class="auth-card">
-    <div class="logo big"><span class="dot">AI</span><span class="brand">AskOwl AI</span></div>
+    <div class="logo big"><img class="owl" src="/assets/owl.svg" alt=""><span class="brand">AskOwl</span></div>
     <div id="resetInfo"><p class="muted center">Checking your link…</p></div>
     <form id="resetForm" class="hidden" novalidate>
       <label>Email<input name="email" type="email" disabled></label>
@@ -105,7 +107,7 @@
   </header>
   <div class="scrim" id="scrim" hidden></div>
   <aside class="side" id="sideNav">
-    <div class="logo"><span class="dot">AI</span><span class="brand">AskOwl AI</span></div>
+    <div class="logo"><img class="owl" src="/assets/owl.svg" alt=""><span class="brand">AskOwl</span></div>
     <div class="org" id="orgName"></div>
     <nav id="nav">
       <a data-view="overview" class="on">Overview</a>
@@ -123,6 +125,7 @@
       <a data-view="invoices" class="admin-only">Invoice audit</a>
       <a data-view="team" class="admin-only">Team</a>
       <a data-view="settings" class="admin-only">Settings</a>
+      <a data-view="billing" class="admin-only">Billing</a>
       <a data-view="account">My account</a>
     </nav>
     <div class="live" id="liveDot" title="New handoffs and bookings appear here automatically"><span></span>Live</div>
@@ -134,6 +137,7 @@
   </aside>
 
   <main class="content">
+    <div class="plan-bar hidden" id="planBar" role="status"><span id="planBarText"></span><a class="plan-bar-link admin-only" data-view="billing" id="planBarLink">Choose a plan</a></div>
     <div class="updates hidden" id="updatesBar" role="status"><span id="updatesText">New updates</span> <button class="link" id="updatesShow">Show them</button></div>
     <!-- Overview -->
     <div class="view" data-view="overview">
@@ -476,6 +480,35 @@
     </div>
 
     <!-- My account -->
+    <!-- Billing -->
+    <div class="view hidden" data-view="billing">
+      <h1>Billing</h1>
+      <p class="muted">Your plan, what you've used this month, and changing plan.</p>
+      <div class="card plan-now" id="planNow">
+        <div class="plan-now-head">
+          <div><div class="muted small">Your plan</div><h2 id="billPlan">…</h2></div>
+          <span class="tag" id="billStatus"></span>
+          <button class="ghost hidden" id="billManage">Manage billing</button>
+        </div>
+        <p id="billText"></p>
+        <div class="meters">
+          <div class="meter"><div class="meter-top"><span>Phone minutes this month</span><b id="mMinutes"></b></div><div class="bar"><i id="mMinutesBar"></i></div></div>
+          <div class="meter"><div class="meter-top"><span>Team members and invites</span><b id="mSeats"></b></div><div class="bar"><i id="mSeatsBar"></i></div></div>
+          <div class="meter"><div class="meter-top"><span>Website pages per import</span><b id="mPages"></b></div></div>
+        </div>
+      </div>
+      <p class="notice hidden" id="billOff">Payments aren't switched on for this server yet, so you have full access in the meantime. Plans below show what you'll be able to choose.</p>
+      <div class="bill-head">
+        <h2>Plans</h2>
+        <div class="seg" id="billPeriod" role="group" aria-label="Billing period">
+          <button data-period="month" class="on">Monthly</button>
+          <button data-period="year">Yearly, 2 months free</button>
+        </div>
+      </div>
+      <div class="bill-plans" id="billPlans"></div>
+      <p class="muted small">Prices in US dollars. Choosing a plan during your free trial starts billing when the trial ends. Plan changes are prorated. Cancel any time from Manage billing; your plan keeps working until the end of the period you've paid for. Payments are handled by Stripe; AskOwl never sees your card details.</p>
+    </div>
+
     <div class="view hidden" data-view="account">
       <h1>My account</h1>
       <div class="card">

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import CallTurn, Organization, VoiceCall
-from app.services import calls, i18n, intake, office, rag, spam, tickets
+from app.services import calls, i18n, intake, office, plans, rag, spam, tickets
 
 # After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
 # Any other word ("no signal on my TV") means it's a real question.
@@ -191,7 +191,7 @@ def usage(db: Session, org: Organization, days: int = 30) -> dict:
     answered = [c for c in month if c.status not in ("blocked", "spam")]
     minutes = sum(_billed_minutes(_seconds(c, now)) for c in month)
     rate = config.VOICE_COST_PER_MINUTE.get(org.voice_provider, 0.0)
-    limit = org.voice_minutes_limit or 0
+    limit = plans.phone_limit(org)
 
     start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
     recent = db.scalars(select(VoiceCall).where(VoiceCall.org_id == org.id, VoiceCall.started_at >= start)).all()
@@ -213,6 +213,7 @@ def usage(db: Session, org: Organization, days: int = 30) -> dict:
         "month_cost": round(minutes * rate, 2),
         "avg_call_minutes": round(minutes / len(answered), 1) if answered else 0,
         "minutes_limit": limit,
+        "minutes_included": plans.included_minutes(org),
         "minutes_left": max(0, limit - minutes) if limit else None,
         "max_call_minutes": org.voice_max_call_minutes or 0,
         "series": [{"date": d, "minutes": m} for d, m in by_day.items()],
@@ -236,8 +237,9 @@ def usage(db: Session, org: Organization, days: int = 30) -> dict:
 
 
 def incoming(db: Session, org: Organization, call_id: str = "", caller: str = "", params: dict | None = None) -> str:
-    limit = org.voice_minutes_limit or 0
-    over = limit and minutes_this_month(db, org) >= limit
+    limit = plans.phone_limit(org)
+    # Over the month's minutes, or the plan isn't active (trial ended, cancelled): don't answer.
+    over = (limit and minutes_this_month(db, org) >= limit) or not plans.answering(org)
     decision = spam.Decision()
     call = _find_call(db, org, call_id) if call_id else None
     if call_id and call is None:

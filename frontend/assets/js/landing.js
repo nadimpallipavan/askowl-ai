@@ -1,8 +1,9 @@
-/* Homepage: forward old dashboard links, and show the live chat if a demo business is set. */
+/* Homepage: forward old dashboard links, play the example call once, the monthly/yearly prices,
+   and the live chat if a demo business is set. */
 (function () {
   // Before v0.12 the dashboard lived at "/". Links in older invite and reset emails still point here.
   var h = location.hash;
-  var views = /^#(overview|insights|research|knowledge|playground|tickets|appointments|evals|install|invoices|team|settings|account|signup)$/;
+  var views = /^#(overview|insights|research|knowledge|playground|tickets|appointments|evals|install|invoices|team|settings|account|signup|billing)$/;
   if (/^#(invite|reset)=[A-Za-z0-9_-]+$/.test(h) || views.test(h)) {
     location.replace("/app/" + h);
     return;
@@ -12,19 +13,46 @@
   try {
     if (localStorage.getItem("askowl_session")) {
       var login = document.getElementById("loginLink");
-      login.textContent = "Open dashboard";
+      if (login) login.textContent = "Open dashboard";
     }
   } catch (e) { /* storage blocked: keep "Log in" */ }
 
-  // The one animated moment: the example conversation plays in once (skipped with reduced motion).
+  // A hairline under the header once the page scrolls.
+  var top = document.querySelector(".top");
+  if (top) {
+    var onScroll = function () { top.classList.toggle("scrolled", window.scrollY > 8); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  // The one animated moment: the example call plays in once (skipped with reduced motion).
   var log = document.getElementById("log");
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (log && !still) {
     document.documentElement.classList.add("js-play");
     var items = log.children;
     for (var i = 0; i < items.length; i++) {
-      (function (el, n) { setTimeout(function () { el.classList.add("in"); }, 300 + n * 650); })(items[i], i);
+      (function (el, n) { setTimeout(function () { el.classList.add("in"); }, 700 + n * 900); })(items[i], i);
     }
+  }
+
+  // Monthly or yearly prices.
+  var toggle = document.querySelector(".toggle");
+  if (toggle) {
+    toggle.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-period]");
+      if (!b) return;
+      var period = b.dataset.period;
+      toggle.querySelectorAll("button").forEach(function (x) {
+        var on = x === b;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+      document.querySelectorAll(".plan [data-month]").forEach(function (el) {
+        el.textContent = el.dataset[period];
+      });
+      document.querySelectorAll(".plan [data-year-only]").forEach(function (el) { el.hidden = period !== "year"; });
+    });
   }
 
   fetch("/api/info")

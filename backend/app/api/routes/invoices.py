@@ -11,9 +11,9 @@ from app.core import config
 from app.db.models import Contract, InvoiceAudit
 from app.db.session import get_db
 from app.schemas import AuditStatusIn, ContractIn, InvoiceCheckIn
-from app.services import invoice
+from app.services import invoice, plans
 
-router = APIRouter(prefix="/api", tags=["invoices"])
+router = APIRouter(prefix="/api", tags=["invoices"], dependencies=[Depends(plans.require("invoices"))])
 
 
 def _contract(c: Contract) -> dict:

@@ -103,6 +103,14 @@ _ADDED_COLUMNS = [
     ("organizations", "office_message", "TEXT NOT NULL DEFAULT ''"),
     ("organizations", "office_after_hours_number", "VARCHAR(40) NOT NULL DEFAULT ''"),
     ("tickets", "after_hours", "BOOLEAN NOT NULL DEFAULT FALSE"),
+    # v0.26: businesses from before plans existed keep "early_access" (everything, no limits)
+    ("organizations", "plan", "VARCHAR(20) NOT NULL DEFAULT 'early_access'"),
+    ("organizations", "trial_ends_at", "TIMESTAMP WITH TIME ZONE"),
+    ("organizations", "billing_interval", "VARCHAR(10) NOT NULL DEFAULT ''"),
+    ("organizations", "subscription_status", "VARCHAR(20) NOT NULL DEFAULT ''"),
+    ("organizations", "current_period_end", "TIMESTAMP WITH TIME ZONE"),
+    ("organizations", "stripe_customer_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
+    ("organizations", "stripe_subscription_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
 ]
 
 

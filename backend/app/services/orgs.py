@@ -39,7 +39,10 @@ def create_org_with_owner(
     email = email.strip().lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise EmailTakenError("An account with this email already exists.")
+    from app.services import plans
+
     org = Organization(name=business_name.strip(), slug=unique_slug(db, business_name))
+    plans.start_trial(org)  # every new business starts on the free trial
     db.add(org)
     db.flush()
     user = User(

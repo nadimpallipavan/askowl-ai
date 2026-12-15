@@ -27,7 +27,9 @@ def client(tmp_path_factory):
     session.reset_engine()
 
 
-def signup(client, business: str, email: str) -> dict:
+def signup(client, business: str, email: str, plan: str = "early_access") -> dict:
+    """A new business. New sign-ups start on the free trial; most tests use "early_access" (everything on)
+    so they test the feature, not the plan. Pass plan="trial" to keep the trial."""
     r = client.post(
         "/api/auth/signup",
         json={"business_name": business, "email": email, "password": "correct-horse-1"},
@@ -35,7 +37,21 @@ def signup(client, business: str, email: str) -> dict:
     assert r.status_code == 201, r.text
     data = r.json()
     data["headers"] = {"Authorization": f"Bearer {data['token']}"}
+    if plan != "trial":
+        set_plan(data["org"]["slug"], plan)
     return data
+
+
+def set_plan(slug: str, plan: str, **fields) -> None:
+    from app.db.models import Organization
+    from app.db.session import SessionLocal
+
+    with SessionLocal() as db:
+        org = db.query(Organization).filter(Organization.slug == slug).one()
+        org.plan = plan
+        for k, v in fields.items():
+            setattr(org, k, v)
+        db.commit()
 
 
 @pytest.fixture(scope="session")

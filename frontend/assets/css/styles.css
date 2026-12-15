@@ -1,8 +1,13 @@
-/* AskOwl AI app styles */
-:root { --bg:#f6f7f9; --card:#fff; --ink:#15181d; --muted:#667085; --line:#e4e7ec;
-        --brand:#4f46e5; --brand-ink:#3730a3; --ok:#067647; --okbg:#ecfdf3; --warn:#b54708; --warnbg:#fffaeb; --bad:#b42318; --badbg:#fef3f2; }
+/* AskOwl app styles. Same look as the homepage: evergreen and brass, Figtree text, Schibsted Grotesk headings. */
+@font-face { font-family: "Schibsted Grotesk"; src: url("/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("/assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+:root { --bg:#f5f6f3; --card:#fff; --ink:#17201b; --muted:#5d6862; --line:#e1e6e1;
+        --brand:#143d2e; --brand-ink:#1d5641; --mint:#e5efe9; --brass:#c8902e;
+        --ok:#067647; --okbg:#ecfdf3; --warn:#b54708; --warnbg:#fffaeb; --bad:#b42318; --badbg:#fef3f2;
+        --head:"Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif; }
 * { box-sizing:border-box }
-body { margin:0; font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif; background:var(--bg); color:var(--ink) }
+body { margin:0; font:15px/1.55 "Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased }
+h1, h2, h3, .logo, .kpi .value { font-family:var(--head); letter-spacing:-0.01em }
 .hidden { display:none !important }
 .muted { color:var(--muted) } .small { font-size:13px } .center { text-align:center }
 code { background:#f2f4f7; padding:1px 6px; border-radius:5px; font-size:13px }
@@ -12,7 +17,8 @@ a { color:var(--brand); cursor:pointer }
 
 .logo { display:flex; align-items:center; gap:10px; font-weight:650; font-size:18px }
 .logo.big { font-size:22px; justify-content:center; margin-bottom:6px }
-.dot { width:30px; height:30px; border-radius:8px; background:var(--brand); color:#fff; display:grid; place-items:center; font-size:14px }
+.owl { width:30px; height:30px; flex:none }
+.logo.big .owl { width:36px; height:36px }
 
 /* auth */
 .auth { min-height:100vh; display:grid; place-items:center; padding:20px }
@@ -21,7 +27,7 @@ a { color:var(--brand); cursor:pointer }
 label { display:flex; flex-direction:column; gap:5px; font-size:13px; color:var(--muted); margin-bottom:12px }
 input, textarea, select { border:1px solid var(--line); border-radius:8px; padding:10px 12px; font:inherit; color:var(--ink); background:#fff; width:100% }
 input[type=color] { padding:2px; height:40px; width:80px }
-input:focus, textarea:focus { outline:2px solid #c7d2fe; border-color:var(--brand) }
+input:focus, textarea:focus { outline:2px solid #b9d3c5; border-color:var(--brand) }
 textarea#inv { font-family:ui-monospace,Menlo,monospace; font-size:12.5px; min-height:180px }
 .err { color:var(--bad); font-size:13px; min-height:18px; margin-bottom:8px }
 
@@ -44,7 +50,7 @@ button { font:inherit; cursor:pointer; border-radius:8px }
 .org { margin:16px 6px 12px; font-weight:600; font-size:14px }
 nav { display:flex; flex-direction:column; gap:2px }
 nav a { padding:9px 10px; border-radius:8px; color:var(--ink); text-decoration:none; font-size:14px; display:flex; justify-content:space-between; align-items:center }
-nav a:hover { background:#f6f7f9 } nav a.on { background:#eef2ff; color:var(--brand-ink); font-weight:550 }
+nav a:hover { background:#f6f7f9 } nav a.on { background:var(--mint); color:var(--brand); font-weight:600 }
 .badge { background:var(--warn); color:#fff; border-radius:999px; font-size:11px; padding:1px 7px }
 .side-foot { margin-top:auto; padding:10px 6px; border-top:1px solid var(--line) }
 .content { padding:28px 36px 60px; max-width:1150px; width:100% }
@@ -60,8 +66,8 @@ nav a:hover { background:#f6f7f9 } nav a.on { background:#eef2ff; color:var(--br
 .stack label { max-width:520px }
 .check { flex-direction:row; align-items:center; gap:6px; margin:0; white-space:nowrap } .check input { width:auto }
 
-.drop { display:flex; flex-direction:column; align-items:center; gap:4px; border:2px dashed #c7d2fe; background:#f8f9ff; border-radius:12px; padding:28px; margin-top:16px; cursor:pointer; color:var(--ink) }
-.drop.over { background:#eef2ff } .drop input { display:none }
+.drop { display:flex; flex-direction:column; align-items:center; gap:4px; border:2px dashed #b9d3c5; background:#f7faf8; border-radius:12px; padding:28px; margin-top:16px; cursor:pointer; color:var(--ink) }
+.drop.over { background:var(--mint) } .drop input { display:none }
 
 table { width:100%; border-collapse:collapse; font-size:14px }
 th, td { text-align:left; padding:9px 8px; border-bottom:1px solid var(--line); vertical-align:top }
@@ -69,7 +75,7 @@ th { color:var(--muted); font-weight:550; font-size:12.5px }
 tr:last-child td { border-bottom:0 }
 .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; font-weight:550; white-space:nowrap }
 .tag.ok { background:var(--okbg); color:var(--ok) } .tag.warn { background:var(--warnbg); color:var(--warn) } .tag.bad { background:var(--badbg); color:var(--bad) } .tag.gray { background:#f2f4f7; color:var(--muted) }
-.pill { font-size:12px; background:#eef2ff; color:var(--brand-ink); padding:2px 8px; border-radius:999px; vertical-align:middle; font-weight:550 }
+.pill { font-size:12px; background:var(--mint); color:var(--brand-ink); padding:2px 8px; border-radius:999px; vertical-align:middle; font-weight:550 }
 .bubble { margin-top:14px; padding:14px; border-radius:10px; background:#f9fafb; border:1px solid var(--line); white-space:pre-wrap }
 .reply { color:var(--muted); font-size:13px; margin-top:3px }
 .money { font-variant-numeric:tabular-nums } .savings { font-size:22px; font-weight:650; color:var(--ok) }
@@ -160,7 +166,7 @@ details summary { cursor:pointer; font-weight:550; margin-top:8px }
 @media (prefers-reduced-motion: reduce) { .live span { animation:none } }
 .updates { position:sticky; top:12px; z-index:5; display:flex; gap:10px; align-items:center; justify-content:center; margin:0 auto 14px; width:max-content;
   max-width:100%; background:var(--ink, #101828); color:#fff; padding:8px 16px; border-radius:999px; font-size:14px; box-shadow:0 6px 20px rgba(0,0,0,.15) }
-.updates .link { color:#c7d2fe }
+.updates .link { color:#cfe3d7 }
 .live + .side-foot { margin-top:0 }
 
 /* Live chats */
@@ -183,8 +189,8 @@ details summary { cursor:pointer; font-weight:550; margin-top:8px }
 .bubble { max-width:78%; padding:8px 12px; border-radius:12px; font-size:14px; line-height:1.45; white-space:pre-wrap; word-wrap:break-word }
 .bubble .by { display:block; font-size:11px; color:var(--muted); margin-bottom:2px; font-weight:600 }
 .bubble.visitor { background:#fff; border:1px solid var(--line); align-self:flex-start }
-.bubble.ai { background:#eef2ff; align-self:flex-end }
-.bubble.agent { background:#4f46e5; color:#fff; align-self:flex-end }
+.bubble.ai { background:var(--mint); align-self:flex-end }
+.bubble.agent { background:var(--brand); color:#fff; align-self:flex-end }
 .bubble.agent .by { color:#e0e7ff }
 .sysmsg { align-self:center; font-size:12px; color:var(--muted); text-align:center }
 .reply-box { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); align-items:flex-end }
@@ -223,7 +229,7 @@ details summary { cursor:pointer; font-weight:550; margin-top:8px }
 .call-summary { padding:12px 16px; border-bottom:1px solid var(--line); font-size:14px; background:#fff }
 .call-summary b { display:block; font-size:12px; color:var(--muted); font-weight:600; margin-bottom:2px }
 .bubble.caller { background:#fff; border:1px solid var(--line); align-self:flex-start }
-.bubble.assistant { background:#eef2ff; align-self:flex-end }
+.bubble.assistant { background:var(--mint); align-self:flex-end }
 .bubble .tlink { display:block; font-size:11px; margin-top:4px }
 
 /* Intake questions editor */
@@ -267,3 +273,37 @@ fieldset.radios input { width:auto; margin-top:3px }
 .closed-rows { display:grid; gap:8px }
 .closed-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
 .closed-row input[type="date"] { width:auto } .closed-row input[name="note"] { flex:1 1 180px; width:auto }
+
+/* Plans and billing (v0.26) */
+.plan-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--mint); color:var(--brand); border:1px solid #cfe0d6; border-radius:12px; padding:10px 16px; margin-bottom:16px; font-size:14px; font-weight:550 }
+.plan-bar.warn { background:var(--warnbg); color:var(--warn); border-color:#fedf89 }
+.plan-bar.bad { background:var(--badbg); color:var(--bad); border-color:#fecdca }
+.plan-bar-link { font-weight:650; color:inherit; text-decoration:underline; text-underline-offset:3px }
+.plan-now-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.plan-now-head h2 { font-size:24px; margin:2px 0 0 }
+.plan-now-head .ghost { margin-left:auto }
+#billText { color:var(--muted); margin:10px 0 18px; max-width:60em }
+.meters { display:grid; grid-template-columns:repeat(3, 1fr); gap:18px }
+.meter-top { display:flex; justify-content:space-between; gap:10px; font-size:13px; color:var(--muted); margin-bottom:6px }
+.meter-top b { color:var(--ink); font-variant-numeric:tabular-nums }
+.bar { height:8px; background:#edf0ec; border-radius:999px; overflow:hidden }
+.bar i { display:block; height:100%; width:0; background:var(--brand); border-radius:999px; transition:width .4s }
+.bar i.full { background:var(--warn) }
+.notice { background:var(--warnbg); color:var(--warn); border-radius:10px; padding:10px 14px; font-size:14px; margin-top:16px }
+.bill-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin:28px 0 12px }
+.bill-head h2 { font-size:20px; margin:0 }
+.bill-head .seg { max-width:340px }
+.bill-plans { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:12px }
+.bplan { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; display:flex; flex-direction:column; position:relative }
+.bplan.popular { border:2px solid var(--brand); padding:19px }
+.bplan.current { background:#fbfcfa }
+.bplan .flag { position:absolute; top:-11px; left:18px; background:var(--brass); color:#fff; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:999px }
+.bplan h3 { margin:0; font-size:18px } .bplan .for { color:var(--muted); font-size:13.5px; margin:4px 0 14px }
+.bplan .amt { font:720 36px/1 var(--head); letter-spacing:-0.03em } .bplan .per { color:var(--muted); font-size:13px }
+.bplan ul { list-style:none; padding:0; margin:14px 0 18px; display:grid; gap:7px; font-size:14px; flex:1; align-content:start }
+.bplan li::before { content:"✓"; color:var(--brand); font-weight:700; margin-right:8px }
+.bplan button { width:100%; justify-content:center; text-align:center }
+.locked { background:var(--card); border:1px solid var(--line); border-left:4px solid var(--brass); border-radius:12px; padding:18px 20px; margin:12px 0 }
+.locked h2 { font-size:17px; margin-bottom:4px }
+.locked p { color:var(--muted); margin:0 0 12px }
+@media (max-width: 900px) { .meters, .bill-plans { grid-template-columns:1fr } }

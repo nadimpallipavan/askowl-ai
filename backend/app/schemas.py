@@ -209,6 +209,11 @@ class PushUnsubscribeIn(BaseModel):
     id: int | None = None
 
 
+class CheckoutIn(BaseModel):
+    plan: Literal["starter", "growth", "pro"]
+    interval: Literal["month", "year"] = "month"
+
+
 class ClosedDayIn(BaseModel):
     from_: str = Field(..., alias="from", max_length=10)
     to: str = Field("", max_length=10)

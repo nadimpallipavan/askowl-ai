@@ -30,4 +30,6 @@ def info():
         "demo_business": config.DEMO_BUSINESS,
         "contact_email": config.CONTACT_EMAIL,
         "translation": translate.status()["engine"],
+        "billing": bool(config.STRIPE_SECRET_KEY),
+        "trial_days": config.TRIAL_DAYS,
     }

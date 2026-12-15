@@ -132,7 +132,7 @@ function showAuth() {
 const loaders = {};
 let current = "overview";
 
-const ADMIN_VIEWS = new Set(["research", "install", "connections", "invoices", "team", "settings"]);  // appointments: everyone
+const ADMIN_VIEWS = new Set(["research", "install", "connections", "invoices", "team", "settings", "billing"]);  // appointments: everyone
 const isAgent = () => session.get()?.user?.role === "agent";
 
 function go(view) {
@@ -168,8 +168,10 @@ async function startApp() {
   // Roles can change while someone is logged in, so ask the server who we are.
   try { const me = await api("/api/auth/me"); s = {...s, ...me}; session.set(s); } catch (ex) { if (ex.status === 401) return; }
   applyRole(s);
-  const start = location.hash.slice(1);
+  const [start, query = ""] = location.hash.slice(1).split("?");
   go(loaders[start] ? start : "overview");
+  if (query.includes("checkout=done")) checkoutDone();
+  refreshPlan();
   refreshBadge();
   startLive();
 }
@@ -1883,10 +1885,118 @@ $("resetForm").onsubmit = submitReset;
 $("resetToLogin").onclick = () => { try { history.replaceState(null, "", "#"); } catch {} showAuth(); };
 $("joinToLogin").onclick = () => { try { history.replaceState(null, "", "#"); } catch {} showAuth(); };
 
+// ---------------- Plans and billing ----------------
+const STATUS_TAG = {trial: ["ok", "Free trial"], trial_ended: ["bad", "Trial ended"], active: ["ok", "Active"],
+  past_due: ["warn", "Payment failed"], canceled: ["bad", "Cancelled"], early_access: ["ok", "Early access"]};
+let billPeriod = "month", billing = null;
+const longDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"}) : "";
+
+function planText(b) {
+  const days = b.days_left === 1 ? "1 day" : `${b.days_left} days`;
+  if (b.status === "trial") return `Your free trial has ${days} left, with everything in Growth and ${b.limits.minutes} phone minutes. Choose a plan any time; billing starts when the trial ends on ${longDate(b.trial_ends_at)}.`;
+  if (b.status === "trial_ended") return b.answering ? "Your free trial has ended. Choose a plan to keep going." : "Your free trial has ended, so your assistant isn't answering customers right now. Choose a plan and it starts again straight away; everything you set up is still here.";
+  if (b.status === "past_due") return "Your last payment didn't go through. Update your card in Manage billing to keep your assistant answering.";
+  if (b.status === "canceled") return b.answering ? `Your plan is cancelled and keeps working until ${longDate(b.period_end)}.` : "Your plan has ended, so your assistant isn't answering customers. Choose a plan to start again.";
+  if (b.status === "early_access") return "You joined during early access, so you have every feature with no limits. Thank you for being early.";
+  return `Renews ${b.interval === "year" ? "yearly" : "monthly"}${b.period_end ? " on " + longDate(b.period_end) : ""}. Change plan or cancel any time.`;
+}
+
+async function refreshPlan() {
+  try { billing = await api("/api/billing"); } catch { return; }
+  const b = billing, bar = $("planBar");
+  let text = "", kind = "";
+  if (b.status === "trial") text = `Free trial: ${b.days_left === 1 ? "1 day" : b.days_left + " days"} left.`;
+  if (b.status === "trial_ended") { text = b.answering ? "Your free trial has ended." : "Your free trial has ended and your assistant is paused."; kind = "bad"; }
+  if (b.status === "past_due") { text = "Your last payment failed. Update your card to keep answering."; kind = "warn"; }
+  if (b.status === "canceled" && !b.answering) { text = "Your plan has ended and your assistant is paused."; kind = "bad"; }
+  $("planBarText").textContent = text;
+  $("planBarLink").textContent = b.status === "past_due" ? "Update card" : "Choose a plan";
+  bar.className = "plan-bar" + (kind ? " " + kind : "") + (text ? "" : " hidden");
+}
+$("planBarLink").onclick = () => go("billing");
+
+function meter(id, used, limit) {
+  $(id).textContent = limit ? `${used} of ${limit}` : `${used}, no limit`;
+  const fill = $(id + "Bar");
+  if (fill) { const pct = limit ? Math.min(100, Math.round(used / limit * 100)) : 0; fill.style.width = pct + "%"; fill.classList.toggle("full", pct >= 90); }
+}
+
+function drawBilling(b) {
+  const tag = STATUS_TAG[b.status] || ["gray", b.status];
+  $("billPlan").textContent = b.plan_name;
+  $("billStatus").className = "tag " + tag[0]; $("billStatus").textContent = tag[1];
+  $("billText").textContent = planText(b);
+  meter("mMinutes", b.usage.minutes, b.usage.minutes_limit);
+  meter("mSeats", b.usage.seats, b.limits.seats);
+  $("mPages").textContent = `Up to ${b.limits.pages}`;
+  $("billManage").classList.toggle("hidden", !(b.has_customer && b.can_manage && b.billing_on));
+  $("billOff").classList.toggle("hidden", b.billing_on);
+  const paid = ["active", "past_due"].includes(b.status);
+  $("billPlans").innerHTML = b.plans.map(p => {
+    const isCurrent = paid && p.id === b.plan && (b.interval || "month") === billPeriod;
+    const price = billPeriod === "year" ? p.yearly : p.monthly;
+    const label = isCurrent ? "Your plan" : paid ? `Switch to ${p.name}` : `Choose ${p.name}`;
+    return `<div class="bplan ${p.popular ? "popular" : ""} ${isCurrent ? "current" : ""}">
+      ${p.popular ? '<span class="flag">Most popular</span>' : ""}
+      <h3>${esc(p.name)}</h3><p class="for">${esc(p.blurb)}</p>
+      <div><span class="amt">$${price}</span> <span class="per">${billPeriod === "year" ? "a year" : "a month"}</span></div>
+      <ul>${p.points.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <button class="${p.popular ? "primary" : "ghost"}" data-choose="${p.id}" ${isCurrent || !b.can_manage || !b.billing_on ? "disabled" : ""}>${label}</button>
+    </div>`;
+  }).join("");
+}
+
+loaders.billing = async () => { billing = await api("/api/billing"); drawBilling(billing); };
+document.querySelectorAll("#billPeriod button").forEach(btn => btn.onclick = () => {
+  billPeriod = btn.dataset.period;
+  document.querySelectorAll("#billPeriod button").forEach(x => x.classList.toggle("on", x === btn));
+  if (billing) drawBilling(billing);
+});
+$("billPlans").addEventListener("click", async e => {
+  const b = e.target.closest("[data-choose]"); if (!b) return;
+  const name = b.textContent;
+  b.disabled = true; b.textContent = "Opening secure checkout…";
+  try {
+    const r = await api("/api/billing/checkout", {method: "POST", json: {plan: b.dataset.choose, interval: billPeriod}});
+    if (r.url) { location.href = r.url; return; }
+    toast("Plan changed"); await loaders.billing(); refreshPlan();
+  } catch (ex) { toast(ex.message); b.disabled = false; b.textContent = name; }
+});
+$("billManage").onclick = async () => {
+  try { const r = await api("/api/billing/portal", {method: "POST"}); location.href = r.url; }
+  catch (ex) { toast(ex.message); }
+};
+async function checkoutDone() {
+  try { history.replaceState(null, "", "#billing"); } catch {}
+  toast("Thank you! Your plan is being set up.");
+  for (let i = 0; i < 6; i++) {  // Stripe tells the server within a few seconds
+    await new Promise(r => setTimeout(r, 2000));
+    await refreshPlan();
+    if (billing && ["active", "past_due"].includes(billing.status)) { if (current === "billing") drawBilling(billing); toast(`You're on ${billing.plan_name}.`); return; }
+  }
+}
+
+// A feature the plan doesn't include: say so on the screen, with a way to upgrade.
+function showLocked(view, message) {
+  const el = document.querySelector(`.view[data-view="${view}"]`);
+  if (!el || el.querySelector(".locked")) return;
+  const box = document.createElement("div");
+  box.className = "locked";
+  box.innerHTML = `<h2>Not included in your plan</h2><p>${esc(message)}</p><button class="primary">See plans</button>`;
+  box.querySelector("button").onclick = () => go("billing");
+  const h1 = el.querySelector("h1");
+  if (h1) h1.after(box); else el.prepend(box);
+}
+
 // Catch-all so a failed screen load shows a message instead of failing silently.
 for (const k of Object.keys(loaders)) {
   const fn = loaders[k];
-  loaders[k] = () => fn().catch(ex => { if (ex.status !== 401) toast(ex.message); });
+  loaders[k] = () => fn().then(() => {
+    document.querySelector(`.view[data-view="${k}"] .locked`)?.remove();  // the plan includes it now
+  }).catch(ex => {
+    if (ex.status === 402) return showLocked(k, ex.message);
+    if (ex.status !== 401) toast(ex.message);
+  });
 }
 
 function route() {

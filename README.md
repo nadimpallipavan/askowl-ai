@@ -7,6 +7,7 @@ A business signs up, uploads its FAQs, price lists and policies, and gets:
 - **team logins** with roles (owner, admin, agent), emailed invites, "forgot password" by email and login attempt limits,
 - **handoffs the team can act on**: visitor contact details, email alerts, assign, notes and history,
 - a **phone line** answered by AI (Telnyx or Twilio), with monthly minute limits and a minutes counter,
+- **plans and billing**: a 14-day free trial (no card), Starter, Growth and Pro monthly or yearly through Stripe Checkout, plan limits (phone minutes, team members, website pages, features), a billing page and Stripe's portal for cards, invoices and cancelling,
 - **office hours**: closed-now notices in chat and on calls, holidays, an after-hours number for urgent calls, live answers to "are you open now?", and after-hours tickets tagged,
 - **spam call protection**: block and allow lists, a "press 1" check for hidden, unverified (STIR/SHAKEN) or repeat callers, and robocall scripts ended automatically,
 - **English and Spanish** in the chat and on the phone ("para español, oprima dos"): free on-server translation (OPUS-MT, ONNX), with every number checked after translating,
@@ -79,6 +80,7 @@ askowl-ai/
 | Accuracy tests | `GET/POST /api/eval/cases`, `POST /api/eval/run`, `GET /api/eval/latest` |
 | Spam calls | `GET /api/spam`, `PUT /api/spam/settings`, `POST/DELETE /api/spam/numbers`, `POST /api/spam/calls/{id}/block` / `not-spam`; phone `POST /voice/{slug}/screen` |
 | Office hours | `GET/PUT /api/settings/hours` |
+| Plans and billing | `GET /api/plans` (public), `GET /api/billing`, `POST /api/billing/checkout`, `POST /api/billing/portal`, `POST /api/billing/webhook` (Stripe) |
 | Settings | `GET/PATCH /api/settings`, `GET/PUT /api/settings/intake`, `GET/PUT /api/settings/languages` |
 | Contracts | `GET/POST /api/contracts`, `PUT/DELETE /api/contracts/{id}`, `POST /api/contracts/sample` |
 | Invoice audits | `POST /api/invoice/check`, `POST /api/invoice/upload`, `GET /api/invoice/audits`, `GET/PATCH /api/invoice/audits/{id}` |

@@ -67,6 +67,15 @@ class Organization(Base):
     office_closed: Mapped[str] = mapped_column(Text, default="[]")  # [{"from", "to", "note"}] holidays
     office_message: Mapped[str] = mapped_column(Text, default="")  # the business's own "we're closed" text
     office_after_hours_number: Mapped[str] = mapped_column(String(40), default="")  # urgent calls when closed
+    # Plan and billing (see services/plans.py and billing.py)
+    # trial | starter | growth | pro | early_access (businesses from before plans existed)
+    plan: Mapped[str] = mapped_column(String(20), default="early_access")
+    trial_ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    billing_interval: Mapped[str] = mapped_column(String(10), default="")  # month | year
+    subscription_status: Mapped[str] = mapped_column(String(20), default="")  # active | past_due | canceled | ""
+    current_period_end: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+    stripe_customer_id: Mapped[str] = mapped_column(String(64), default="")
+    stripe_subscription_id: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     users: Mapped[list["User"]] = relationship(back_populates="org", cascade="all, delete-orphan")

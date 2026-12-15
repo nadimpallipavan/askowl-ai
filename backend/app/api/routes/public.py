@@ -11,7 +11,7 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn
-from app.services import booking, chats, i18n, intake, language, office, rag, tickets
+from app.services import booking, chats, i18n, intake, language, office, plans, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -22,6 +22,9 @@ poll_limit = Limiter(150, 60)  # the open chat checks for team replies every few
 def _rate_limit(request: Request) -> None:
     if not widget_limit.allow(client_ip(request)):
         raise HTTPException(429, "Too many questions. Please wait a minute.")
+
+
+PAUSED = "This chat assistant isn't available right now. Please contact the business directly."
 
 
 def languages(org: Organization) -> list[str]:
@@ -67,6 +70,7 @@ def widget_config(slug: str, lang: str | None = None, db: Session = Depends(get_
         "booking": booking.is_open(db, org),
         "intake": [intake.localized(q, lang) for q in intake.questions(org, "web")],
         "office": {"open": not office.is_closed(org), "message": office.closed_message(org, lang)},
+        "paused": not plans.answering(org),
     }
 
 
@@ -131,6 +135,8 @@ def book_online(slug: str, body: BookIn, request: Request, db: Session = Depends
 def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depends(get_db)):
     _rate_limit(request)
     org = _org(db, slug)
+    if not plans.answering(org):  # trial ended or plan cancelled: the chat says so instead of answering
+        raise HTTPException(403, PAUSED)
     chat = chats.for_visitor(db, org, body.chat_id, request.headers.get("x-chat-key", ""))
     out: dict = {}
     allowed = languages(org)

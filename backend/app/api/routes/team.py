@@ -9,7 +9,7 @@ from app.core import config
 from app.db.models import Organization
 from app.db.session import get_db
 from app.schemas import AcceptInviteIn, GoogleJoin, InviteIn, RoleIn
-from app.services import email, google_auth, team
+from app.services import email, google_auth, plans, team
 
 router = APIRouter(tags=["team"])
 
@@ -32,6 +32,7 @@ def list_team(cur: Current = Depends(admin), db: Session = Depends(get_db)):
 
 @router.post("/api/team/invites", status_code=201)
 def invite(body: InviteIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    plans.check_seat(db, cur.org)  # Starter includes 3 team members
     try:
         inv, token = team.create_invite(db, cur.user, body.email, body.role)
     except team.TeamError as e:

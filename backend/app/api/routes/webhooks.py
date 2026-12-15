@@ -9,9 +9,9 @@ from app.core import config
 from app.db.models import Webhook
 from app.db.session import get_db
 from app.schemas import WebhookIn, WebhookUpdate
-from app.services import webhooks
+from app.services import plans, webhooks
 
-router = APIRouter(tags=["webhooks"])
+router = APIRouter(tags=["webhooks"], dependencies=[Depends(plans.require("connections"))])
 
 
 def _hook(db: Session, cur: Current, hook_id: int) -> Webhook:

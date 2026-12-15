@@ -24,6 +24,9 @@ Yes. The business lists its services, such as a 60-minute cleaning, and its open
 ## Can AskOwl answer the phone?
 Yes. You connect a phone number from Telnyx or Twilio. Callers speak their question and hear the answer, and they can be transferred to your staff. You choose the most minutes per month and the longest call, so the bill never surprises you.
 
+## Is there a free trial?
+Yes. Every new business gets 14 days free with everything in Growth and 30 phone minutes, and no card is needed. Choose a plan any time during the trial; billing starts when the trial ends. If you don't choose one, the assistant pauses when the trial ends and everything you set up is kept. Plans are Starter at $19 a month, Growth at $49 and Pro at $99, or pay yearly and get 2 months free ($190, $490 and $990 a year). Change plan or cancel any time from Billing in your dashboard.
+
 ## What happens outside office hours?
 The assistant keeps answering questions day and night. Turn on office hours in Settings and add your weekly hours and any holidays. Outside those hours, callers and website visitors are told you're closed and when you'll be back, questions for a person say when your team will reply, and "Are you open now?" gets a live answer. You can add an on-call number for urgent calls after hours; without one, the caller is told when your team will call back. Questions that came in while you were closed are tagged "After hours" in Tickets.
 
