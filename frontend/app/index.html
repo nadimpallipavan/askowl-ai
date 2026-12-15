@@ -8,18 +8,36 @@
   <meta name="robots" content="noindex">
   <link rel="manifest" href="/app/manifest.json">
   <meta name="theme-color" content="#143d2e">
-  <link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png">
+  <link rel="icon" href="/assets/owl.svg?v=0.32.0" type="image/svg+xml">
+  <link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png?v=0.32.0">
   <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.27.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.32.0">
 </head>
 <body>
 
 <!-- ============ Sign in / sign up ============ -->
 <section id="auth" class="auth hidden">
+  <aside class="auth-side" aria-hidden="true">
+    <a class="auth-brand" href="/"><img class="owl" src="/assets/owl.svg" alt=""><span>AskOwl</span></a>
+    <div class="auth-pitch">
+      <h2>Your front desk, answering while you work.</h2>
+      <ul>
+        <li>Answers calls and website chat from your own information</li>
+        <li>Books appointments straight into your calendar</li>
+        <li>Hands anything it isn't sure about to your team</li>
+      </ul>
+      <div class="auth-sample">
+        <div class="s-q">Do you take Delta Dental?</div>
+        <div class="s-a">Yes, we accept Delta Dental, Cigna, Aetna and MetLife PPO plans.</div>
+        <div class="s-src">Answer from your insurance page</div>
+      </div>
+    </div>
+    <p class="auth-foot">14 days free · no card needed</p>
+  </aside>
   <div class="auth-card">
     <div class="logo big"><img class="owl" src="/assets/owl.svg" alt=""><span class="brand">AskOwl</span></div>
     <p class="muted center">Your AI receptionist, trained on your own documents.</p>
@@ -99,6 +117,7 @@
 </section>
 
 <!-- ============ App ============ -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true"><symbol id="i-overview" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></symbol><symbol id="i-chats" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" /></symbol><symbol id="i-calls" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></symbol><symbol id="i-tickets" viewBox="0 0 24 24"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" /> <path d="M13 5v2" /> <path d="M13 17v2" /> <path d="M13 11v2" /></symbol><symbol id="i-appointments" viewBox="0 0 24 24"><path d="M8 2v4" /> <path d="M16 2v4" /> <rect width="18" height="18" x="3" y="4" rx="2" /> <path d="M3 10h18" /> <path d="M8 14h.01" /> <path d="M12 14h.01" /> <path d="M16 14h.01" /> <path d="M8 18h.01" /> <path d="M12 18h.01" /> <path d="M16 18h.01" /></symbol><symbol id="i-knowledge" viewBox="0 0 24 24"><path d="M12 7v14" /> <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></symbol><symbol id="i-playground" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /> <path d="M20 3v4" /> <path d="M22 5h-4" /> <path d="M4 17v2" /> <path d="M5 18H3" /></symbol><symbol id="i-evals" viewBox="0 0 24 24"><path d="M21.801 10A10 10 0 1 1 17 3.335" /> <path d="m9 11 3 3L22 4" /></symbol><symbol id="i-insights" viewBox="0 0 24 24"><line x1="18" x2="18" y1="20" y2="10" /> <line x1="12" x2="12" y1="20" y2="4" /> <line x1="6" x2="6" y1="20" y2="14" /></symbol><symbol id="i-research" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /></symbol><symbol id="i-invoices" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" /> <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" /> <path d="M12 17.5v-11" /></symbol><symbol id="i-install" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /></symbol><symbol id="i-connections" viewBox="0 0 24 24"><path d="M12 22v-5" /> <path d="M9 8V2" /> <path d="M15 8V2" /> <path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" /></symbol><symbol id="i-developers" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4" /> <path d="m6 8-4 4 4 4" /> <path d="m14.5 4-5 16" /></symbol><symbol id="i-team" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" /></symbol><symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /> <circle cx="12" cy="12" r="3" /></symbol><symbol id="i-billing" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2" /> <line x1="2" x2="22" y1="10" y2="10" /></symbol><symbol id="i-account" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5" /> <path d="M20 21a8 8 0 0 0-16 0" /></symbol><symbol id="i-hq" viewBox="0 0 24 24"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" /> <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" /> <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" /> <path d="M10 6h4" /> <path d="M10 10h4" /> <path d="M10 14h4" /> <path d="M10 18h4" /></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18" /> <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" /> <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" /> <line x1="10" x2="10" y1="11" y2="17" /> <line x1="14" x2="14" y1="11" y2="17" /></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14" /> <path d="m12 5 7 7-7 7" /></symbol></svg>
 <section id="app" class="hidden">
   <header class="mobile-bar">
     <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="sideNav"><span></span><span></span><span></span></button>
@@ -108,34 +127,35 @@
   <div class="scrim" id="scrim" hidden></div>
   <aside class="side" id="sideNav">
     <div class="logo"><img class="owl" src="/assets/owl.svg" alt=""><span class="brand">AskOwl</span></div>
-    <div class="org" id="orgName"></div>
+    <div class="org"><span class="org-mark" id="orgMark" aria-hidden="true"></span><span class="org-text"><b id="orgName"></b><span id="orgPlan"></span></span></div>
     <nav id="nav">
-      <a data-view="overview" class="on">Overview</a>
+      <a data-view="overview" class="on"><svg class="ico" aria-hidden="true"><use href="#i-overview"/></svg><span class="lbl">Overview</span></a>
       <div class="nav-group">Customers</div>
-      <a data-view="chats">Live chats <span class="badge hidden" id="chatBadge"></span></a>
-      <a data-view="calls">Calls</a>
-      <a data-view="tickets">Tickets <span class="badge hidden" id="openBadge"></span></a>
-      <a data-view="appointments">Appointments</a>
+      <a data-view="chats"><svg class="ico" aria-hidden="true"><use href="#i-chats"/></svg><span class="lbl">Live chats</span><span class="badge hidden" id="chatBadge"></span></a>
+      <a data-view="calls"><svg class="ico" aria-hidden="true"><use href="#i-calls"/></svg><span class="lbl">Calls</span></a>
+      <a data-view="tickets"><svg class="ico" aria-hidden="true"><use href="#i-tickets"/></svg><span class="lbl">Tickets</span><span class="badge hidden" id="openBadge"></span></a>
+      <a data-view="appointments"><svg class="ico" aria-hidden="true"><use href="#i-appointments"/></svg><span class="lbl">Appointments</span></a>
       <div class="nav-group">Your assistant</div>
-      <a data-view="knowledge">Knowledge base</a>
-      <a data-view="playground">Try it</a>
-      <a data-view="evals">Accuracy tests</a>
-      <a data-view="insights">Insights <span class="badge hidden" id="gapBadge"></span></a>
+      <a data-view="knowledge"><svg class="ico" aria-hidden="true"><use href="#i-knowledge"/></svg><span class="lbl">Knowledge base</span></a>
+      <a data-view="playground"><svg class="ico" aria-hidden="true"><use href="#i-playground"/></svg><span class="lbl">Try it</span></a>
+      <a data-view="evals"><svg class="ico" aria-hidden="true"><use href="#i-evals"/></svg><span class="lbl">Accuracy tests</span></a>
+      <a data-view="insights"><svg class="ico" aria-hidden="true"><use href="#i-insights"/></svg><span class="lbl">Insights</span><span class="badge hidden" id="gapBadge"></span></a>
       <div class="nav-group admin-only">Tools</div>
-      <a data-view="research" class="admin-only">Research</a>
-      <a data-view="invoices" class="admin-only">Invoice audit</a>
+      <a data-view="research" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-research"/></svg><span class="lbl">Research</span></a>
+      <a data-view="invoices" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-invoices"/></svg><span class="lbl">Invoice audit</span></a>
       <div class="nav-group admin-only">Set up</div>
-      <a data-view="install" class="admin-only">Website &amp; phone</a>
-      <a data-view="connections" class="admin-only">Connections</a>
-      <a data-view="developers" class="admin-only">Developers</a>
-      <a data-view="team" class="admin-only">Team</a>
-      <a data-view="settings" class="admin-only">Settings</a>
+      <a data-view="install" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-install"/></svg><span class="lbl">Website &amp; phone</span></a>
+      <a data-view="connections" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-connections"/></svg><span class="lbl">Connections</span></a>
+      <a data-view="developers" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-developers"/></svg><span class="lbl">Developers</span></a>
+      <a data-view="team" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-team"/></svg><span class="lbl">Team</span></a>
+      <a data-view="settings" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg><span class="lbl">Settings</span></a>
       <div class="nav-group">Account</div>
-      <a data-view="billing" class="admin-only">Billing</a>
-      <a data-view="account">My account</a>
+      <a data-view="billing" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-billing"/></svg><span class="lbl">Billing</span></a>
+      <a data-view="account"><svg class="ico" aria-hidden="true"><use href="#i-account"/></svg><span class="lbl">My account</span></a>
       <div class="nav-group hq-only">AskOwl HQ</div>
-      <a data-view="hq" class="hq-only">All businesses</a>
+      <a data-view="hq" class="hq-only"><svg class="ico" aria-hidden="true"><use href="#i-hq"/></svg><span class="lbl">All businesses</span></a>
     </nav>
+    <div class="plan-card hidden" id="planCard"><span id="planCardText"></span><a class="admin-only" data-go="billing">Choose a plan</a></div>
     <div class="live" id="liveDot" title="New handoffs and bookings appear here automatically"><span></span>Live</div>
     <div class="side-foot">
       <div class="muted small" id="userEmail"></div>
@@ -149,14 +169,19 @@
     <div class="updates hidden" id="updatesBar" role="status"><span id="updatesText">New updates</span> <button class="link" id="updatesShow">Show them</button></div>
     <!-- Overview -->
     <div class="view" data-view="overview">
-      <h1>Overview</h1>
+      <header class="page-head"><div><h1>Overview</h1><p class="lede">How your assistant is doing, and what needs you.</p></div></header>
       <div class="kpis">
         <div class="kpi"><div class="label">Conversations</div><div class="value" id="k-total">–</div><div class="sub">all channels</div></div>
         <div class="kpi"><div class="label">Solved by AI</div><div class="value" id="k-res">–</div><div class="sub" id="k-res-sub">&nbsp;</div></div>
         <div class="kpi"><div class="label">Waiting for your team</div><div class="value" id="k-open">–</div><div class="sub">handed off</div></div>
         <div class="kpi"><div class="label">Test accuracy</div><div class="value" id="k-acc">–</div><div class="sub" id="k-acc-sub">run tests to score</div></div>
-        <div class="kpi"><div class="label">Est. cost per call</div><div class="value" id="k-cost">–</div><div class="sub" id="k-cost-sub">&nbsp;</div></div>
+        <div class="kpi"><div class="label">Est. cost per call</div><div class="value" id="k-cost">–</div><div class="sub" id="k-cost-sub">after you run tests</div></div>
       </div>
+      <div class="overview-grid">
+        <div class="card" id="activityCard">
+          <div class="card-head"><h2>Latest conversations</h2><a class="more" data-go="tickets">All tickets</a></div>
+          <ul class="activity" id="activity"></ul>
+        </div>
       <div class="card" id="checklist">
         <h2>Get live in 4 steps</h2>
         <ol class="steps">
@@ -166,13 +191,13 @@
           <li id="st-live">Paste the chat widget on your website or connect your phone line in <a data-go="install">Website &amp; phone</a></li>
         </ol>
       </div>
+      </div>
     </div>
 
 
     <!-- Insights -->
     <div class="view hidden" data-view="insights">
-      <div class="title-row"><h1>Insights</h1>
-        <div class="seg left" id="rangeSeg"><button data-days="7">7 days</button><button data-days="30" class="on">30 days</button><button data-days="90">90 days</button></div></div>
+      <header class="page-head"><div><h1>Insights</h1><p class="lede">What customers ask, how much the assistant solved, and what it couldn't answer yet.</p></div><div class="head-actions"><div class="seg left" id="rangeSeg"><button data-days="7">7 days</button><button data-days="30" class="on">30 days</button><button data-days="90">90 days</button></div></div></header>
       <div class="kpis four">
         <div class="kpi"><div class="label">Conversations</div><div class="value" id="i-total">–</div><div class="sub" id="i-channels">&nbsp;</div></div>
         <div class="kpi"><div class="label">Solved by AI</div><div class="value" id="i-res">–</div><div class="sub" id="i-res-sub">&nbsp;</div></div>
@@ -192,8 +217,7 @@
 
     <!-- Research -->
     <div class="view hidden" data-view="research">
-      <h1>Research</h1>
-      <p class="muted">Ask a business question. AskOwl reads the pages and writes a short report with sources. Save useful reports to your knowledge base so the assistant can use them.</p>
+      <header class="page-head"><div><h1>Research</h1><p class="lede">Ask a business question. AskOwl reads the web and writes a short report with sources, which you can save to your knowledge base.</p></div></header>
       <div class="card">
         <form id="researchForm" class="stack" novalidate>
           <label>Question<input name="question" maxlength="500" placeholder="e.g. What do the main CDN providers charge per GB in North America?"></label>
@@ -213,8 +237,7 @@
 
     <!-- Knowledge base -->
     <div class="view hidden" data-view="knowledge">
-      <h1>Knowledge base</h1>
-      <p class="muted">The assistant answers only from these files. Update them any time; changes apply instantly.</p>
+      <header class="page-head"><div><h1>Knowledge base</h1><p class="lede">Everything your assistant knows. It answers only from these pages and files, and changes apply straight away.</p></div></header>
       <div class="card admin-only" id="siteCard">
         <h2>Import from your website</h2>
         <p class="muted small">AskOwl reads the pages of your own website (menus and footers left out) and adds them here.
@@ -238,8 +261,7 @@
 
     <!-- Playground -->
     <div class="view hidden" data-view="playground">
-      <h1>Try it</h1>
-      <p class="muted">Ask what your customers ask. This uses the same brain as your website chat and phone line.</p>
+      <header class="page-head"><div><h1>Try it</h1><p class="lede">Ask what your customers ask. You get the same answer as your website chat and phone line.</p></div></header>
       <div class="card">
         <form id="askForm" class="row"><input id="q" placeholder="e.g. What are your opening hours?" maxlength="2000"><button class="primary">Ask</button></form>
         <div id="answer"></div>
@@ -248,8 +270,7 @@
 
     <!-- Live chats -->
     <div class="view hidden" data-view="chats">
-      <h1>Live chats</h1>
-      <p class="muted">Conversations on your website chat from the last two days. AskOwl answers on its own; join any chat to reply yourself, and it stays quiet until you hand it back.</p>
+      <header class="page-head"><div><h1>Live chats</h1><p class="lede">Website chats from the last two days. AskOwl answers on its own; join any chat to reply yourself.</p></div></header>
       <div class="inbox">
         <div class="card chat-list" id="chatList"></div>
         <div class="card chat-pane" id="chatPane">
@@ -272,8 +293,7 @@
 
     <!-- Calls -->
     <div class="view hidden" data-view="calls">
-      <h1>Calls</h1>
-      <p class="muted">Every call to your phone line from the last 30 days, with a summary and the full transcript.</p>
+      <header class="page-head"><div><h1>Calls</h1><p class="lede">Every call from the last 30 days, with a summary and the full transcript.</p></div></header>
       <div class="seg left" id="callFilter">
         <button data-f="real" class="on">Calls</button>
         <button data-f="spam">Spam blocked <span id="spamCount"></span></button>
@@ -296,7 +316,7 @@
 
     <!-- Tickets -->
     <div class="view hidden" data-view="tickets">
-      <h1>Tickets</h1>
+      <header class="page-head"><div><h1>Tickets</h1><p class="lede">Questions handed to your team, and everything the assistant answered.</p></div></header>
       <div class="seg left" id="ticketFilter">
         <button data-status="handoff" class="on">Needs your team</button>
         <button data-status="">All</button>
@@ -311,8 +331,7 @@
 
     <!-- Appointments -->
     <div class="view hidden" data-view="appointments">
-      <h1>Appointments</h1>
-      <p class="muted" id="bookingState"></p>
+      <header class="page-head"><div><h1>Appointments</h1><p class="lede" id="bookingState"></p></div></header>
       <div class="seg left" id="apptFilter">
         <button data-scope="upcoming" class="on">Upcoming</button>
         <button data-scope="past">Past</button>
@@ -341,8 +360,7 @@
 
     <!-- Evals -->
     <div class="view hidden" data-view="evals">
-      <div class="title-row"><h1>Accuracy tests</h1><button class="primary admin-only" id="runEval">Run all tests</button></div>
-      <p class="muted">Write real questions with words the right answer must contain. Add a few off-topic ones that should go to your team.</p>
+      <header class="page-head"><div><h1>Accuracy tests</h1><p class="lede">Real questions with the words a right answer must contain. Run them after you change your documents.</p></div><div class="head-actions"><button class="primary admin-only" id="runEval">Run all tests</button></div></header>
       <div class="card">
         <form id="caseForm" class="row wrap admin-only">
           <input name="question" placeholder="Question, e.g. How much is a cleaning?" required style="flex:2">
@@ -358,8 +376,7 @@
 
     <!-- AskOwl HQ (server owner only) -->
     <div class="view hidden" data-view="hq">
-      <div class="title-row"><h1>AskOwl HQ</h1><span class="muted small" id="hqMode"></span></div>
-      <p class="muted">Every business on this server. Plans, sign-ups and usage only: customers' conversations stay private to each business.</p>
+      <header class="page-head"><div><h1>AskOwl HQ</h1><p class="lede">Every business on this server: plans, sign-ups and usage. Customers' conversations stay private to each business.</p></div><div class="head-actions"><span class="muted small" id="hqMode"></span></div></header>
       <div class="kpis hq-kpis">
         <div class="kpi"><div class="label">Businesses</div><div class="value" id="hq-total">–</div><div class="sub" id="hq-new"></div></div>
         <div class="kpi"><div class="label">Paying</div><div class="value" id="hq-paying">–</div><div class="sub" id="hq-conv"></div></div>
@@ -383,7 +400,7 @@
     </div>
     <!-- Install -->
     <div class="view hidden" data-view="install">
-      <h1>Website &amp; phone</h1>
+      <header class="page-head"><div><h1>Website &amp; phone</h1><p class="lede">Put the chat on your website and connect your phone line.</p></div></header>
       <div class="card">
         <h2>Chat widget for your website</h2>
         <p class="muted">Paste this line before <code>&lt;/body&gt;</code> on every page of your site.</p>
@@ -457,7 +474,7 @@
 
     <!-- Connections (webhooks) -->
     <div class="view hidden" data-view="connections">
-      <h1>Connections</h1>
+      <header class="page-head"><div><h1>Connections</h1><p class="lede">Send handoffs, bookings and calls to Slack, Zapier, Make or your own system.</p></div></header>
       <div class="card">
         <h2>Send handoffs and bookings to your other tools</h2>
         <p class="muted">When something happens, AskOwl sends it straight away to an address you add here.
@@ -496,7 +513,7 @@
 
     <!-- Team -->
     <div class="view hidden" data-view="team">
-      <h1>Team</h1>
+      <header class="page-head"><div><h1>Team</h1><p class="lede">Who can use this dashboard, and what each person can do.</p></div></header>
       <div class="card">
         <h2>Invite someone</h2>
         <p class="muted small" id="inviteHelp">AskOwl makes a private link that works once and stops working after 7 days.</p>
@@ -537,8 +554,7 @@
     <!-- My account -->
     <!-- Developers -->
     <div class="view hidden" data-view="developers">
-      <h1>Developers</h1>
-      <p class="muted">Connect AskOwl to your own website, app or back office. Your developer can use these keys with the AskOwl API to answer questions, book appointments, add knowledge and read calls.</p>
+      <header class="page-head"><div><h1>Developers</h1><p class="lede">Connect AskOwl to your own website, app or back office with API keys.</p></div></header>
       <div class="dev-ways">
         <div><b>Chat widget</b><span>No code: one line on your website.</span><a data-view-link="install">Website &amp; phone</a></div>
         <div><b>API</b><span>Your own design and flow, from your server.</span><a href="/developers/" target="_blank" rel="noopener">Developer guide</a></div>
@@ -568,8 +584,7 @@
 
     <!-- Billing -->
     <div class="view hidden" data-view="billing">
-      <h1>Billing</h1>
-      <p class="muted">Your plan, what you've used this month, and changing plan.</p>
+      <header class="page-head"><div><h1>Billing</h1><p class="lede">Your plan, this month's usage, and changing plan.</p></div></header>
       <div class="card plan-now" id="planNow">
         <div class="plan-now-head">
           <div><div class="muted small">Your plan</div><h2 id="billPlan">…</h2></div>
@@ -596,7 +611,7 @@
     </div>
 
     <div class="view hidden" data-view="account">
-      <h1>My account</h1>
+      <header class="page-head"><div><h1>My account</h1><p class="lede">Your name, email alerts, password and notifications on this device.</p></div></header>
       <div class="card">
         <p><b id="accName"></b> <span class="muted" id="accEmail"></span></p>
         <p class="muted small">Role: <span id="accRole"></span> at <span id="accOrg"></span></p>
@@ -640,8 +655,7 @@
 
     <!-- Invoices -->
     <div class="view hidden" data-view="invoices">
-      <h1>Invoice audit</h1>
-      <p class="muted">Save each vendor's agreed prices once. Every invoice is checked line by line for overcharges, duplicates, maths errors and extra charges.</p>
+      <header class="page-head"><div><h1>Invoice audit</h1><p class="lede">Save each vendor's agreed prices once, and every invoice is checked line by line for overcharges, duplicates and extra charges.</p></div></header>
       <div class="kpis three">
         <div class="kpi"><div class="label">Invoices checked</div><div class="value" id="a-count">–</div><div class="sub">all time</div></div>
         <div class="kpi"><div class="label">Overcharges found</div><div class="value" id="a-found">–</div><div class="sub">to dispute with vendors</div></div>
@@ -682,7 +696,10 @@
 
     <!-- Settings -->
     <div class="view hidden" data-view="settings">
-      <h1>Settings</h1>
+      <header class="page-head"><div><h1>Settings</h1><p class="lede">Your business details, office hours, languages and how the assistant behaves.</p></div></header>
+      <div class="jump" role="navigation" aria-label="Settings sections">
+        <a href="#" data-jump="settingsForm">Business</a><a href="#" data-jump="intakeCard">Handoff questions</a><a href="#" data-jump="officeCard">Office hours</a><a href="#" data-jump="bookingCard">Booking</a><a href="#" data-jump="langCard">Languages</a><a href="#" data-jump="spamCard">Spam calls</a>
+      </div>
       <div class="card">
         <form id="settingsForm" class="stack">
           <label>Business name<input name="name"></label>
@@ -803,6 +820,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.27.0"></script>
+<script src="/assets/js/app.js?v=0.32.0"></script>
 </body>
 </html>

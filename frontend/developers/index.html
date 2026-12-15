@@ -9,16 +9,24 @@
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/landing.css?v=0.27.0">
-  <link rel="stylesheet" href="/assets/css/docs.css?v=0.27.0">
+  <link rel="stylesheet" href="/assets/css/landing.css?v=0.32.0">
+  <link rel="stylesheet" href="/assets/css/docs.css?v=0.32.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="wrap top-row">
     <a class="brand" href="/" aria-label="AskOwl home"><img class="mark" src="/assets/owl.svg" alt="" width="30" height="30">AskOwl</a>
-    <nav class="top-nav" aria-label="Main"><a href="/#product">Product</a><a href="/#pricing">Pricing</a><a href="/developers/" aria-current="page">Developers</a></nav>
-    <div class="top-actions"><a class="btn quiet" id="loginLink" href="/app/">Log in</a><a class="btn lamp" href="/app/#signup">Start free trial</a></div>
+    <nav class="top-nav" aria-label="Main">
+      <a href="/#product">Product</a>
+      <a href="/#how">How it works</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/developers/" aria-current="page">Developers</a>
+    </nav>
+    <div class="top-actions">
+      <a class="btn quiet" id="loginLink" href="/app/">Log in</a>
+      <a class="btn lamp" href="/app/#signup">Start free trial</a>
+    </div>
   </div>
 </header>
 
@@ -243,9 +251,29 @@ def is_from_askowl(raw_body: bytes, header: str, secret: str) -> bool:
 </div>
 
 <footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="/" aria-label="AskOwl home"><img class="mark" src="/assets/owl.svg" alt="" width="30" height="30">AskOwl</a>
+      <p>The AI receptionist that answers from your own website and documents.</p>
+    </div>
+    <nav aria-label="Product">
+      <h3>Explore</h3>
+      <a href="/#product">Product</a>
+      <a href="/#how">How it works</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#faq">Questions</a>
+      <a href="/developers/">Developer API</a>
+    </nav>
+    <nav aria-label="Account">
+      <h3>Account</h3>
+      <a href="/app/#signup">Start free trial</a>
+      <a href="/app/">Log in</a>
+      <a class="hidden" id="contactLink" href="/#">Contact us</a>
+    </nav>
+  </div>
   <div class="wrap foot-base">
     <span>© 2026 AskOwl</span>
-    <span><a href="/">Home</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></span>
+    <span><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></span>
   </div>
 </footer>
 <script src="/assets/js/docs.js?v=0.27.0" defer></script>

@@ -144,17 +144,22 @@ function go(view) {
   try { history.replaceState(null, "", "#" + view); } catch {}
   if (view !== "chats") clearTimeout(chatTimer);
   const link = document.querySelector(`#nav a[data-view="${view}"]`);
-  $("mobileTitle").textContent = link ? link.firstChild.textContent.trim() : "AskOwl";
+  $("mobileTitle").textContent = link ? link.querySelector(".lbl").textContent.trim() : "AskOwl";
   setMenu(false);
   loaders[view]?.();
 }
 
 const ROLE_NAME = {owner: "Owner", admin: "Admin", agent: "Agent"};
+const initials = name => (name || "").replace(/\(.*?\)/g, "").split(/[\s&+-]+/).filter(w => /\w/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "A";
+// Where a conversation came from, in plain words
+const CHANNEL_NAME = {web: "Website chat", voice: "Phone", playground: "Try it", api: "API"};
+const channelName = c => CHANNEL_NAME[c] || c;
 
 function applyRole(s) {
   document.body.classList.toggle("role-agent", s.user.role === "agent");
   document.body.classList.toggle("platform-admin", !!s.user.platform_admin);
   $("orgName").textContent = s.org.name;
+  $("orgMark").textContent = initials(s.org.name);
   $("userEmail").textContent = s.user.email;
   $("userRole").textContent = ROLE_NAME[s.user.role] || "";
   document.title = `${s.org.name} – AskOwl AI`;
@@ -314,6 +319,17 @@ loaders.overview = async () => {
   $("st-try").classList.toggle("done", t.total > 0);
   $("st-test").classList.toggle("done", !!e && cases.length > 0);
   $("st-live").classList.toggle("done", recent.some(x => x.channel === "web" || x.channel === "voice"));
+  const allDone = ["st-docs", "st-try", "st-test", "st-live"].every(id => $(id).classList.contains("done"));
+  $("checklist").classList.toggle("hidden", allDone);
+  document.querySelector(".overview-grid").classList.toggle("single", allDone);
+  const latest = [...recent].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 8);
+  $("activity").innerHTML = latest.length ? latest.map(x => `
+    <li data-go="tickets">
+      <span class="act-q">${esc(x.question)}</span>
+      <span class="act-meta">${esc(channelName(x.channel))} · ${ago(x.created_at)}</span>
+      ${x.status === "handoff" ? `<span class="tag warn">Needs your team</span>` : x.status === "closed" ? `<span class="tag gray">Done</span>` : `<span class="tag ok">Answered</span>`}
+    </li>`).join("")
+    : `<li class="empty-row">No conversations yet. Ask something in <a data-go="playground">Try it</a>, or put the chat on your website.</li>`;
 };
 
 // ---------------- Insights ----------------
@@ -606,7 +622,7 @@ function assignSelect(t) {
 
 function fromCell(t) {
   const who = t.contact ? `<div class="small">${esc(t.contact_name || "")} ${contactLink(t.contact)}</div>` : t.caller ? `<div class="muted small">${esc(t.caller)}</div>` : "";
-  return `${esc(t.channel)}${who}`;
+  return `<span class="nowrap">${esc(channelName(t.channel))}</span>${who}`;
 }
 
 // Customers who wrote or called in Spanish
@@ -645,7 +661,7 @@ async function showTicket(id, scroll = true) {
     : t.caller ? `<span><b>Caller:</b> ${esc(t.caller)}</span>` : t.channel === "web" ? `<span class="muted">No contact details left yet</span>` : "";
   const box = $("ticketDetail");
   box.innerHTML = `<div class="title-row"><h2>Ticket #${t.id} <span class="tag ${cls}">${label}</span></h2><button class="x" data-closedetail aria-label="Close">×</button></div>
-    <div class="meta small"><span>${esc(t.channel)} · ${when(t.created_at)}</span>${contact}
+    <div class="meta small"><span>${esc(channelName(t.channel))} · ${when(t.created_at)}</span>${contact}
       ${t.status === "ai_resolved" ? "" : `<span><b>Assigned to:</b> ${assignSelect(t)}</span>`}</div>
     <div class="q">${esc(t.question)}${langTag(t)}</div>
     ${t.question_en ? `<p class="small muted">In English: ${esc(t.question_en)}</p>` : ""}
@@ -704,7 +720,7 @@ loaders.evals = async () => {
     const expect = c.should_handoff ? `<span class="tag warn">to a person</span>` : esc(c.expected_keywords.join(", ") || "any answer");
     const res = !r ? `<span class="muted small">not run</span>` : r.correct ? `<span class="tag ok">Pass</span>` : `<span class="tag bad">Fail</span><div class="reply">${esc(r.reason)}</div>`;
     return `<tr><td>${esc(c.question)}</td><td class="small">${expect}</td><td>${res}</td><td class="reply">${r ? esc(r.answer.slice(0, 140)) : ""}</td>
-      <td><button class="danger" data-delcase="${c.id}">✕</button></td></tr>`;
+      <td><button class="danger icon-btn" data-delcase="${c.id}" aria-label="Delete this test" title="Delete this test"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg></button></td></tr>`;
   }).join("") : `<tr><td colspan="5" class="muted">No test questions yet. Add a few above.</td></tr>`;
 };
 
@@ -2031,6 +2047,11 @@ $("settingsForm").onsubmit = saveSettings;
 $("voiceProvider").onchange = saveProvider;
 $("numberSearch").onsubmit = searchNumbers;
 $("hqTable").onclick = hqAction;
+document.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => {
+  e.preventDefault();
+  const el = $(a.dataset.jump);
+  (el.closest(".card") || el).scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+});
 $("hqFilter").onsubmit = e => { e.preventDefault(); hqList().catch(ex => toast(ex.message)); };
 $("hqFilter").status.onchange = () => hqList().catch(ex => toast(ex.message));
 let hqSearchTimer;
@@ -2101,9 +2122,13 @@ async function refreshPlan() {
   if (b.status === "trial_ended") { text = b.answering ? "Your free trial has ended." : "Your free trial has ended and your assistant is paused."; kind = "bad"; }
   if (b.status === "past_due") { text = "Your last payment failed. Update your card to keep answering."; kind = "warn"; }
   if (b.status === "canceled" && !b.answering) { text = "Your plan has ended and your assistant is paused."; kind = "bad"; }
+  $("orgPlan").textContent = b.plan_name;
+  const calm = text && !kind;  // a running trial: a quiet note in the sidebar, not a banner on every page
+  $("planCardText").textContent = calm ? text.replace(/\.$/, "") : "";
+  $("planCard").classList.toggle("hidden", !calm);
   $("planBarText").textContent = text;
   $("planBarLink").textContent = b.status === "past_due" ? "Update card" : "Choose a plan";
-  bar.className = "plan-bar" + (kind ? " " + kind : "") + (text ? "" : " hidden");
+  bar.className = "plan-bar" + (kind ? " " + kind : "") + (text && kind ? "" : " hidden");
 }
 $("planBarLink").onclick = () => go("billing");
 
