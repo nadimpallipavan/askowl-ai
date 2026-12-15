@@ -737,7 +737,72 @@ loaders.install = async () => {
   const f = $("limitsForm");
   f.voice_minutes_limit.value = s.voice_minutes_limit; f.voice_max_call_minutes.value = s.voice_max_call_minutes;
   renderUsage(u);
+  await loadNumbers();
 };
+
+// ---------------- Phone numbers from AskOwl ----------------
+let numbersState = null;
+const NUMBER_STATUS = {active: `<span class="tag ok">Answering</span>`, pending: `<span class="tag warn">Setting up</span>`, failed: `<span class="tag bad">Not available</span>`};
+
+async function loadNumbers() {
+  const n = numbersState = await api("/api/numbers");
+  const working = n.numbers.filter(x => x.status !== "failed").length;
+  $("numbersOff").hidden = n.enabled;
+  $("numbersAllowed").textContent = n.enabled ? `${working} of ${n.allowed} included in your plan` : "";
+  $("numbersIntro").hidden = !n.enabled || working > 0;
+  const sel = $("numberCountry");
+  if (!sel.options.length) sel.innerHTML = n.countries.map(c => `<option value="${c.code}">${esc(c.name)}</option>`).join("");
+  $("numberSearch").classList.toggle("hidden", !n.enabled || !n.can_manage || working >= n.allowed);
+  if (working >= n.allowed) $("numberResults").innerHTML = "";
+  $("numbersList").innerHTML = n.numbers.map(x => `
+    <div class="number-row">
+      <div><div class="number-big">${esc(x.display)}</div>
+        <div class="muted small">${esc([x.city, x.region].filter(Boolean).join(", ") || x.number)}${x.status === "failed" ? " · the phone company couldn't give us this one" : ""}</div></div>
+      <div class="row">${NUMBER_STATUS[x.status] || ""}
+        ${x.status === "active" ? `<a class="ghost btnlink" href="tel:${esc(x.number)}">Call it</a>` : ""}
+        ${n.can_manage ? `<button class="danger" data-release="${x.id}" data-number="${esc(x.display)}" data-state="${x.status}">${x.status === "failed" ? "Remove" : "Release"}</button>` : ""}</div>
+    </div>`).join("");
+  $("ownCarrier").open = !n.enabled && !working;
+  if (n.numbers.some(x => x.status === "pending")) setTimeout(() => { if (current === "install") loadNumbers().catch(() => {}); }, 4000);
+}
+
+async function searchNumbers(e) {
+  e.preventDefault();
+  const f = e.target, q = new URLSearchParams();
+  for (const k of ["country", "area_code", "city", "region"]) if (f[k].value.trim()) q.set(k, f[k].value.trim());
+  $("numberErr").textContent = ""; $("numberResults").innerHTML = `<p class="muted small">Looking…</p>`;
+  $("numberFind").disabled = true;
+  try {
+    const r = await api(`/api/numbers/search?${q}`);
+    $("numberResults").innerHTML = r.numbers.length ? r.numbers.map(x => `
+      <div class="number-pick">
+        <div><div class="number-big">${esc(x.display)}</div><div class="muted small">${esc([x.city, x.region].filter(Boolean).join(", "))}</div></div>
+        <button class="primary" data-get="${esc(x.number)}" data-display="${esc(x.display)}" data-city="${esc(x.city)}" data-region="${esc(x.region)}" data-country="${esc(x.country)}">Get this number</button>
+      </div>`).join("")
+      : `<p class="muted small">No numbers there right now. Try a nearby area code, or just a city.</p>`;
+  } catch (ex) { $("numberResults").innerHTML = ""; $("numberErr").textContent = ex.message; }
+  $("numberFind").disabled = false;
+}
+
+async function getNumber(b) {
+  if (!confirm(`Get ${b.dataset.display} for your business? It's included in your plan, and calls to it are answered by AskOwl right away.`)) return;
+  b.disabled = true; b.textContent = "Getting it…"; $("numberErr").textContent = "";
+  try {
+    const r = await api("/api/numbers", {method: "POST", json: {phone_number: b.dataset.get, city: b.dataset.city, region: b.dataset.region, country: b.dataset.country}});
+    $("numberResults").innerHTML = "";
+    toast(r.status === "active" ? `${r.display} is yours. Call it to try it.` : `Setting up ${r.display}…`);
+    await loadNumbers();
+    $("voiceProvider").value = "telnyx"; showProvider("telnyx");
+  } catch (ex) { $("numberErr").textContent = ex.message; b.disabled = false; b.textContent = "Get this number"; await loadNumbers().catch(() => {}); }
+}
+
+async function releaseNumber(b) {
+  const failed = b.dataset.state === "failed";
+  if (!failed && !confirm(`Release ${b.dataset.number}? Calls to it will stop reaching your business straight away, and you may not get this number back.`)) return;
+  b.disabled = true;
+  try { await api(`/api/numbers/${b.dataset.release}`, {method: "DELETE"}); toast(failed ? "Removed." : `${b.dataset.number} released.`); await loadNumbers(); }
+  catch (ex) { $("numberErr").textContent = ex.message; b.disabled = false; }
+}
 
 function minutesChart(series) {
   const W = 760, H = 160, pad = 26, n = series.length, bw = (W - pad) / n;
@@ -1845,6 +1910,9 @@ $("caseForm").onsubmit = (e) => addCase(e).catch(ex => toast(ex.message));
 $("runEval").onclick = runEval;
 $("settingsForm").onsubmit = saveSettings;
 $("voiceProvider").onchange = saveProvider;
+$("numberSearch").onsubmit = searchNumbers;
+$("numberResults").onclick = e => { const b = e.target.closest("[data-get]"); if (b) getNumber(b); };
+$("numbersList").onclick = e => { const b = e.target.closest("[data-release]"); if (b) releaseNumber(b); };
 $("limitsForm").onsubmit = saveLimits;
 $("inviteForm").onsubmit = sendInvite;
 $("passwordForm").onsubmit = changePassword;

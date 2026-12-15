@@ -9,7 +9,7 @@ from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
 from app.schemas import CheckoutIn
-from app.services import billing, plans, voice
+from app.services import billing, numbers, plans, voice
 
 router = APIRouter(tags=["billing"])
 log = logging.getLogger(__name__)
@@ -29,6 +29,7 @@ def get_billing(cur: Current = Depends(current), db: Session = Depends(get_db)):
             "minutes": voice.minutes_this_month(db, cur.org),
             "minutes_limit": plans.phone_limit(cur.org),
             "seats": plans.seats_used(db, cur.org),
+            "numbers": len(numbers.live(db, cur.org)),
         },
         "plans": plans.catalog(),
         "trial_days": config.TRIAL_DAYS,

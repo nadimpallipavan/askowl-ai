@@ -319,3 +319,19 @@ fieldset.radios input { width:auto; margin-top:3px }
 #devCurl { white-space:pre; word-break:normal }
 @media (max-width: 900px) { .dev-ways { grid-template-columns:1fr } }
 #keyForm input { flex:1 1 320px; width:auto } #keyForm button { flex:0 0 auto }
+
+/* Phone numbers from AskOwl */
+.numbers { display:grid; gap:10px; margin:4px 0 14px }
+.numbers:empty { display:none }
+.number-row, .number-pick { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  padding:12px 14px; border:1px solid var(--line); border-radius:10px }
+.number-row { background:var(--mint, #e5efe9); border-color:transparent }
+.number-big { font-size:20px; font-weight:650; letter-spacing:.01em; font-variant-numeric:tabular-nums }
+.number-results { display:grid; gap:8px; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); margin-top:6px }
+.number-pick .number-big { font-size:17px }
+details#ownCarrier > summary { cursor:pointer; list-style:none; padding:2px 0 }
+details#ownCarrier > summary::-webkit-details-marker { display:none }
+details#ownCarrier > summary::before { content:"+"; display:inline-block; width:18px; color:var(--muted) }
+details#ownCarrier[open] > summary::before { content:"−" }
+details#ownCarrier[open] > summary { margin-bottom:12px }
+#numberErr:empty, #numberResults:empty { display:none }

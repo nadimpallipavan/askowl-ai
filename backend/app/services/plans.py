@@ -36,10 +36,12 @@ PLANS: dict[str, dict] = {
         "minutes": 100,
         "seats": 3,
         "pages": 25,
+        "numbers": 1,
         "features": set(),
         "blurb": "For a single location getting started.",
         "points": [
             "Website chat, unlimited conversations",
+            "A local phone number, included",
             "100 phone minutes a month",
             "Online booking and calendar sync",
             "English and Spanish",
@@ -55,6 +57,7 @@ PLANS: dict[str, dict] = {
         "minutes": 500,
         "seats": None,
         "pages": 50,
+        "numbers": 1,
         "features": {"connections", "api"},
         "blurb": "For busy front desks and growing teams.",
         "points": [
@@ -73,19 +76,23 @@ PLANS: dict[str, dict] = {
         "minutes": 1200,
         "seats": None,
         "pages": 50,
+        "numbers": 3,
         "features": {"connections", "api", "invoices", "research"},
         "blurb": "For multi-location businesses and heavy phone use.",
         "points": [
             "Everything in Growth",
             "1,200 phone minutes a month",
+            "Up to 3 local phone numbers",
             "Invoice checks against your contracts",
             "Research assistant with sources",
             "Setup help from a real person",
         ],
     },
 }
-TRIAL = {"name": "Free trial", "minutes": 30, "seats": None, "pages": 50, "features": {"connections", "api"}}
-EARLY = {"name": "Early access", "minutes": None, "seats": None, "pages": 200, "features": set(FEATURE_NAMES)}
+TRIAL = {"name": "Free trial", "minutes": 30, "seats": None, "pages": 50, "numbers": 1,
+         "features": {"connections", "api"}}  # fmt: skip
+EARLY = {"name": "Early access", "minutes": None, "seats": None, "pages": 200, "numbers": 1,
+         "features": set(FEATURE_NAMES)}  # fmt: skip
 ORDER = ["starter", "growth", "pro"]
 
 
@@ -156,6 +163,7 @@ def state(org: Organization) -> dict:
             "minutes": lim["minutes"],
             "seats": lim["seats"],
             "pages": lim["pages"],
+            "numbers": lim["numbers"],
             "features": sorted(lim["features"]),
         },
     }
@@ -231,6 +239,7 @@ def catalog() -> list[dict]:
             "minutes": PLANS[p]["minutes"],
             "seats": PLANS[p]["seats"],
             "pages": PLANS[p]["pages"],
+            "numbers": PLANS[p]["numbers"],
             "blurb": PLANS[p]["blurb"],
             "points": PLANS[p]["points"],
             "popular": p == "growth",

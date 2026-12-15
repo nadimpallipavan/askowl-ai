@@ -21,7 +21,7 @@ from app.core import config
 from app.core.ratelimit import Limiter
 from app.db.models import Document, Organization, Service, Ticket
 from app.db.session import get_db
-from app.services import apikeys, booking, calls, documents, i18n, language, plans, rag, tickets
+from app.services import apikeys, booking, calls, documents, i18n, language, numbers, plans, rag, tickets
 from app.version import VERSION
 
 RATE_LIMIT = 120  # requests a minute, per key
@@ -85,7 +85,7 @@ class KnowledgeIn(BaseModel):
 
 # ---------------------------------------------------------------- endpoints
 @router.get("/me", summary="The business this key belongs to")
-def me(c: Client = Depends(client)):
+def me(c: Client = Depends(client), db: Session = Depends(get_db)):
     st = plans.state(c.org)
     return {
         "business": c.org.name,
@@ -94,6 +94,7 @@ def me(c: Client = Depends(client)):
         "status": st["status"],
         "answering": st["answering"],
         "languages": i18n.org_languages(c.org),
+        "phone_numbers": [n.number for n in numbers.live(db, c.org) if n.status == "active"],
         "api_version": "1",
         "app_version": VERSION,
     }

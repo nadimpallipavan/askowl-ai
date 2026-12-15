@@ -75,6 +75,7 @@ class Organization(Base):
     subscription_status: Mapped[str] = mapped_column(String(20), default="")  # active | past_due | canceled | ""
     current_period_end: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
     stripe_customer_id: Mapped[str] = mapped_column(String(64), default="")
+    telnyx_app_id: Mapped[str] = mapped_column(String(64), default="")  # voice app for AskOwl numbers
     stripe_subscription_id: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
@@ -314,6 +315,27 @@ class ApiKey(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
+
+
+class PhoneNumber(Base):
+    """A phone number a business got from AskOwl (bought on the server's Telnyx account)."""
+
+    __tablename__ = "phone_numbers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    number: Mapped[str] = mapped_column(String(20), index=True)  # E.164, e.g. +12125550142
+    provider: Mapped[str] = mapped_column(String(16), default="telnyx")
+    status: Mapped[str] = mapped_column(String(12), default="pending")  # pending | active | failed | released
+    order_id: Mapped[str] = mapped_column(String(64), default="")
+    app_id: Mapped[str] = mapped_column(String(64), default="")  # Telnyx TeXML application the calls go to
+    locality: Mapped[str] = mapped_column(String(80), default="")  # city
+    region: Mapped[str] = mapped_column(String(40), default="")  # state or province
+    country: Mapped[str] = mapped_column(String(2), default="US")
+    error: Mapped[str] = mapped_column(String(300), default="")
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    released_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
 
 
 class Webhook(Base):

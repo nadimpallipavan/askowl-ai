@@ -357,8 +357,27 @@
         <pre id="snippet"></pre>
         <div class="row"><button class="ghost" data-copy="snippet">Copy code</button><a class="ghost btnlink" id="widgetTest" target="_blank" rel="noopener">Open test page ↗</a></div>
       </div>
+      <div class="card" id="numbersCard">
+        <div class="title-row"><h2>Phone number</h2><span class="muted small" id="numbersAllowed"></span></div>
+        <p class="muted" id="numbersIntro">Get a local number for your business. Calls are answered by AskOwl straight away, with nothing to set up.</p>
+        <div id="numbersList" class="numbers"></div>
+        <form id="numberSearch" class="row wrap admin-only hidden" novalidate>
+          <label class="inline">Country <select name="country" id="numberCountry"></select></label>
+          <label class="inline">Area code <input name="area_code" inputmode="numeric" maxlength="3" placeholder="212" style="width:80px"></label>
+          <span class="muted small">or</span>
+          <label class="inline">City <input name="city" maxlength="60" placeholder="Austin" style="width:140px"></label>
+          <label class="inline">State <input name="region" maxlength="30" placeholder="TX" style="width:70px"></label>
+          <button class="primary" id="numberFind">Find numbers</button>
+        </form>
+        <div id="numberErr" class="err"></div>
+        <div id="numberResults" class="number-results"></div>
+        <p class="muted small" id="numbersOff" hidden>AskOwl numbers aren't available on this server yet. Connect a number from your own phone company below.</p>
+      </div>
+
       <div class="card">
-        <div class="title-row"><h2>Phone line</h2>
+        <details id="ownCarrier">
+          <summary><b>Use your own phone company instead</b> <span class="muted small">Telnyx or Twilio, with your own account</span></summary>
+        <div class="title-row"><h3>Connect a number you already have</h3>
           <label class="inline">Phone company
             <select id="voiceProvider"><option value="telnyx">Telnyx (lower cost)</option><option value="twilio">Twilio</option></select></label></div>
         <ol class="steps hidden" data-provider="telnyx">
@@ -375,6 +394,7 @@
         <pre id="statusUrl"></pre>
         <div class="row"><button class="ghost" data-copy="statusUrl">Copy URL</button><span data-provider="telnyx" class="hidden muted small">Last, assign the phone number to the TeXML Application.</span></div>
         <p class="muted small">The URLs must be reachable from the internet: deploy the app, or run <code>ngrok http 8000</code> and set <code>PUBLIC_BASE_URL</code> to the ngrok address.</p>
+        </details>
       </div>
 
       <div class="card">

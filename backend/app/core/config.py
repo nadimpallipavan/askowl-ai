@@ -164,6 +164,16 @@ VOICE_NAME = os.getenv("VOICE_NAME", "Polly.Joanna")  # text-to-speech voice, bo
 VOICE_NAME_ES = os.getenv("VOICE_NAME_ES", "Polly.Lupe")  # Spanish (US) voice
 TELNYX_SPEECH_ENGINE = os.getenv("TELNYX_SPEECH_ENGINE", "Deepgram")  # Google, Telnyx, Deepgram, ...
 
+# Phone numbers businesses get from AskOwl (services/numbers.py). Bought on YOUR Telnyx account with
+# TELNYX_API_KEY; leave it empty and businesses connect their own carrier account instead.
+TELNYX_API_KEY = os.getenv("TELNYX_API_KEY", "").strip()
+TELNYX_API = os.getenv("TELNYX_API", "https://api.telnyx.com/v2")
+PHONE_COUNTRIES = tuple(c.strip().upper() for c in os.getenv("PHONE_COUNTRIES", "US,CA").split(",") if c.strip())
+PHONE_MAX_MONTHLY_COST = float(os.getenv("PHONE_MAX_MONTHLY_COST", "2.00"))  # skip numbers that cost you more
+PHONE_MAX_UPFRONT_COST = float(os.getenv("PHONE_MAX_UPFRONT_COST", "2.00"))
+PHONE_ORDERS_PER_DAY = int(os.getenv("PHONE_ORDERS_PER_DAY", "3"))  # per business, stops runaway buying
+PHONE_SERVER_MAX = int(os.getenv("PHONE_SERVER_MAX", "50"))  # numbers on your account, all businesses together
+
 AI_COST_PER_MINUTE = float(os.getenv("AI_COST_PER_MINUTE", "0.08"))  # telephony + speech + LLM
 AVG_CALL_MINUTES = float(os.getenv("AVG_CALL_MINUTES", "4"))
 HUMAN_HOURLY_COST = float(os.getenv("HUMAN_HOURLY_COST", "22"))  # loaded wage per agent hour

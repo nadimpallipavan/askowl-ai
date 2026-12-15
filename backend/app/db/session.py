@@ -111,6 +111,7 @@ _ADDED_COLUMNS = [
     ("organizations", "current_period_end", "TIMESTAMP WITH TIME ZONE"),
     ("organizations", "stripe_customer_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("organizations", "stripe_subscription_id", "VARCHAR(64) NOT NULL DEFAULT ''"),
+    ("organizations", "telnyx_app_id", "VARCHAR(64) NOT NULL DEFAULT ''"),  # v0.28
 ]
 
 
