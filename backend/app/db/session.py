@@ -93,6 +93,10 @@ _ADDED_COLUMNS = [
     ("chats", "lang", "VARCHAR(5) NOT NULL DEFAULT 'en'"),
     ("voice_calls", "lang", "VARCHAR(5) NOT NULL DEFAULT 'en'"),
     ("appointments", "lang", "VARCHAR(5) NOT NULL DEFAULT 'en'"),
+    ("organizations", "spam_mode", "VARCHAR(10) NOT NULL DEFAULT 'screen'"),  # v0.24
+    ("organizations", "spam_auto_block", "BOOLEAN NOT NULL DEFAULT TRUE"),
+    ("organizations", "spam_end_sales", "BOOLEAN NOT NULL DEFAULT TRUE"),
+    ("voice_calls", "spam_reason", "VARCHAR(300) NOT NULL DEFAULT ''"),
 ]
 
 

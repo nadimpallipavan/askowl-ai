@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.24.0 — 2026-12-14 — Spam call protection
+- Settings → Spam calls, on for every business by default ("Check suspicious callers"):
+  - Hidden numbers, caller IDs that fail the carrier's STIR/SHAKEN check (Twilio `StirVerstat`, Telnyx
+    `ShakenStirValidated` / `ShakenStirAttestation` C) and numbers calling 4+ times in 10 minutes hear
+    "To reach us, please press 1" (plus "Para continuar, oprima uno" when Spanish is on) before the assistant
+    answers. Press 1 → normal call. Nothing, another key or hanging up → ended as spam.
+  - "Check every new caller" (strict): first-time numbers press 1; numbers that got through before skip it.
+  - "Off": only the block list.
+- Block and allow lists: exact numbers or prefixes ending in * (like +1900*). Blocked numbers are rejected
+  before answering (`<Reject>`), so they use no minutes. Allowed numbers skip every check.
+- Sales pitches and robocall scripts ("your car's extended warranty", "verify your Google listing", "this is
+  an automated message", ...) are ended politely; ordinary customer questions aren't matched.
+- Auto-block (can be turned off): sales scripts, and numbers that fail the press-1 check twice in 30 days.
+- Spam calls make no tickets, emails, push notifications or handoffs. Calls page: a "Spam blocked" tab
+  with the reason for each, "Block this number" on real calls and "Not spam" (always allow) on spam ones.
+- Existing phone tests now send a caller number, as real carriers do.
+
 ## 0.23.0 — 2026-12-14 — Spanish
 - Settings → Languages: answer customers in Spanish too. Needs nothing from the business: its documents can
   stay in English.

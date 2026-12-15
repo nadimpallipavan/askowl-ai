@@ -17,6 +17,7 @@ from app.api.routes import (
     push,
     research,
     settings,
+    spam,
     team,
     tickets,
     voice,
@@ -43,6 +44,7 @@ modules = (
     chats,
     push,
     calls,
+    spam,
 )
 for module in modules:
     api_router.include_router(module.router)

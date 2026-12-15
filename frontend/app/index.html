@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.23.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.24.0">
 </head>
 <body>
 
@@ -262,12 +262,19 @@
     <div class="view hidden" data-view="calls">
       <h1>Calls</h1>
       <p class="muted">Every call to your phone line from the last 30 days, with a summary and the full transcript.</p>
+      <div class="seg left" id="callFilter">
+        <button data-f="real" class="on">Calls</button>
+        <button data-f="spam">Spam blocked <span id="spamCount"></span></button>
+        <button data-f="">All</button>
+      </div>
       <div class="inbox">
         <div class="card chat-list" id="callList"></div>
         <div class="card chat-pane" id="callPane">
           <div class="empty muted" id="callEmpty">Pick a call to see its summary and transcript.</div>
           <div class="hidden" id="callOpen">
-            <div class="chat-head"><div><b id="callWho"></b> <span id="callTag"></span><div class="muted small" id="callMeta"></div></div></div>
+            <div class="chat-head"><div><b id="callWho"></b> <span id="callTag"></span><div class="muted small" id="callMeta"></div></div>
+              <div class="call-actions admin-only"><button class="ghost hidden" id="callNotSpam">Not spam</button><button class="ghost hidden" id="callBlock">Block this number</button></div></div>
+            <p class="spam-why small hidden" id="callSpamWhy"></p>
             <div class="call-summary" id="callSummary"></div>
             <div class="transcript" id="callTranscript"></div>
           </div>
@@ -580,6 +587,27 @@
           <p class="small muted">Plumber: "What's the address?", "How urgent is it?" (Today / This week / No rush). Dental office: "Are you a new or existing patient?" (New / Existing). Internet provider: "What's your account number?" On the phone, email and phone-number questions are skipped (the caller's number is already known).</p>
         </details>
       </div>
+      <div class="card" id="spamCard">
+        <h2>Spam calls</h2>
+        <p class="muted small">Stop robocalls and sales calls before they reach the assistant or your team. Spam calls never create tickets or alerts. Blocked numbers are rejected before the call is answered, so they use no minutes.</p>
+        <fieldset class="radios" id="spamMode">
+          <label><input type="radio" name="spamMode" value="screen"> <span><b>Check suspicious callers</b> (recommended). Hidden numbers, numbers whose caller ID fails the phone company's check, and numbers calling over and over hear "To reach us, please press 1." People press 1; robocalls don't.</span></label>
+          <label><input type="radio" name="spamMode" value="strict"> <span><b>Check every new caller</b>. Anyone calling for the first time presses 1. Callers who got through before skip it.</span></label>
+          <label><input type="radio" name="spamMode" value="off"> <span><b>Off</b>. Only your block list is used.</span></label>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="spamSales"> End sales pitches and robocalls (like "your car's extended warranty" or "verify your Google listing")</label>
+        <label class="check"><input type="checkbox" id="spamAuto"> Block those numbers automatically, and numbers that fail the press-1 check twice</label>
+        <p class="small muted" id="spamStat"></p>
+        <h3>Blocked and allowed numbers</h3>
+        <form id="spamAddForm" class="row-form">
+          <input name="number" placeholder="+1 555 010 0100, or a prefix like +1900*" maxlength="40" aria-label="Phone number">
+          <select name="kind" aria-label="Block or allow"><option value="block">Block</option><option value="allow">Always allow</option></select>
+          <input name="note" placeholder="Note (optional)" maxlength="200" aria-label="Note">
+          <button class="primary" type="submit">Add</button>
+        </form>
+        <p id="spamMsg" class="small"></p>
+        <table class="table small" id="spamTable"></table>
+      </div>
       <div class="card" id="langCard">
         <h2>Languages</h2>
         <p class="muted small">Answer customers in Spanish as well as English. Your documents can stay in English: AskOwl translates the question, finds the answer in your information, and translates the answer back on this server, checking that every price, time and number is unchanged. Answers say they were translated automatically. If you upload pages written in Spanish, those are used as they are.</p>
@@ -634,6 +662,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.23.0"></script>
+<script src="/assets/js/app.js?v=0.24.0"></script>
 </body>
 </html>

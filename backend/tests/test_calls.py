@@ -66,17 +66,17 @@ def test_full_transcript_outcome_and_summary(client):
 
 def test_other_outcomes_and_repeated_end_webhooks(client):
     h, slug = _biz(client, "Call Shop", "boss@callshop.com")
-    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-A"})
+    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-A", "From": "+15550002000"})
     _say(client, slug, "CA-A", "Are you open on Saturday?")
     _say(client, slug, "CA-A", "goodbye")
     _end(client, slug, "CA-A", 40)
     _end(client, slug, "CA-A", 40)  # carriers sometimes repeat the "ended" webhook
 
-    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-B"})
+    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-B", "From": "+15550002000"})
     _say(client, slug, "CA-B", "Can I speak to a human please?")  # no transfer number: they'll be called back
     _end(client, slug, "CA-B", 25)
 
-    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-C"})
+    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-C", "From": "+15550002000"})
     _end(client, slug, "CA-C", 6)
 
     by_id = {c["id"]: c for c in client.get("/api/calls", headers=h).json()}
@@ -102,7 +102,7 @@ def test_ai_written_summary_when_a_key_is_set(client, monkeypatch):
 
     monkeypatch.setattr(llm, "is_enabled", lambda: True)
     monkeypatch.setattr(llm, "generate", fake_generate)
-    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-AI"})
+    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-AI", "From": "+15550002000"})
     _say(client, slug, "CA-AI", "Are you open Saturday?")
     _end(client, slug, "CA-AI", 30)
     call = client.get("/api/calls", headers=h).json()[0]
@@ -139,7 +139,7 @@ def test_call_ended_webhook(client, rx):
 
 def test_thanks_goodbye_ends_the_call_instead_of_a_transfer(client):
     h, slug = _biz(client, "Call Bakery", "boss@callbakery.com", number="+15615550111")
-    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-BYE"})
+    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-BYE", "From": "+15550002000"})
     _say(client, slug, "CA-BYE", "Are you open Saturday?")
     xml = _say(client, slug, "CA-BYE", "Thanks, goodbye!")
     assert "<Hangup/>" in xml and "<Dial>" not in xml

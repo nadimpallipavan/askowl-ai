@@ -249,3 +249,14 @@ details summary { cursor:pointer; font-weight:550; margin-top:8px }
 ul.tight { margin:8px 0; padding-left:18px } ul.tight li { margin:2px 0 }
 .preview { border:1px solid var(--line, #e4e7ec); border-radius:10px; padding:8px 12px; background:#fafbfc }
 .preview p { margin:4px 0 }
+
+/* Spam calls (v0.24) */
+fieldset.radios { border:0; padding:0; margin:10px 0; display:grid; gap:8px }
+fieldset.radios label { display:flex; flex-direction:row; gap:8px; align-items:flex-start; font-size:14px; line-height:1.45; color:var(--ink); margin:0 }
+fieldset.radios input { width:auto; margin-top:3px }
+.row-form { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 }
+.row-form input[name="number"] { flex:2 1 220px } .row-form input[name="note"] { flex:2 1 160px } .row-form select { flex:0 0 auto; width:auto }
+.call-actions { display:flex; gap:6px; flex-wrap:wrap }
+.chat-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start }
+.spam-why { background:#fef3f2; color:#b42318; border-radius:8px; padding:6px 10px; margin:6px 0 }
+#spamCount { font-weight:600 }

@@ -7,6 +7,7 @@ A business signs up, uploads its FAQs, price lists and policies, and gets:
 - **team logins** with roles (owner, admin, agent), emailed invites, "forgot password" by email and login attempt limits,
 - **handoffs the team can act on**: visitor contact details, email alerts, assign, notes and history,
 - a **phone line** answered by AI (Telnyx or Twilio), with monthly minute limits and a minutes counter,
+- **spam call protection**: block and allow lists, a "press 1" check for hidden, unverified (STIR/SHAKEN) or repeat callers, and robocall scripts ended automatically,
 - **English and Spanish** in the chat and on the phone ("para español, oprima dos"): free on-server translation (OPUS-MT, ONNX), with every number checked after translating,
 - **tickets** for everything the AI couldn't handle, for staff to close,
 - **accuracy tests** that prove the AI is right before customers see it,
@@ -75,6 +76,7 @@ askowl-ai/
 | Research | `POST /api/research`, `GET /api/research`, `GET/DELETE /api/research/{id}`, `POST /api/research/{id}/save` |
 | Insights | `GET /api/analytics?days=30`, `POST /api/documents/quick-answer` |
 | Accuracy tests | `GET/POST /api/eval/cases`, `POST /api/eval/run`, `GET /api/eval/latest` |
+| Spam calls | `GET /api/spam`, `PUT /api/spam/settings`, `POST/DELETE /api/spam/numbers`, `POST /api/spam/calls/{id}/block` / `not-spam`; phone `POST /voice/{slug}/screen` |
 | Settings | `GET/PATCH /api/settings`, `GET/PUT /api/settings/intake`, `GET/PUT /api/settings/languages` |
 | Contracts | `GET/POST /api/contracts`, `PUT/DELETE /api/contracts/{id}`, `POST /api/contracts/sample` |
 | Invoice audits | `POST /api/invoice/check`, `POST /api/invoice/upload`, `GET /api/invoice/audits`, `GET/PATCH /api/invoice/audits/{id}` |

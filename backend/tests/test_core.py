@@ -90,7 +90,7 @@ def test_public_widget(client, demo):
 
 def test_voice_line_per_business(client, demo):
     slug = demo["org"]["slug"]
-    xml = client.post(f"/voice/{slug}/incoming").text
+    xml = client.post(f"/voice/{slug}/incoming", data={"From": "+15550002000"}).text
     assert "<Gather" in xml and f"/voice/{slug}/respond" in xml
     xml = client.post(
         f"/voice/{slug}/respond", data={"SpeechResult": "my tv says no signal", "From": "+15550001111"}

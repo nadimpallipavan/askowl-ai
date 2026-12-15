@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
@@ -57,6 +57,10 @@ class Organization(Base):
     intake_questions: Mapped[str] = mapped_column(Text, default="[]")
     # Languages customers are answered in, comma-separated ("en" or "en,es")
     languages: Mapped[str] = mapped_column(String(40), default="en")
+    # Spam calls: off | screen (robot check for suspicious callers) | strict (robot check for every new number)
+    spam_mode: Mapped[str] = mapped_column(String(10), default="screen")
+    spam_auto_block: Mapped[bool] = mapped_column(Boolean, default=True)  # block numbers that keep failing
+    spam_end_sales: Mapped[bool] = mapped_column(Boolean, default=True)  # end sales and robocall scripts
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     users: Mapped[list["User"]] = relationship(back_populates="org", cascade="all, delete-orphan")
@@ -342,12 +346,29 @@ class VoiceCall(Base):
     started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
     ended_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
     duration_seconds: Mapped[int] = mapped_column(Integer, default=0)
-    status: Mapped[str] = mapped_column(String(20), default="in_progress")  # in_progress | completed | blocked
+    # in_progress | screening (robot check) | completed | blocked (minute limit) | spam
+    status: Mapped[str] = mapped_column(String(20), default="in_progress")
     turns: Mapped[int] = mapped_column(Integer, default=0)  # questions the caller asked
     # answered | handed_off | transferred | no_question | blocked; set when the call ends
     outcome: Mapped[str] = mapped_column(String(20), default="")
     summary: Mapped[str] = mapped_column(Text, default="")
     lang: Mapped[str] = mapped_column(String(5), default="en")  # "es" after the caller pressed 2
+    spam_reason: Mapped[str] = mapped_column(String(300), default="")  # why it was screened or blocked
+
+
+class SpamNumber(Base):
+    """A number (or a prefix ending in *) the business blocked or always allows."""
+
+    __tablename__ = "spam_numbers"
+    __table_args__ = (UniqueConstraint("org_id", "number", name="uq_spam_number"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    number: Mapped[str] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(10), default="block")  # block | allow
+    note: Mapped[str] = mapped_column(String(200), default="")
+    auto: Mapped[bool] = mapped_column(Boolean, default=False)  # added automatically
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
 class CallTurn(Base):

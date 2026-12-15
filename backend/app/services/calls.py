@@ -22,6 +22,7 @@ OUTCOMES = {
     "transferred": "Transferred to your team",
     "no_question": "No question asked",
     "blocked": "Not answered (minute limit)",
+    "spam": "Spam blocked",
 }
 
 
@@ -39,6 +40,8 @@ def _tickets(db: Session, org: Organization, call: VoiceCall) -> list[Ticket]:
 def outcome(call: VoiceCall, rows: list[CallTurn], tix: list[Ticket]) -> str:
     if call.status == "blocked":
         return "blocked"
+    if call.status == "spam":
+        return "spam"
     if any(r.speaker == "event" and r.text.startswith("Transferred") for r in rows):
         return "transferred"
     if any(t.status != "ai_resolved" for t in tix):
@@ -59,6 +62,8 @@ def plain_summary(call: VoiceCall, rows: list[CallTurn], tix: list[Ticket], resu
     who = "The caller"
     if result == "blocked":
         return "The call came in after this month's phone minutes were used up, so the assistant didn't answer."
+    if result == "spam":
+        return f"Spam call ended: {call.spam_reason or 'suspicious caller'}."
     if not asked:
         return f"{who} didn't ask a question." + (
             f" The call lasted {length_text(call.duration_seconds)}." if call.duration_seconds else ""
@@ -81,7 +86,7 @@ def plain_summary(call: VoiceCall, rows: list[CallTurn], tix: list[Ticket], resu
 
 
 def ai_summary(org: Organization, rows: list[CallTurn]) -> str | None:
-    if not llm.is_enabled() or not any(r.speaker == "caller" for r in rows):
+    if not llm.is_enabled() or not any(r.speaker == "caller" and r.ticket_id for r in rows):
         return None
     lines = "\n".join(
         f"{ {'assistant': 'Assistant', 'caller': 'Caller', 'event': 'Note'}[r.speaker] }: {r.text}" for r in rows
@@ -129,6 +134,7 @@ def to_dict(db: Session, org: Organization, call: VoiceCall, full: bool = False)
         "outcome_label": OUTCOMES.get(call.outcome, "In progress" if call.status == "in_progress" else ""),
         "summary": call.summary,
         "lang": call.lang or "en",
+        "spam_reason": call.spam_reason,
     }
     if full:
         rows, tix = turns(db, call), _tickets(db, org, call)

@@ -1,6 +1,7 @@
 """Request/response models (the API contract shared with the frontend)."""
 
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -206,6 +207,18 @@ class PushSubscribeIn(BaseModel):
 class PushUnsubscribeIn(BaseModel):
     endpoint: str = Field("", max_length=1000)
     id: int | None = None
+
+
+class SpamSettingsIn(BaseModel):
+    mode: Literal["off", "screen", "strict"] = "screen"
+    auto_block: bool = True
+    end_sales: bool = True
+
+
+class SpamNumberIn(BaseModel):
+    number: str = Field(..., min_length=3, max_length=40)
+    kind: Literal["block", "allow"] = "block"
+    note: str = Field("", max_length=200)
 
 
 class LanguagesIn(BaseModel):

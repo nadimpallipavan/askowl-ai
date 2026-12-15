@@ -125,7 +125,7 @@ def test_no_questions_means_no_change(client):
     boss = signup(client, "Plain Phone", "boss@plainphone.com")
     h, slug = boss["headers"], boss["org"]["slug"]
     client.patch("/api/settings", json={"handoff_number": "+15615550100"}, headers=h)
-    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-PL"})
+    client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-PL", "From": "+15550002000"})
     xml = client.post(
         f"/voice/{slug}/respond", data={"CallSid": "CA-PL", "SpeechResult": "Can I talk to a person?"}
     ).text

@@ -33,7 +33,7 @@ def test_telnyx_line_and_minutes_counter(client):
     assert u["month_cost"] == round(2 * u["cost_per_minute"], 2)
 
     # Repeated webhooks don't create duplicate calls; another business can't see these calls.
-    client.post(f"/voice/{slug}/incoming", data={"CallSid": "v3:abc"})
+    client.post(f"/voice/{slug}/incoming", data={"CallSid": "v3:abc", "From": "+15550002000"})
     assert client.get("/api/voice/usage", headers=h).json()["month_calls"] == 1
     other = signup(client, "Not Phone Shop", "owner@notphone.com")
     assert client.get("/api/voice/usage", headers=other["headers"]).json()["month_calls"] == 0
@@ -46,14 +46,14 @@ def test_monthly_limit_and_call_length_limit(client):
 
     _call(client, slug, "CA1")
     client.post(f"/voice/{slug}/status", data={"CallSid": "CA1", "CallStatus": "completed", "CallDuration": "180"})
-    xml = client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA2"}).text
+    xml = client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA2", "From": "+15550002000"}).text
     assert "not available" in xml and "<Dial>+15615550199</Dial>" in xml  # over the limit: send to staff
     u = client.get("/api/voice/usage", headers=h).json()
     assert u["month_blocked"] == 1 and u["minutes_left"] == 0
 
     # Raising the limit lets calls through again; a call past its time limit is wrapped up.
     client.patch("/api/settings", json={"voice_minutes_limit": 0, "voice_max_call_minutes": 5}, headers=h)
-    assert "<Gather" in client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA3"}).text
+    assert "<Gather" in client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA3", "From": "+15550002000"}).text
     db = session.SessionLocal()
     call = db.query(VoiceCall).filter_by(call_id="CA3").one()
     call.started_at = datetime.now(UTC) - timedelta(minutes=6)

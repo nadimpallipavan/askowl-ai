@@ -1150,7 +1150,45 @@ loaders.settings = async () => {
   await loadBookingSettings();
   await loadIntake();
   await loadLanguages();
+  await loadSpam();
 };
+
+// ---------------- Spam calls (admins) ----------------
+function drawSpam(r) {
+  document.querySelectorAll('#spamMode input').forEach(i => i.checked = i.value === r.mode);
+  $("spamSales").checked = r.end_sales; $("spamAuto").checked = r.auto_block;
+  $("spamStat").textContent = `${r.blocked_this_month} spam call${r.blocked_this_month === 1 ? "" : "s"} stopped this month.`;
+  $("spamTable").innerHTML = r.numbers.length
+    ? `<thead><tr><th>Number</th><th></th><th>Note</th><th>Added</th><th></th></tr></thead><tbody>` + r.numbers.map(n => `<tr>
+        <td><code>${esc(n.number)}</code></td>
+        <td><span class="tag ${n.kind === "block" ? "bad" : "ok"}">${n.kind === "block" ? "Blocked" : "Always allowed"}</span>${n.auto ? ' <span class="tag gray">Automatic</span>' : ""}</td>
+        <td>${esc(n.note)}</td><td class="muted">${when(n.created_at)}</td>
+        <td><button class="link" data-spamdel="${n.id}">Remove</button></td></tr>`).join("") + "</tbody>"
+    : `<tbody><tr><td class="muted">No numbers yet. Block one here, or from a call on the Calls page.</td></tr></tbody>`;
+}
+async function loadSpam() { drawSpam(await api("/api/spam")); $("spamMsg").textContent = ""; }
+async function saveSpam() {
+  const mode = document.querySelector('#spamMode input:checked')?.value || "screen";
+  try {
+    drawSpam(await api("/api/spam/settings", {method: "PUT", json: {mode, auto_block: $("spamAuto").checked, end_sales: $("spamSales").checked}}));
+    toast("Spam settings saved");
+  } catch (ex) { $("spamMsg").textContent = ex.message; }
+}
+document.querySelectorAll("#spamMode input").forEach(i => i.onchange = saveSpam);
+$("spamSales").onchange = saveSpam; $("spamAuto").onchange = saveSpam;
+$("spamAddForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target;
+  try {
+    await api("/api/spam/numbers", {method: "POST", json: {number: f.number.value.trim(), kind: f.kind.value, note: f.note.value.trim()}});
+    f.reset(); await loadSpam(); toast("Number added");
+  } catch (ex) { $("spamMsg").textContent = ex.message; }
+};
+$("spamTable").addEventListener("click", async e => {
+  const id = e.target.dataset.spamdel; if (!id) return;
+  try { await api(`/api/spam/numbers/${id}`, {method: "DELETE"}); await loadSpam(); toast("Removed"); }
+  catch (ex) { toast(ex.message); }
+});
 
 // ---------------- Languages (admins) ----------------
 async function loadLanguages() {
@@ -1450,17 +1488,27 @@ $("intakeSave").onclick = async () => {
 
 // ---------------- Calls ----------------
 let openCall = null;
-const CALL_TAG = {answered: "ok", handed_off: "warn", transferred: "warn", no_question: "gray", blocked: "bad"};
+const CALL_TAG = {answered: "ok", handed_off: "warn", transferred: "warn", no_question: "gray", blocked: "bad", spam: "bad"};
+let callFilter = "real";
+document.querySelectorAll("#callFilter button").forEach(b => b.onclick = () => {
+  callFilter = b.dataset.f;
+  document.querySelectorAll("#callFilter button").forEach(x => x.classList.toggle("on", x === b));
+  loaders.calls();
+});
 const callTag = c => c.outcome_label ? `<span class="tag ${CALL_TAG[c.outcome] || "gray"}">${esc(c.outcome_label)}</span>` : "";
 
 loaders.calls = async () => {
-  const list = await api("/api/calls?days=30");
+  const all = await api("/api/calls?days=30");
+  const spamN = all.filter(c => c.outcome === "spam").length;
+  $("spamCount").textContent = spamN ? `(${spamN})` : "";
+  const list = all.filter(c => !callFilter || (callFilter === "spam") === (c.outcome === "spam"));
+  const none = callFilter === "spam" ? "No spam calls in the last 30 days." : "No calls in the last 30 days. Connect a phone number in Website &amp; phone.";
   $("callList").innerHTML = list.length ? list.map(c => `
     <button class="chat-item ${c.id === openCall ? "on" : ""}" data-call="${c.id}">
       <div class="top"><b>${esc(c.caller || "Unknown number")}${langTag(c)}</b>${callTag(c)}</div>
-      <div class="q">${esc(c.summary || (c.status === "in_progress" ? "Call in progress…" : ""))}</div>
+      <div class="q">${esc(c.summary || (c.status === "in_progress" ? "Call in progress…" : c.status === "screening" ? "At the press-1 check…" : ""))}</div>
       <div class="muted small">${when(c.started_at)}${c.length ? " · " + esc(c.length) : ""}</div>
-    </button>`).join("") : `<div class="empty muted">No calls in the last 30 days. Connect a phone number in Website &amp; phone.</div>`;
+    </button>`).join("") : `<div class="empty muted">${none}</div>`;
   if (openCall) showCall(openCall, false);
 };
 
@@ -1473,6 +1521,11 @@ async function showCall(id, scroll = true) {
   $("callTag").innerHTML = callTag(c) || `<span class="tag gray">In progress</span>`;
   $("callMeta").textContent = [when(c.started_at), c.length, `${c.questions} question${c.questions === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
   $("callSummary").innerHTML = `<b>Summary</b>${esc(c.summary || "Nothing yet.")}`;
+  const isSpam = c.outcome === "spam", hasNumber = !!(c.caller && /\d{3}/.test(c.caller));
+  $("callSpamWhy").textContent = c.spam_reason ? (isSpam ? "Why it was blocked: " : "Spam check: ") + c.spam_reason : "";
+  $("callSpamWhy").classList.toggle("hidden", !c.spam_reason);
+  $("callNotSpam").classList.toggle("hidden", !(isSpam && hasNumber));
+  $("callBlock").classList.toggle("hidden", isSpam || !hasNumber);
   $("callTranscript").innerHTML = c.transcript.length ? c.transcript.map(t => t.speaker === "event"
     ? `<div class="sysmsg">${esc(t.text)}</div>`
     : `<div class="bubble ${t.speaker}"><span class="by">${t.speaker === "caller" ? "Caller" : "AskOwl"}</span>${esc(t.text)}${t.speaker === "caller" && t.ticket_id
@@ -1481,6 +1534,15 @@ async function showCall(id, scroll = true) {
   if (scroll && innerWidth < 900) $("callPane").scrollIntoView({behavior: "smooth"});
 }
 $("callList").addEventListener("click", e => { const b = e.target.closest("[data-call]"); if (b) showCall(b.dataset.call); });
+$("callBlock").onclick = async () => {
+  if (!confirm("Block this number? Its calls will be rejected without being answered. You can undo this in Settings.")) return;
+  try { await api(`/api/spam/calls/${openCall}/block`, {method: "POST"}); toast("Number blocked"); showCall(openCall, false); }
+  catch (ex) { toast(ex.message); }
+};
+$("callNotSpam").onclick = async () => {
+  try { await api(`/api/spam/calls/${openCall}/not-spam`, {method: "POST"}); toast("Marked not spam. This number will always get through."); loaders.calls(); }
+  catch (ex) { toast(ex.message); }
+};
 $("callTranscript").addEventListener("click", e => {
   const id = e.target.dataset.ticketlink; if (!id) return;
   go("tickets"); setTimeout(() => showTicket(+id), 300);

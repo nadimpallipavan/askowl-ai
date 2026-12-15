@@ -264,7 +264,7 @@ def test_phone_press_two_for_spanish(client, fake_translator):
 
 def test_phone_without_spanish_has_no_offer(client, fake_translator):
     h, slug = _biz(client, "Solo Ingles Dental", "boss@soloingles.com", spanish=False)
-    x = client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-en-a"}).text
+    x = client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-en-a", "From": "+15550002000"}).text
     assert i18n.SPANISH_OFFER not in x and 'input="speech"' in x
     x = client.post(f"/voice/{slug}/respond", data={"CallSid": "CA-en-a", "Digits": "2"}).text
     assert 'language="en-US"' in x  # pressing 2 does nothing special

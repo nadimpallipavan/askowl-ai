@@ -42,7 +42,17 @@ async def voice_incoming(slug: str, request: Request, db: Session = Depends(get_
     if not org:
         return _xml(voice.unknown_line())
     p = await _params(request)
-    return _xml(voice.incoming(db, org, p.get("CallSid", ""), p.get("From", "")))
+    return _xml(voice.incoming(db, org, p.get("CallSid", ""), p.get("From", ""), p))
+
+
+@router.post("/voice/{slug}/screen")
+async def voice_screen(slug: str, request: Request, db: Session = Depends(get_db)):
+    """The caller's answer to the robot check ("to reach us, press 1")."""
+    org = _org(db, slug)
+    if not org:
+        return _xml(voice.unknown_line())
+    p = await _params(request)
+    return _xml(voice.screen(db, org, p.get("CallSid", ""), p.get("Digits", "")))
 
 
 @router.post("/voice/{slug}/respond")

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import CallTurn, Organization, VoiceCall
-from app.services import calls, i18n, intake, rag, tickets
+from app.services import calls, i18n, intake, rag, spam, tickets
 
 # After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
 # Any other word ("no signal on my TV") means it's a real question.
@@ -187,7 +187,7 @@ def usage(db: Session, org: Organization, days: int = 30) -> dict:
     month = db.scalars(
         select(VoiceCall).where(VoiceCall.org_id == org.id, VoiceCall.started_at >= _month_start(now))
     ).all()
-    answered = [c for c in month if c.status != "blocked"]
+    answered = [c for c in month if c.status not in ("blocked", "spam")]
     minutes = sum(_billed_minutes(_seconds(c, now)) for c in month)
     rate = config.VOICE_COST_PER_MINUTE.get(org.voice_provider, 0.0)
     limit = org.voice_minutes_limit or 0
@@ -234,21 +234,40 @@ def usage(db: Session, org: Organization, days: int = 30) -> dict:
 # ---------------------------------------------------------------- call flow
 
 
-def incoming(db: Session, org: Organization, call_id: str = "", caller: str = "") -> str:
+def incoming(db: Session, org: Organization, call_id: str = "", caller: str = "", params: dict | None = None) -> str:
     limit = org.voice_minutes_limit or 0
     over = limit and minutes_this_month(db, org) >= limit
-    if call_id and not _find_call(db, org, call_id):
-        db.add(
-            VoiceCall(
-                org_id=org.id,
-                call_id=call_id[:120],
-                provider=org.voice_provider,
-                caller=caller[:100],
-                status="blocked" if over else "in_progress",
-            )
-        )
-        db.commit()
+    decision = spam.Decision()
     call = _find_call(db, org, call_id) if call_id else None
+    if call_id and call is None:
+        decision = spam.check(db, org, caller, params)
+        status = "spam" if decision.action == "block" else "blocked" if over else "in_progress"
+        if decision.action == "screen" and not over:
+            status = "screening"
+        call = VoiceCall(
+            org_id=org.id,
+            call_id=call_id[:120],
+            provider=org.voice_provider,
+            caller=caller[:100],
+            status=status,
+            spam_reason=decision.reason[:300] if decision.action != "allow" else "",
+        )
+        db.add(call)
+        db.commit()
+    elif call is None:  # no call id (shouldn't happen with real carriers): still apply the block list
+        decision = spam.check(db, org, caller, params)
+    if decision.action == "block":
+        # Rejected before answering: the caller hears it ring off, and it uses no minutes.
+        if call is not None:
+            _log(db, call, "event", f"Rejected without answering: {decision.reason}.")
+            _end_as_spam(db, org, call, decision.reason)
+            call.ended_at = _now()  # never answered: 0 seconds, and the record is finished now
+            db.commit()
+            calls.finish(db, org, call)
+        return _twiml('<Reject reason="rejected"/>')
+    if decision.action == "screen" and not over:
+        _log(db, call, "event", f"Robot check: {decision.reason}.")
+        return _twiml(_screen_gather(org))
     if over:
         msg = i18n.t("en", "call_unavailable", name=org.name)
         _log(db, call, "event", "This month's phone minutes were used up, so the assistant didn't answer.")
@@ -257,6 +276,48 @@ def incoming(db: Session, org: Organization, call_id: str = "", caller: str = ""
     if call and not _has_turns(db, call):
         _log(db, call, "assistant", greeting(org) + (f" {i18n.SPANISH_OFFER}" if spanish_on(org) else ""))
     return _twiml(_gather(org, greeting(org), offer_spanish=spanish_on(org)))
+
+
+# ---------------------------------------------------------------- spam calls
+SCREEN_PROMPT = "Thanks for calling {name}. To reach us, please press 1."
+SCREEN_PROMPT_ES = "Para continuar, oprima uno."
+SALES_GOODBYE = "Sorry, we're not interested. Please remove this number from your list. Goodbye."
+SALES_GOODBYE_ES = "No nos interesa, gracias. Por favor, quite este número de su lista. Adiós."
+
+
+def _screen_gather(org: Organization) -> str:
+    action = f"{config.PUBLIC_BASE_URL.rstrip('/')}/voice/{org.slug}/screen"
+    spoken = _say(SCREEN_PROMPT.format(name=org.name)) + (_say(SCREEN_PROMPT_ES, "es") if spanish_on(org) else "")
+    return (
+        f'<Gather input="dtmf" numDigits="1" timeout="6" action={quoteattr(action)} method="POST">{spoken}</Gather>'
+        + f'<Redirect method="POST">{escape(action)}</Redirect>'  # nothing pressed: the check failed
+    )
+
+
+def _end_as_spam(db: Session, org: Organization, call: VoiceCall, reason: str) -> None:
+    call.status, call.spam_reason = "spam", reason[:300]
+    db.commit()
+
+
+def screen(db: Session, org: Organization, call_id: str, digits: str) -> str:
+    """The answer to "press 1": real callers go on to the assistant; anything else ends the call."""
+    call = _find_call(db, org, call_id)
+    if call is None or call.status != "screening":  # unknown call, or already decided
+        return _twiml("<Hangup/>") if call is None or call.status == "spam" else incoming(db, org, call_id)
+    if digits.strip() == "1":
+        call.status = "in_progress"
+        db.commit()
+        _log(db, call, "event", "Passed the robot check.")
+        return incoming(db, org, call_id)
+    why = call.spam_reason or "Suspicious call"
+    reason = f"Didn't pass the robot check ({why})"
+    _log(db, call, "event", "Didn't press 1, so the call was ended." if not digits else f"Pressed {digits[:3]}, not 1.")
+    _end_as_spam(db, org, call, reason)
+    if spam.failed_checks(db, org, call.caller) >= spam.AUTO_BLOCK_AFTER and spam.maybe_auto_block(
+        db, org, call.caller, "Failed the robot check twice"
+    ):
+        _log(db, call, "event", "Number blocked automatically after failing the robot check twice.")
+    return _twiml(_say("Goodbye.") + "<Hangup/>")
 
 
 def _log(db: Session, call: VoiceCall | None, speaker: str, text: str, ticket_id=None) -> None:
@@ -268,7 +329,9 @@ def _log(db: Session, call: VoiceCall | None, speaker: str, text: str, ticket_id
 
 
 def _has_turns(db: Session, call: VoiceCall) -> bool:
-    return db.query(CallTurn.id).filter(CallTurn.call_pk == call.id).first() is not None
+    """Has the assistant said anything yet? (Robot-check notes don't count.)"""
+    q = db.query(CallTurn.id).filter(CallTurn.call_pk == call.id, CallTurn.speaker == "assistant")
+    return q.first() is not None
 
 
 def _log_end(db: Session, org: Organization, call: VoiceCall | None, said: str) -> None:
@@ -314,6 +377,15 @@ def respond(
         _log(db, call, "caller", speech)
         _log(db, call, "assistant", i18n.t(lang, "call_bye"))
         return _twiml(_say(i18n.t(lang, "call_bye"), lang) + "<Hangup/>")
+    script = spam.is_sales_call(speech) if org.spam_end_sales else ""
+    if script and call is not None:  # a sales pitch or robocall: no ticket, no alert
+        goodbye = SALES_GOODBYE_ES if lang == "es" else SALES_GOODBYE
+        _log(db, call, "caller", speech)
+        _log(db, call, "assistant", goodbye)
+        _end_as_spam(db, org, call, f"Sales or robocall script: “{script}”")
+        if spam.maybe_auto_block(db, org, call.caller, f"Sales or robocall: {script}"[:200]):
+            _log(db, call, "event", "Number blocked automatically.")
+        return _twiml(_say(goodbye, lang) + "<Hangup/>")
 
     if call:
         call.turns += 1
@@ -439,7 +511,9 @@ def status(db: Session, org: Organization, call_id: str, call_status: str, durat
     already_ended = call.ended_at is not None
     call.duration_seconds = seconds
     call.ended_at = _now()
-    if call.status != "blocked":
+    if call.status == "screening":  # hung up during the robot check
+        call.status, call.spam_reason = "spam", f"Hung up at the robot check ({call.spam_reason or 'suspicious'})"
+    elif call.status not in ("blocked", "spam"):
         call.status = "completed"
     db.commit()
     if not already_ended:  # carriers can send "ended" more than once

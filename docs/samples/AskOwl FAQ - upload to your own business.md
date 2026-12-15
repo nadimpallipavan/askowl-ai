@@ -24,6 +24,9 @@ Yes. The business lists its services, such as a 60-minute cleaning, and its open
 ## Can AskOwl answer the phone?
 Yes. You connect a phone number from Telnyx or Twilio. Callers speak their question and hear the answer, and they can be transferred to your staff. You choose the most minutes per month and the longest call, so the bill never surprises you.
 
+## Does AskOwl stop spam calls?
+Yes. Callers with a hidden number, a caller ID that fails the phone company's check, or who call over and over hear "To reach us, please press 1" before the assistant answers; people press 1 and robocalls don't. Sales pitches like "your car's extended warranty" are ended politely. You can block or always allow any number, and numbers that keep failing are blocked automatically. Spam calls never create tickets or alerts, and blocked numbers are rejected before the call is answered, so they use none of your minutes. Settings → Spam calls has the options, and every stopped call is on the Calls page with the reason.
+
 ## Does AskOwl speak Spanish?
 Yes. Turn on Spanish in Settings, under Languages. Website visitors who write in Spanish, or whose browser is in Spanish, get the chat in Spanish, and there's an English and Español button. Callers hear "Para español, oprima dos" and the rest of the call is in Spanish. Your documents can stay in English: AskOwl translates the answer on its own server and checks that every price, time and number is unchanged, and the answer says it was translated automatically. Your team sees each Spanish question with an English translation.
 
