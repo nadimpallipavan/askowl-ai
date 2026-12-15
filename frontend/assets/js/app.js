@@ -621,7 +621,7 @@ loaders.tickets = async () => {
     const action = t.status === "handoff" ? `<button class="ghost" data-close="${t.id}">Mark done</button>`
       : t.status === "closed" ? `<button class="link" data-reopen="${t.id}">Reopen</button>` : "";
     return `<tr class="${openTicket === t.id ? "picked" : ""}"><td>${t.id}</td><td class="small">${when(t.created_at)}</td><td>${fromCell(t)}</td>
-      <td>${esc(t.question)}${langTag(t)}${t.question_en ? `<div class="small muted">In English: ${esc(t.question_en)}</div>` : ""}<div class="reply">${esc(t.answer.slice(0, 180))}${t.answer.length > 180 ? "…" : ""}</div></td>
+      <td>${esc(t.question)}${langTag(t)}${t.after_hours ? ' <span class="tag gray" title="Came in while you were closed">After hours</span>' : ""}${t.question_en ? `<div class="small muted">In English: ${esc(t.question_en)}</div>` : ""}<div class="reply">${esc(t.answer.slice(0, 180))}${t.answer.length > 180 ? "…" : ""}</div></td>
       <td>${t.status === "ai_resolved" ? "" : assignSelect(t)}</td>
       <td><span class="tag ${cls}">${label}</span></td><td><button class="link" data-openticket="${t.id}">Open</button> ${action}</td></tr>`;
   }).join("") : `<tr><td colspan="7" class="muted">Nothing here.</td></tr>`;
@@ -1151,6 +1151,59 @@ loaders.settings = async () => {
   await loadIntake();
   await loadLanguages();
   await loadSpam();
+  await loadOffice();
+};
+
+// ---------------- Office hours (admins) ----------------
+function officeHoursRows(hours) {
+  $("officeRows").innerHTML = DAYS.map((d, i) => {
+    const h = hours.find(x => x.day === i);
+    return `<tr><td>${d}</td><td><input type="checkbox" data-oopen="${i}" ${h ? "checked" : ""} aria-label="Open on ${d}"></td>
+      <td><input type="time" data-ostart="${i}" value="${h ? h.start : "09:00"}" aria-label="${d} opens"></td>
+      <td><input type="time" data-oend="${i}" value="${h ? h.end : "17:00"}" aria-label="${d} closes"></td></tr>`;
+  }).join("");
+}
+function closedRow(c = {}) {
+  const row = document.createElement("div");
+  row.className = "closed-row";
+  row.innerHTML = `<label class="inline">From <input type="date" name="from" value="${esc(c.from || "")}"></label>
+    <label class="inline">to <input type="date" name="to" value="${esc(c.to || "")}"></label>
+    <input name="note" maxlength="80" placeholder="Reason, e.g. Christmas" value="${esc(c.note || "")}" aria-label="Reason">
+    <button type="button" class="link" data-closeddel>Remove</button>`;
+  return row;
+}
+function officeNow(r) {
+  const el = $("officeNow");
+  el.textContent = r.enabled ? (r.now.open ? "Right now: open. " : "Right now: closed. ") + r.now.text : "Off: customers aren't told about opening hours.";
+  el.className = "office-now small " + (r.enabled ? (r.now.open ? "is-open" : "is-closed") : "muted");
+}
+async function loadOffice() {
+  const r = await api("/api/settings/hours"), f = $("officeForm");
+  f.enabled.checked = r.enabled; f.timezone.value = r.timezone; f.message.value = r.message; f.after_hours_number.value = r.after_hours_number;
+  officeHoursRows(r.hours);
+  $("closedRows").innerHTML = ""; r.closed.forEach(c => $("closedRows").appendChild(closedRow(c)));
+  officeNow(r); $("officeMsg").textContent = "";
+}
+$("officeCopy").onclick = async () => { officeHoursRows((await api("/api/booking/settings")).hours); toast("Copied. Save to keep them."); };
+$("closedAdd").onclick = () => { const r = closedRow(); $("closedRows").appendChild(r); r.querySelector("input").focus(); };
+$("closedRows").addEventListener("click", e => { if (e.target.dataset.closeddel !== undefined) e.target.closest(".closed-row").remove(); });
+$("officeForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, msg = $("officeMsg");
+  const hours = DAYS.map((_, i) => document.querySelector(`[data-oopen="${i}"]`).checked
+    ? {day: i, start: document.querySelector(`[data-ostart="${i}"]`).value, end: document.querySelector(`[data-oend="${i}"]`).value} : null).filter(Boolean);
+  const closed = [...$("closedRows").children].map(r => ({from: r.querySelector('[name="from"]').value, to: r.querySelector('[name="to"]').value, note: r.querySelector('[name="note"]').value.trim()}))
+    .filter(c => c.from || c.to || c.note);
+  msg.className = "small err";
+  if (closed.some(c => !c.from)) return (msg.textContent = "Each closed period needs a start date.");
+  try {
+    const r = await api("/api/settings/hours", {method: "PUT", json: {
+      enabled: f.enabled.checked, timezone: f.timezone.value.trim(), hours, closed,
+      message: f.message.value, after_hours_number: f.after_hours_number.value.trim(),
+    }});
+    officeNow(r); msg.className = "small muted"; msg.textContent = "Saved.";
+    setTimeout(() => { if (msg.textContent === "Saved.") msg.textContent = ""; }, 2000);
+  } catch (ex) { msg.textContent = ex.message; }
 };
 
 // ---------------- Spam calls (admins) ----------------

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.25.0 — 2026-12-14 — Office hours
+- Settings → Office hours (off until turned on): weekly hours (or "Copy booking hours"), closed days with a
+  reason (holidays), your own "we're closed" message, and a number for urgent calls after hours.
+- Live answer to "Are you open now?", "What time do you close?", "¿Están abiertos?" ("Yes, we're open now
+  until 5:00 PM" / "We're closed right now (Christmas). We'll be back on Monday at 9:00 AM."). Only whole
+  open-now questions: "Are you open on Saturdays?" is still answered from your documents.
+- Calls after hours: the greeting adds that you're closed and when you're back. Questions for a person go to
+  the after-hours number if set; otherwise "Our team ... will call you back tomorrow at 9:00 AM".
+- Website chat after hours: a notice when the chat opens, and handoffs say when the team will reply.
+- Tickets that came in while closed are tagged "After hours". Spanish wording for all of it.
+- Fix: a "Saved." message timer no longer wipes an error shown just after it (Office hours form).
+
 ## 0.24.0 — 2026-12-14 — Spam call protection
 - Settings → Spam calls, on for every business by default ("Check suspicious callers"):
   - Hidden numbers, caller IDs that fail the carrier's STIR/SHAKEN check (Twilio `StirVerstat`, Telnyx

@@ -13,7 +13,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.24.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.25.0">
 </head>
 <body>
 
@@ -587,6 +587,28 @@
           <p class="small muted">Plumber: "What's the address?", "How urgent is it?" (Today / This week / No rush). Dental office: "Are you a new or existing patient?" (New / Existing). Internet provider: "What's your account number?" On the phone, email and phone-number questions are skipped (the caller's number is already known).</p>
         </details>
       </div>
+      <div class="card" id="officeCard">
+        <h2>Office hours</h2>
+        <p class="muted small">When your team is there. The assistant answers around the clock either way. Outside these hours, callers and website visitors are told you're closed and when you'll be back, questions for a person say when the team will reply, and "Are you open now?" gets a live answer.</p>
+        <form id="officeForm" class="stack" novalidate>
+          <label class="check"><input type="checkbox" name="enabled"> Use office hours</label>
+          <p class="office-now small" id="officeNow"></p>
+          <div class="row wrap">
+            <label class="inline">Time zone <input name="timezone" list="tzList" style="width:220px"></label>
+            <button type="button" class="ghost" id="officeCopy">Copy booking hours</button>
+          </div>
+          <table class="hours"><thead><tr><th>Day</th><th>Open</th><th>From</th><th>To</th></tr></thead><tbody id="officeRows"></tbody></table>
+          <h3>Closed days</h3>
+          <p class="muted small">Holidays and other days you're closed. Customers hear the reason, like "We're closed right now (Christmas)".</p>
+          <div id="closedRows" class="closed-rows"></div>
+          <div><button type="button" class="ghost" id="closedAdd">Add closed days</button></div>
+          <label>Your own "we're closed" message (optional)
+            <textarea name="message" rows="2" maxlength="500" placeholder="Leave empty to say: We're closed right now. We'll be back tomorrow at 9:00 AM."></textarea></label>
+          <label>Number for urgent calls after hours (optional)
+            <input name="after_hours_number" maxlength="40" placeholder="e.g. +1 555 010 0199, an on-call phone. Leave empty to take a message."></label>
+          <div class="row"><button class="primary">Save office hours</button><span id="officeMsg" class="small"></span></div>
+        </form>
+      </div>
       <div class="card" id="spamCard">
         <h2>Spam calls</h2>
         <p class="muted small">Stop robocalls and sales calls before they reach the assistant or your team. Spam calls never create tickets or alerts. Blocked numbers are rejected before the call is answered, so they use no minutes.</p>
@@ -662,6 +684,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.24.0"></script>
+<script src="/assets/js/app.js?v=0.25.0"></script>
 </body>
 </html>

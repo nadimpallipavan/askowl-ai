@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Chunk, Organization
-from app.services import embeddings, i18n, language, llm, semantic, translate
+from app.services import embeddings, i18n, language, llm, office, semantic, translate
 
 # Worded so they're true whether or not someone from the team is free right now.
 HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll pass it to our team so the right person can help."
@@ -309,6 +309,8 @@ def _sources(hits: list[Hit]) -> list[dict]:
 
 def answer(db: Session, org: Organization, question: str, lang: str = "en") -> Answer:
     question = question.strip()
+    if org.office_hours_enabled and office.asks_if_open(question):  # live answer from the office hours
+        return Answer(question, office.open_answer(org, lang), 1.0, False, mode="hours", lang=lang)
     if lang != "en":
         return _answer_other(db, org, question, lang)
     if wants_human(question):

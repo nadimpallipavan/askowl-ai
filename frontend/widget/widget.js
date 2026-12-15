@@ -113,6 +113,7 @@
 
   var $ = function (s) { return root.querySelector(s); };
   var panel = $(".panel"), msgs = $(".msgs"), input = $("input"), color = "#4f46e5", greeted = false, greetingEl = null;
+  var officeNote = "", closedEl = null;  // "We're closed right now..." outside office hours
 
   function words() {  // the fixed words on screen, in the current language
     root.host.lang = lang;
@@ -196,6 +197,8 @@
         panel.dataset.greeting = cfg.greeting;
         if (greetingEl && greetingEl.parentNode) greetingEl.textContent = cfg.greeting;
         intakeQs = cfg.intake || [];
+        officeNote = (cfg.office && !cfg.office.open && cfg.office.message) || "";
+        if (closedEl && closedEl.parentNode) closedEl.textContent = officeNote;
         $(".langbtn").hidden = langs.length < 2;
         if (cfg.booking) { $(".bookbtn").hidden = false; $(".bookbtn").onclick = function () { startBooking(); }; }
         words();
@@ -220,6 +223,7 @@
     if (panel.classList.contains("open")) {
       if (!greeted) {
         greetingEl = add(panel.dataset.greeting || T("hi"), "bot"); greeted = true;
+        if (officeNote) closedEl = add(officeNote, "note");
         if (chat) poll(true);  // came back to the site in the same tab: show the conversation so far
       }
       input.focus();
@@ -413,7 +417,7 @@
         if (res.ok && res.j.handoff) {
           if (res.j.contact_key) askContact(res.j.ticket_id, res.j.contact_key);
           else add(T("followUp", { id: res.j.ticket_id }), "note");
-          add(T("canJoin"), "note");
+          add(res.j.after_hours || T("canJoin"), "note");
         }
       })
       .catch(function () { if (typing) typing.textContent = T("offlineAsk"); });

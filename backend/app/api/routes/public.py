@@ -11,7 +11,7 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn
-from app.services import booking, chats, i18n, intake, language, rag, tickets
+from app.services import booking, chats, i18n, intake, language, office, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -66,6 +66,7 @@ def widget_config(slug: str, lang: str | None = None, db: Session = Depends(get_
         else i18n.t(lang, "chat_greeting", name=org.name),
         "booking": booking.is_open(db, org),
         "intake": [intake.localized(q, lang) for q in intake.questions(org, "web")],
+        "office": {"open": not office.is_closed(org), "message": office.closed_message(org, lang)},
     }
 
 
@@ -167,6 +168,8 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
         "message_id": m.id,
         "translated": answer.translated,
     }
+    if answer.handoff and office.is_closed(org):
+        out["after_hours"] = office.team_back(org, lang)
     if answer.handoff:
         out["contact_key"] = tickets.contact_key(ticket.id)  # lets this visitor leave an email or phone
     return out

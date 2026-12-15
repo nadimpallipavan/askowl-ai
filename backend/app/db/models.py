@@ -61,6 +61,12 @@ class Organization(Base):
     spam_mode: Mapped[str] = mapped_column(String(10), default="screen")
     spam_auto_block: Mapped[bool] = mapped_column(Boolean, default=True)  # block numbers that keep failing
     spam_end_sales: Mapped[bool] = mapped_column(Boolean, default=True)  # end sales and robocall scripts
+    # Office hours: when the team is there (chat and phone behave differently while closed)
+    office_hours_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    office_hours: Mapped[str] = mapped_column(Text, default="")  # [{"day", "start", "end"}] like booking hours
+    office_closed: Mapped[str] = mapped_column(Text, default="[]")  # [{"from", "to", "note"}] holidays
+    office_message: Mapped[str] = mapped_column(Text, default="")  # the business's own "we're closed" text
+    office_after_hours_number: Mapped[str] = mapped_column(String(40), default="")  # urgent calls when closed
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     users: Mapped[list["User"]] = relationship(back_populates="org", cascade="all, delete-orphan")
@@ -172,6 +178,7 @@ class Ticket(Base):
     lang: Mapped[str] = mapped_column(String(5), default="en")  # the customer's language
     question_en: Mapped[str] = mapped_column(Text, default="")  # English version for the team (Spanish questions)
     answer_en: Mapped[str] = mapped_column(Text, default="")  # the English answer before translation
+    after_hours: Mapped[bool] = mapped_column(Boolean, default=False)  # came in while the business was closed
 
 
 class Service(Base):

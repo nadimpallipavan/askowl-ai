@@ -97,6 +97,12 @@ _ADDED_COLUMNS = [
     ("organizations", "spam_auto_block", "BOOLEAN NOT NULL DEFAULT TRUE"),
     ("organizations", "spam_end_sales", "BOOLEAN NOT NULL DEFAULT TRUE"),
     ("voice_calls", "spam_reason", "VARCHAR(300) NOT NULL DEFAULT ''"),
+    ("organizations", "office_hours_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),  # v0.25
+    ("organizations", "office_hours", "TEXT NOT NULL DEFAULT ''"),
+    ("organizations", "office_closed", "TEXT NOT NULL DEFAULT '[]'"),
+    ("organizations", "office_message", "TEXT NOT NULL DEFAULT ''"),
+    ("organizations", "office_after_hours_number", "VARCHAR(40) NOT NULL DEFAULT ''"),
+    ("tickets", "after_hours", "BOOLEAN NOT NULL DEFAULT FALSE"),
 ]
 
 

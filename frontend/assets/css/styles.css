@@ -260,3 +260,10 @@ fieldset.radios input { width:auto; margin-top:3px }
 .chat-head { display:flex; justify-content:space-between; gap:10px; align-items:flex-start }
 .spam-why { background:#fef3f2; color:#b42318; border-radius:8px; padding:6px 10px; margin:6px 0 }
 #spamCount { font-weight:600 }
+
+/* Office hours (v0.25) */
+.office-now { border-radius:8px; padding:6px 10px; margin:0 }
+.office-now.is-open { background:#ecfdf3; color:#067647 } .office-now.is-closed { background:#fffaeb; color:#b54708 }
+.closed-rows { display:grid; gap:8px }
+.closed-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.closed-row input[type="date"] { width:auto } .closed-row input[name="note"] { flex:1 1 180px; width:auto }

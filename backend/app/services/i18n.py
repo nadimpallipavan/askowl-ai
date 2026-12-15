@@ -35,6 +35,18 @@ TEXT = {
         "call_noted": "Thank you, I've noted that.",
         "call_options": "You can say: {options}.",
         "or": "or",
+        # office hours
+        "hours_today": "today at {time}",
+        "hours_tomorrow": "tomorrow at {time}",
+        "hours_weekday": "on {day} at {time}",
+        "hours_date": "on {day}, {month} {date} at {time}",
+        "hours_soon": "as soon as we're back",
+        "hours_closed": "We're closed right now. We'll be back {when}.",
+        "hours_closed_for": "We're closed right now ({note}). We'll be back {when}.",
+        "hours_open_until": "Yes, we're open now until {time}.",
+        "hours_team_back": "Our team is away right now and will get back to you {when}.",
+        "call_ticket_after_hours": "{lead} Our team is away right now and will call you back {when}. "
+        "Your ticket number is {id}. Goodbye.",
         # booking
         "days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
         "months": [
@@ -87,6 +99,17 @@ TEXT = {
         "call_noted": "Gracias, ya lo anoté.",
         "call_options": "Puede decir: {options}.",
         "or": "o",
+        "hours_today": "hoy a las {time}",
+        "hours_tomorrow": "mañana a las {time}",
+        "hours_weekday": "el {day} a las {time}",
+        "hours_date": "el {day} {date} de {month} a las {time}",
+        "hours_soon": "en cuanto volvamos",
+        "hours_closed": "En este momento estamos cerrados. Volvemos {when}.",
+        "hours_closed_for": "En este momento estamos cerrados ({note}). Volvemos {when}.",
+        "hours_open_until": "Sí, estamos abiertos ahora hasta las {time}.",
+        "hours_team_back": "Nuestro equipo no está disponible ahora y le responderá {when}.",
+        "call_ticket_after_hours": "{lead} Nuestro equipo no está disponible ahora y le devolverá la llamada "
+        "{when}. Su número de caso es {id}. Adiós.",
         "days": ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
         "months": [
             "enero",

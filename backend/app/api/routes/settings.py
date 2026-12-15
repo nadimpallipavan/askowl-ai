@@ -6,8 +6,8 @@ from sqlalchemy.orm import Session
 from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
-from app.schemas import IntakeIn, LanguagesIn, SettingsUpdate
-from app.services import embeddings, i18n, intake, llm, semantic, translate, voice
+from app.schemas import IntakeIn, LanguagesIn, OfficeHoursIn, SettingsUpdate
+from app.services import booking, embeddings, i18n, intake, llm, office, semantic, translate, voice
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -111,3 +111,29 @@ def save_languages(body: LanguagesIn, cur: Current = Depends(admin), db: Session
         }
         translate.warm([t for t in texts if t])
     return out
+
+
+@router.get("/hours")
+def get_hours(cur: Current = Depends(current)):
+    return office.settings(cur.org)
+
+
+@router.put("/hours")
+def save_hours(body: OfficeHoursIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """Office hours: when the team is there. Chat and phone tell customers when you're closed."""
+    if not booking.valid_timezone(body.timezone):
+        raise HTTPException(400, "Choose a time zone from the list, e.g. America/New_York.")
+    try:
+        rows = booking.clean_hours([h.model_dump() for h in body.hours])
+        closed = office.clean_closed([c.model_dump() for c in body.closed])
+        number = office.clean_number(body.after_hours_number)
+    except (booking.BookingError, office.OfficeError) as e:
+        raise HTTPException(400, str(e)) from e
+    if body.enabled and not rows:
+        raise HTTPException(400, "Tick at least one day you're open, or turn office hours off.")
+    org = cur.org
+    org.office_hours_enabled, org.timezone = body.enabled, body.timezone
+    org.office_hours, org.office_closed = json.dumps(rows), json.dumps(closed)
+    org.office_message, org.office_after_hours_number = body.message.strip(), number
+    db.commit()
+    return office.settings(org)

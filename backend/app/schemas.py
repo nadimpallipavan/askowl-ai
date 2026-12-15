@@ -209,6 +209,26 @@ class PushUnsubscribeIn(BaseModel):
     id: int | None = None
 
 
+class ClosedDayIn(BaseModel):
+    from_: str = Field(..., alias="from", max_length=10)
+    to: str = Field("", max_length=10)
+    note: str = Field("", max_length=80)
+
+    model_config = {"populate_by_name": True}
+
+    def model_dump(self, **kw):  # keep the "from" key the rest of the app uses
+        return {"from": self.from_, "to": self.to, "note": self.note}
+
+
+class OfficeHoursIn(BaseModel):
+    enabled: bool = False
+    timezone: str = Field("America/New_York", max_length=64)
+    hours: list[HoursIn] = Field(default_factory=list, max_length=21)
+    closed: list[ClosedDayIn] = Field(default_factory=list, max_length=60)
+    message: str = Field("", max_length=500)
+    after_hours_number: str = Field("", max_length=40)
+
+
 class SpamSettingsIn(BaseModel):
     mode: Literal["off", "screen", "strict"] = "screen"
     auto_block: bool = True

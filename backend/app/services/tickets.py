@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Organization, Ticket, TicketEvent, User
+from app.services import office
 from app.services.rag import Answer
 
 
@@ -36,6 +37,7 @@ def create(
         status="handoff" if answer.handoff else "ai_resolved",
         sources=json.dumps(answer.sources),
         lang=answer.lang,
+        after_hours=office.is_closed(org),
         question_en=answer.question_en,
         answer_en=answer.answer_en,
     )
@@ -184,6 +186,7 @@ def to_dict(t: Ticket, db: Session | None = None, names: dict[int, str] | None =
         "call_id": t.call_id,
         "intake": json.loads(t.intake or "[]"),
         "lang": t.lang or "en",
+        "after_hours": bool(t.after_hours),
         "question_en": t.question_en,
         "answer_en": t.answer_en,
     }

@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import CallTurn, Organization, VoiceCall
-from app.services import calls, i18n, intake, rag, spam, tickets
+from app.services import calls, i18n, intake, office, rag, spam, tickets
 
 # After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
 # Any other word ("no signal on my TV") means it's a real question.
@@ -130,8 +130,9 @@ def _gather(org: Organization, prompt: str, lang: str = "en", offer_spanish: boo
 
 
 def _transfer_or_hang_up(org: Organization, message: str, lang: str = "en") -> str:
-    if org.handoff_number:
-        return _twiml(_say(message, lang) + f"<Dial>{escape(org.handoff_number)}</Dial>")
+    number = office.transfer_number(org)
+    if number:
+        return _twiml(_say(message, lang) + f"<Dial>{escape(number)}</Dial>")
     return _twiml(_say(message + i18n.t(lang, "call_later"), lang) + "<Hangup/>")
 
 
@@ -274,8 +275,14 @@ def incoming(db: Session, org: Organization, call_id: str = "", caller: str = ""
         _log_end(db, org, call, msg)
         return _transfer_or_hang_up(org, msg)
     if call and not _has_turns(db, call):
-        _log(db, call, "assistant", greeting(org) + (f" {i18n.SPANISH_OFFER}" if spanish_on(org) else ""))
-    return _twiml(_gather(org, greeting(org), offer_spanish=spanish_on(org)))
+        _log(db, call, "assistant", opening(org) + (f" {i18n.SPANISH_OFFER}" if spanish_on(org) else ""))
+    return _twiml(_gather(org, opening(org), offer_spanish=spanish_on(org)))
+
+
+def opening(org: Organization, lang: str = "en") -> str:
+    """The greeting, plus "we're closed right now..." after hours."""
+    closed = office.closed_message(org, lang)
+    return f"{greeting(org, lang)} {closed}" if closed else greeting(org, lang)
 
 
 # ---------------------------------------------------------------- spam calls
@@ -339,8 +346,11 @@ def _log_end(db: Session, org: Organization, call: VoiceCall | None, said: str) 
     if call is None:
         return
     _log(db, call, "assistant", said)
-    if org.handoff_number:
-        _log(db, call, "event", f"Transferred to {org.handoff_number}.")
+    number = office.transfer_number(org)
+    if number:
+        _log(
+            db, call, "event", f"Transferred to {number}" + (" (after-hours number)." if office.is_closed(org) else ".")
+        )
 
 
 def _call_lang(org: Organization, call: VoiceCall | None, requested: str = "") -> str:
@@ -358,14 +368,14 @@ def respond(
             call.lang = "es"
             db.commit()
         _log(db, call, "event", "The caller chose Spanish.")
-        _log(db, call, "assistant", greeting(org, "es"))
-        return _twiml(_gather(org, greeting(org, "es"), "es"))
+        _log(db, call, "assistant", opening(org, "es"))
+        return _twiml(_gather(org, opening(org, "es"), "es"))
     lang = _call_lang(org, call, lang)
     if call and org.voice_max_call_minutes:
         if _now() - call.started_at > timedelta(minutes=org.voice_max_call_minutes):
             _log(db, call, "event", f"The call reached its {org.voice_max_call_minutes}-minute limit.")
             msg = i18n.t(lang, "call_time_limit")
-            _log_end(db, org, call, msg if org.handoff_number else msg + i18n.t(lang, "call_later"))
+            _log_end(db, org, call, msg if office.transfer_number(org) else msg + i18n.t(lang, "call_later"))
             return _transfer_or_hang_up(org, msg, lang)
 
     speech = (speech or "").strip()
@@ -414,12 +424,17 @@ def respond(
 def _handoff_end(
     db: Session, org: Organization, call: VoiceCall | None, ticket_id: int, lead: str, lang: str = "en"
 ) -> str:
-    """Transfer to the team, or tell the caller they'll be called back."""
-    if org.handoff_number:
+    """Transfer to the team (or the after-hours number), or tell the caller when they'll be called back."""
+    number = office.transfer_number(org)
+    if number:
         said = i18n.t(lang, "call_ticket_transfer", lead=lead, id=ticket_id).strip()
         _log_end(db, org, call, said)
-        return _twiml(_say(said, lang) + f"<Dial>{escape(org.handoff_number)}</Dial>")
-    said = i18n.t(lang, "call_ticket_callback", lead=lead, id=ticket_id).strip()
+        return _twiml(_say(said, lang) + f"<Dial>{escape(number)}</Dial>")
+    if office.is_closed(org):
+        when = office.when_text(office.status(org)["opens_at"], lang)
+        said = i18n.t(lang, "call_ticket_after_hours", lead=lead, id=ticket_id, when=when).strip()
+    else:
+        said = i18n.t(lang, "call_ticket_callback", lead=lead, id=ticket_id).strip()
     _log(db, call, "assistant", said, ticket_id)
     return _twiml(_say(said, lang) + "<Hangup/>")
 
