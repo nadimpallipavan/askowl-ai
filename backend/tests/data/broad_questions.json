@@ -1,0 +1,23 @@
+{
+  "_about": "Broad, topic-only questions (prices, payment, location, hours, plans, contact). Graded like the others: the answer must contain every expected word.",
+  "demo_dental": [
+    {"question": "What are your prices?", "expected_keywords": ["$99", "$129", "$299"]},
+    {"question": "How much do you charge?", "expected_keywords": ["$99"]},
+    {"question": "Where are you?", "expected_keywords": ["120 Ocean"]},
+    {"question": "What's your address?", "expected_keywords": ["120 Ocean"]},
+    {"question": "When are you open?", "expected_keywords": ["8 AM"]}
+  ],
+  "demo_streaming": [
+    {"question": "What are your prices?", "expected_keywords": ["$29.99", "$14.99", "$9.99"]},
+    {"question": "What plans do you have?", "expected_keywords": ["Basic"]},
+    {"question": "How can I pay?", "expected_keywords": ["PayPal"]},
+    {"question": "What are your hours?", "expected_keywords": ["24 hours"]}
+  ],
+  "freshcart": [
+    {"question": "What are your prices?", "expected_keywords": ["log in"]},
+    {"question": "Tell me about pricing", "expected_keywords": ["log in"]},
+    {"question": "What payment methods do you take?", "expected_keywords": ["UPI"]},
+    {"question": "When are you open?", "expected_keywords": ["8 AM"]},
+    {"question": "How do I contact you?", "expected_keywords": ["90000 22222"]}
+  ]
+}

@@ -102,6 +102,75 @@ def _extractive(text: str, max_chars: int = 600, question: str = "") -> str:
     return out.strip() or text[:max_chars]
 
 
+# ---------------------------------------------------------------- broad questions
+# "What are your prices?", "How can I pay?", "Where are you?": a topic and nothing else. Such short
+# questions give the checker model too little to go on, but the business's own section headings name
+# the topic. So: answer from the sections titled with it, as an overview when there are several.
+# heading: words that mark a section about the topic. ask: words that make up a topic-only question.
+TOPICS: dict[str, dict[str, frozenset[str]]] = {
+    "price": {
+        "heading": frozenset("price prices pricing cost costs fee fees rate rates charge charges tariff".split()),
+        "ask": frozenset("price prices pricing priced cost costs charge charges fee fees rate rates tariff".split()),
+    },
+    "payment": {
+        "heading": frozenset("payment payments paying pay".split()),
+        "ask": frozenset("pay paying payment payments card cards".split()),
+    },
+    "location": {
+        "heading": frozenset("location address directions".split()),
+        "ask": frozenset("where location address directions located".split()),
+    },
+    "hours": {
+        "heading": frozenset("hours opening".split()),
+        "ask": frozenset("hours open opening timings when time times close closing".split()),
+    },
+    "contact": {
+        "heading": frozenset("contact".split()),
+        "ask": frozenset("contact reach email phone number".split()),
+    },
+    "plans": {
+        "heading": frozenset("plan plans package packages subscription subscriptions tier tiers membership".split()),
+        "ask": frozenset(
+            "plan plans package packages subscription subscriptions tier tiers membership memberships".split()
+        ),
+    },
+}
+# Words that don't change what a topic question asks ("What payment METHODS do you ACCEPT?").
+_GENERIC = frozenset(
+    """what which whats your you yours do does did have has are is am be the a an of for to in on at with
+    me us we our i my tell about list all any some much how can could would will should please give show
+    there here options option methods method ways way types kinds kind sort available current currently
+    accept take offer info information details detail main different various usual normal standard
+    see find get know like s re they them it its""".split()
+)
+_WORD = re.compile(r"[a-z]+")
+_MONEY = re.compile(r"(?:[$€£₹]|\brs\.?|\binr\b|\busd\b)\s?\d", re.I)
+_SENTENCE = re.compile(r"(?<=[.!?])\s+")
+
+
+def broad_topic(question: str) -> str | None:
+    """The topic of a topic-only question, or None for anything more specific."""
+    q = question.lower().replace("’", "'")
+    words = [w for w in _WORD.findall(q) if w not in _GENERIC]
+    if "how much" in q and not words:  # "How much is it?", "How much do you charge?" is handled below
+        return "price"
+    if not words:
+        return None
+    found = {t for t, v in TOPICS.items() if any(w in v["ask"] for w in words)}
+    if len(found) != 1:
+        return None
+    topic = found.pop()
+    return topic if all(w in TOPICS[topic]["ask"] for w in words) else None
+
+
+def _short_heading(heading: str) -> str:
+    return heading.split(">")[-1].strip()
+
+
+def _sentences(text: str) -> list[str]:
+    return [x.strip() for x in _SENTENCE.split(text.replace("\n", " ")) if x.strip()]
+
+
 @dataclass
 class Hit:
     chunk_id: int
@@ -177,6 +246,17 @@ class OrgIndex:
         scores = cosine_similarity(self.vectorizer.transform([question]), self.matrix)[0]
         i = int(np.argmax(scores))
         return i, float(scores[i])
+
+    def topic_sections(self, topic: str, limit: int = 5) -> list[Hit]:
+        """Sections about a topic: those whose own heading names it; for prices with no such heading,
+        those that state a price in their first two sentences (packages, plans). In document order."""
+        marks = TOPICS[topic]["heading"]
+        titled = [
+            i for i, (_, _, h, _) in enumerate(self.items) if marks & set(_WORD.findall(_short_heading(h).lower()))
+        ]
+        if not titled and topic == "price":
+            titled = [i for i, (_, _, _, t) in enumerate(self.items) if _MONEY.search(" ".join(_sentences(t)[:2]))]
+        return [self.hit(i, 1.0) for i in titled[:limit]]
 
     def hybrid(self, question: str, k: int = 4) -> tuple[list[Hit], bool] | None:
         """Candidates by meaning (+ the keyword pick), scored by the checker. Returns hits sorted by
@@ -296,6 +376,11 @@ def can_answer(db: Session, org: Organization, question: str) -> bool:
 
 
 def _find(index: OrgIndex, question: str) -> tuple[list[Hit], bool, str]:
+    topic = broad_topic(question)
+    if topic:
+        hits = index.topic_sections(topic)
+        if hits:
+            return hits, True, f"topic:{topic}"
     result = index.hybrid(question)
     if result is not None:
         return result[0][: config.TOP_K], result[1], "hybrid"
@@ -305,6 +390,29 @@ def _find(index: OrgIndex, question: str) -> tuple[list[Hit], bool, str]:
 
 def _sources(hits: list[Hit]) -> list[dict]:
     return [{"source": h.source, "section": h.heading, "score": round(h.score, 3)} for h in hits]
+
+
+def _overview(hits: list[Hit], topic: str, max_line: int = 220) -> str:
+    """Several sections about one topic, one line each: "Basic package channels: The Basic package costs $29.99..." """
+    lines = []
+    for h in hits:
+        sentences = _sentences(h.text)
+        if topic == "price":
+            picked = [x for x in sentences if _MONEY.search(x)][:2] or sentences[:1]
+        else:
+            picked = sentences[:1]
+        line = " ".join(picked)
+        if len(line) > max_line:
+            line = line[:max_line].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+        lines.append(f"{_short_heading(h.heading)}: {line}")
+    return "\n".join(lines)
+
+
+def _offline(hits: list[Hit], question: str, mode: str) -> str:
+    """The answer without an AI model: the best section's own words, or an overview for a broad question."""
+    if mode.startswith("topic:") and len(hits) > 1:
+        return _overview(hits, mode.split(":", 1)[1])
+    return _extractive(hits[0].text, question=question)
 
 
 def answer(db: Session, org: Organization, question: str, lang: str = "en") -> Answer:
@@ -338,8 +446,7 @@ def answer(db: Session, org: Organization, question: str, lang: str = "en") -> A
         if generated.strip().upper().startswith("UNKNOWN"):
             return Answer(question, i18n.t("en", "handoff"), top.score, True, sources, context, mode)
         return Answer(question, generated, top.score, False, sources, context, mode)
-    offline = _extractive(top.text, question=question)
-    return Answer(question, offline, top.score, False, sources, context, mode)
+    return Answer(question, _offline(hits, question, mode), top.score, False, sources, context, mode)
 
 
 def _answer_other(db: Session, org: Organization, question: str, lang: str) -> Answer:
@@ -399,9 +506,9 @@ def _answer_other(db: Session, org: Organization, question: str, lang: str) -> A
         return out
 
     if language.detect(top.text) == lang:  # the best section is already in their language
-        out.answer, out.handoff = _extractive(top.text, question=question), False
+        out.answer, out.handoff = _offline(hits, question, mode), False
         return out
-    english = _extractive(top.text, question=q_en)
+    english = _offline(hits, q_en, mode)
     out.answer_en, out.handoff = english, False
     spanish = translate.translate(english, "en", lang)
     if spanish:

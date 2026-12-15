@@ -87,11 +87,24 @@ def main():
     config.SEMANTIC_SEARCH = "on"
     if semantic.available():
         results.append(run("on", db, biz, reworded))
+    broad = json.loads((ROOT / "backend/tests/data/broad_questions.json").read_text())
+    config.SEMANTIC_SEARCH = "on"
+    total = {"right": 0, "wrong": 0, "handed_off": 0}
+    missed = []
+    for key, (org, _) in biz.items():
+        r = grade(db, org, broad[key])
+        for k in total:
+            total[k] += r[k]
+        missed += r["wrong_questions"]
     for r in results:
         name = "keywords only" if r["mode"] == "off" else "meaning + keywords"
         print(f"{name:20} original: {r['original']}   reworded: {r['reworded']}")
         for q in r["wrong_questions"]:
             print(f"    wrong: {q}")
+    print(f"{'Broad questions':20} {total}")
+    for q in missed:
+        print(f"    wrong: {q}")
+    results.append({"mode": "broad", **total, "wrong_questions": missed})
     if semantic.available() and translate.installed():
         spanish = json.loads((ROOT / "backend/tests/data/spanish_questions.json").read_text())
         total = {"right": 0, "wrong": 0, "handed_off": 0}
