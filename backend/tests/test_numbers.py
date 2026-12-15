@@ -216,3 +216,14 @@ def test_telnyx_errors_are_plain(monkeypatch):
     monkeypatch.setattr(httpx, "request", fake_request)
     with pytest.raises(numbers.NumberError, match="no longer available"):
         numbers.telnyx("POST", "number_orders", json={})
+
+
+def test_usage_hides_carrier_and_cost_with_an_askowl_number(client, telnyx):
+    boss = signup(client, "Brand Lines", "boss@brandlines.com")
+    h = boss["headers"]
+    u = client.get("/api/voice/usage", headers=h).json()
+    assert "month_cost" in u and "askowl_numbers" not in u  # own carrier: they pay it, so they see it
+    client.post("/api/numbers", json={"phone_number": "+12125550101"}, headers=h)
+    u = client.get("/api/voice/usage", headers=h).json()
+    assert u["askowl_numbers"] == 1 and "month_minutes" in u
+    assert not {"provider", "cost_per_minute", "month_cost"} & set(u)

@@ -826,8 +826,15 @@ function renderUsage(u) {
   $("v-left").textContent = u.minutes_limit ? `${u.minutes_left} of ${u.minutes_limit} left` : "no monthly limit";
   $("v-calls").textContent = u.month_calls;
   $("v-avg").textContent = u.month_calls ? `about ${u.avg_call_minutes} min each` : "no calls yet";
-  $("v-cost").textContent = usd(u.month_cost);
-  $("v-rate").textContent = `≈ $${Number(u.cost_per_minute).toFixed(3)}/min on ${u.provider === "telnyx" ? "Telnyx" : "Twilio"}`;
+  if (u.askowl_numbers) {  // AskOwl number: calls are part of the plan, nothing to pay per minute
+    $("v-cost-label").textContent = "Phone numbers";
+    $("v-cost").textContent = u.askowl_numbers;
+    $("v-rate").textContent = "included in your plan";
+  } else {
+    $("v-cost-label").textContent = "Estimated phone cost";
+    $("v-cost").textContent = usd(u.month_cost);
+    $("v-rate").textContent = `≈ $${Number(u.cost_per_minute).toFixed(3)}/min on ${u.provider === "telnyx" ? "Telnyx" : "Twilio"}`;
+  }
   $("v-blocked").textContent = u.month_blocked;
   $("voiceChart").innerHTML = u.series.some(d => d.minutes) ? minutesChart(u.series) : "";
   const len = c => c.seconds < 60 ? `${c.seconds}s` : `${Math.floor(c.seconds / 60)}m ${c.seconds % 60}s`;

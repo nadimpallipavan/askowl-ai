@@ -399,7 +399,7 @@
 
       <div class="card">
         <h2>Call limits</h2>
-        <p class="muted small">Limits keep your phone bill predictable. When the monthly limit is reached, callers are transferred to your staff number, or asked to call back.</p>
+        <p class="muted small">Limits keep phone use predictable. When the monthly limit is reached, callers are transferred to your staff number, or asked to call back.</p>
         <form id="limitsForm" class="row wrap">
           <label class="inline">Minutes per month <input name="voice_minutes_limit" type="number" min="0" step="1" style="width:110px"></label>
           <label class="inline">Longest call (minutes) <input name="voice_max_call_minutes" type="number" min="0" max="240" style="width:90px"></label>
@@ -413,7 +413,7 @@
         <div class="kpis">
           <div class="kpi"><div class="label">Minutes used</div><div class="value" id="v-min">–</div><div class="sub" id="v-left"></div></div>
           <div class="kpi"><div class="label">Calls answered</div><div class="value" id="v-calls">–</div><div class="sub" id="v-avg"></div></div>
-          <div class="kpi"><div class="label">Estimated phone cost</div><div class="value" id="v-cost">–</div><div class="sub" id="v-rate"></div></div>
+          <div class="kpi"><div class="label" id="v-cost-label">Estimated phone cost</div><div class="value" id="v-cost">–</div><div class="sub" id="v-rate"></div></div>
           <div class="kpi"><div class="label">Calls over the limit</div><div class="value" id="v-blocked">–</div><div class="sub">sent to staff</div></div>
         </div>
         <div id="voiceChart"></div>

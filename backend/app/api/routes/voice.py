@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Current, current
 from app.db.models import Organization
 from app.db.session import get_db
-from app.services import voice
+from app.services import numbers, voice
 
 router = APIRouter(tags=["voice"])
 
@@ -107,4 +107,9 @@ async def voice_status(slug: str, request: Request, db: Session = Depends(get_db
 
 @router.get("/api/voice/usage")
 def voice_usage(days: int = 30, cur: Current = Depends(current), db: Session = Depends(get_db)):
-    return voice.usage(db, cur.org, max(1, min(days, 90)))
+    u = voice.usage(db, cur.org, max(1, min(days, 90)))
+    lines = [n for n in numbers.live(db, cur.org) if n.status == "active"]
+    if lines:  # an AskOwl number: calls are part of the plan, so no carrier name or cost price
+        u = {k: v for k, v in u.items() if k not in ("provider", "cost_per_minute", "month_cost")}
+        u |= {"askowl_numbers": len(lines)}
+    return u
