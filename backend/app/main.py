@@ -49,22 +49,24 @@ async def lifespan(_: FastAPI):
 
 
 async def _hourly() -> None:
-    """Background chores, once an hour: release the numbers of businesses that stopped paying."""
-    from app.services import numbers
+    """Background chores, once an hour: release the numbers of businesses that stopped paying,
+    and record today's numbers for AskOwl HQ's trend lines."""
+    from app.services import hq, numbers
 
     def run() -> None:
         with SessionLocal() as db:
-            done = numbers.sweep(db)
-        if any(done.values()):
-            log.info("phone numbers: %s", done)
+            if numbers.enabled():
+                done = numbers.sweep(db)
+                if any(done.values()):
+                    log.info("phone numbers: %s", done)
+            hq.snapshot(db)
 
     await asyncio.sleep(300)  # let the server settle after a restart
     while True:
-        if numbers.enabled():
-            try:
-                await asyncio.to_thread(run)
-            except Exception:  # never let a chore stop the loop
-                log.exception("hourly phone-number check failed")
+        try:
+            await asyncio.to_thread(run)
+        except Exception:  # never let a chore stop the loop
+            log.exception("hourly chores failed")
         await asyncio.sleep(3600)
 
 

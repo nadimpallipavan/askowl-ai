@@ -11,10 +11,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import config
-from app.db.models import Document, Organization, PhoneNumber, Ticket, User, VoiceCall
-from app.services import numbers, plans
+from app.db.models import Document, MetricSnapshot, Organization, PhoneNumber, Ticket, User, VoiceCall
+from app.services import email, numbers, plans, semantic, translate
+from app.version import VERSION
 
 log = logging.getLogger(__name__)
+STARTED = datetime.now(UTC)  # when this server process started (platform health)
 STATUS_NAMES = {
     "trial": "On trial",
     "trial_ended": "Trial ended",
@@ -77,9 +79,11 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
         ).all()
     )
     last = dict(db.execute(select(Ticket.org_id, func.max(Ticket.created_at)).group_by(Ticket.org_id)).all())
+    live = _counts(db, Ticket.org_id, Ticket.channel.in_(("web", "voice", "api")))  # real customers, not Try it
+    calls = _counts(db, VoiceCall.org_id)
     owners: dict[int, str] = {}
-    for org_id, email in db.execute(select(User.org_id, User.email).where(User.role == "owner").order_by(User.id)):
-        owners.setdefault(org_id, email)
+    for org_id, addr in db.execute(select(User.org_id, User.email).where(User.role == "owner").order_by(User.id)):
+        owners.setdefault(org_id, addr)
 
     q = (query or "").strip().lower()
     out = []
@@ -107,6 +111,8 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
             "minutes_month": round(int(seconds.get(org.id, 0) or 0) / 60),
             "numbers": lines.get(org.id, 0),
             "last_activity": _aware(last[org.id]).isoformat() if last.get(org.id) else None,
+            "trial_ends_at": _aware(org.trial_ends_at).isoformat() if org.trial_ends_at else None,
+            "went_live": bool(live.get(org.id) or calls.get(org.id)),
         }
         if q and q not in f"{row['name']} {row['slug']} {row['owner']}".lower():
             continue
@@ -163,6 +169,99 @@ def summary(db: Session) -> dict:
         "signups": [{"date": d.isoformat(), "count": per_day[d]} for d in days],
         "billing": _billing_mode(),
         "numbers_on": numbers.enabled(),
+        "arr": round(mrr * 12, 2),
+        "funnel": funnel(rows),
+        "attention": attention(rows, now),
+        "recent": [_brief(r) for r in rows[:6]],
+        "trend": trend(db),
+        "health": health(db, now),
+    }
+
+
+def _brief(r: dict) -> dict:
+    keys = ("id", "name", "owner", "created_at", "plan_name", "status", "status_name", "documents", "went_live")
+    return {k: r[k] for k in keys}
+
+
+def funnel(rows: list[dict]) -> list[dict]:
+    """Where businesses get to: signed up → added knowledge → real customers used it → chose a plan."""
+    steps = [
+        ("Signed up", lambda r: True),
+        ("Added knowledge", lambda r: r["documents"] > 0),
+        ("Went live", lambda r: r["went_live"]),
+        ("Paying", lambda r: r["status"] in ("active", "past_due")),
+    ]
+    first = len(rows) or 1
+    return [
+        {"step": n, "count": c, "share": round(c / first, 3)} for n, f in steps for c in [sum(1 for r in rows if f(r))]
+    ]
+
+
+def attention(rows: list[dict], now: datetime) -> list[dict]:
+    """Businesses worth a personal email today, most urgent first."""
+    out = []
+    for r in rows:
+        created = datetime.fromisoformat(r["created_at"]) if r["created_at"] else now
+        if r["status"] == "past_due":
+            out.append((0, r, "Payment failed", "Their card was declined. Stripe retries; a quick email helps."))
+        elif r["status"] == "trial_ended":
+            out.append((1, r, "Trial ended, no plan", "Assistant is paused. Ask what stopped them."))
+        elif r["status"] == "trial" and r["days_left"] is not None and r["days_left"] <= 3:
+            out.append(
+                (
+                    2,
+                    r,
+                    f"Trial ends in {r['days_left']} day{'s' if r['days_left'] != 1 else ''}",
+                    "Good moment to offer help choosing a plan.",
+                )
+            )
+        elif r["documents"] == 0 and now - created > timedelta(days=2) and r["status"] != "early_access":
+            out.append((3, r, "Never added knowledge", "Signed up but the assistant knows nothing yet."))
+        elif r["documents"] and not r["went_live"] and now - created > timedelta(days=5) and r["status"] == "trial":
+            out.append((4, r, "Not live yet", "Has documents but no website chat or calls."))
+    out.sort(key=lambda x: (x[0], x[1]["created_at"] or ""))
+    return [{**_brief(r), "reason": reason, "hint": hint} for _, r, reason, hint in out[:12]]
+
+
+def snapshot(db: Session, now: datetime | None = None) -> None:
+    """Record today's numbers (called hourly; the last write of the day wins)."""
+    now = now or _now()
+    rows = businesses(db)
+    day = now.date().isoformat()
+    row = db.get(MetricSnapshot, day) or MetricSnapshot(day=day)
+    row.businesses = len(rows)
+    row.paying = sum(1 for r in rows if r["status"] in ("active", "past_due"))
+    row.trials = sum(1 for r in rows if r["status"] == "trial")
+    row.mrr = round(sum(r["monthly_value"] for r in rows), 2)
+    row.updated_at = now
+    db.merge(row)
+    db.commit()
+
+
+def trend(db: Session, days: int = 90) -> list[dict]:
+    snapshot(db)  # today's point is always current
+    since = (_now() - timedelta(days=days)).date().isoformat()
+    q = select(MetricSnapshot).where(MetricSnapshot.day >= since).order_by(MetricSnapshot.day)
+    return [
+        {"day": s.day, "businesses": s.businesses, "paying": s.paying, "trials": s.trials, "mrr": s.mrr}
+        for s in db.scalars(q)
+    ]
+
+
+def health(db: Session, now: datetime) -> dict:
+    since = now - timedelta(days=1)
+    return {
+        "version": VERSION,
+        "environment": config.APP_ENV,
+        "up_since": STARTED.isoformat(),
+        "billing": _billing_mode(),
+        "phone_numbers": "on" if numbers.enabled() else "off",
+        "email": "on" if email.enabled() else "off",
+        "search": "meaning + keywords" if semantic.status() == "on" else "keywords",
+        "spanish": translate.status()["engine"],
+        "documents": db.scalar(select(func.count(Document.id))) or 0,
+        "conversations_24h": db.scalar(select(func.count(Ticket.id)).where(Ticket.created_at >= since)) or 0,
+        "calls_24h": db.scalar(select(func.count(VoiceCall.id)).where(VoiceCall.started_at >= since)) or 0,
     }
 
 

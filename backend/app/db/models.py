@@ -339,6 +339,19 @@ class PhoneNumber(Base):
     warned_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)  # "will be released" email
 
 
+class MetricSnapshot(Base):
+    """One row per day for AskOwl HQ's trend lines (revenue, businesses), written by the hourly job."""
+
+    __tablename__ = "metric_snapshots"
+
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)  # 2026-12-15
+    businesses: Mapped[int] = mapped_column(Integer, default=0)
+    paying: Mapped[int] = mapped_column(Integer, default=0)
+    trials: Mapped[int] = mapped_column(Integer, default=0)
+    mrr: Mapped[float] = mapped_column(Float, default=0.0)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
 class Webhook(Base):
     """An address AskOwl sends events to (Zapier, Make, Slack, Discord, the business's own system)."""
 

@@ -137,7 +137,6 @@ const isAgent = () => session.get()?.user?.role === "agent";
 
 function go(view) {
   if (isAgent() && ADMIN_VIEWS.has(view)) view = "overview";
-  if (view === "hq" && !session.get()?.user?.platform_admin) view = "overview";
   current = view;
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === view));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("hidden", v.dataset.view !== view));
@@ -154,6 +153,11 @@ const initials = name => (name || "").replace(/\(.*?\)/g, "").split(/[\s&+-]+/).
 // Where a conversation came from, in plain words
 const CHANNEL_NAME = {web: "Website chat", voice: "Phone", playground: "Try it", api: "API"};
 const channelName = c => CHANNEL_NAME[c] || c;
+function ago(iso) {
+  if (!iso) return "never";
+  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 30 ? `${d} days ago` : new Date(iso).toLocaleDateString(undefined, {month: "short", day: "numeric"});
+}
 
 function applyRole(s) {
   document.body.classList.toggle("role-agent", s.user.role === "agent");
@@ -753,99 +757,6 @@ function howFound(a) {
   return {hybrid: "found by meaning", semantic: "found by meaning", keyword: "found by keywords"}[a.mode] || "answered";
 }
 
-
-// ---------------- AskOwl HQ (server owner only) ----------------
-const HQ_STATUS_TAG = {trial: "warn", trial_ended: "bad", active: "ok", past_due: "bad", canceled: "gray", early_access: "gray"};
-const money = n => "$" + Number(n).toLocaleString(undefined, {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2});
-const shortDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, {month: "short", day: "numeric"}) : "–";
-function ago(iso) {
-  if (!iso) return "never";
-  const d = Math.floor((Date.now() - new Date(iso)) / 86400000);
-  return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 30 ? `${d} days ago` : shortDate(iso);
-}
-
-function signupChart(series) {
-  const W = 620, H = 150, pad = 22, n = series.length, bw = (W - pad) / n;
-  const max = Math.max(1, ...series.map(d => d.count));
-  const y = v => (H - 20) - (v / max) * (H - 34);
-  const bars = series.map((d, i) => `<g><title>${d.date}: ${d.count} sign-up${d.count === 1 ? "" : "s"}</title><rect class="bar-ai" x="${pad + i * bw + bw * 0.18}" y="${y(d.count)}" width="${Math.max(1, bw * 0.64)}" height="${Math.max(d.count ? 2 : 0, (H - 20) - y(d.count))}" rx="2"></rect></g>`).join("");
-  const labels = series.map((d, i) => (i % 7 === 0 && i < n - 4) || i === n - 1 ? `<text class="axis" x="${pad + i * bw + bw / 2}" y="${H - 5}" text-anchor="${i === n - 1 ? "end" : "middle"}">${shortDate(d.date + "T12:00:00")}</text>` : "").join("");
-  const grid = `<text class="axis" x="0" y="${y(max) + 4}">${max}</text><text class="axis" x="0" y="${H - 20}">0</text><line x1="${pad}" x2="${W}" y1="${H - 20}" y2="${H - 20}" stroke="var(--line)"></line>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sign-ups per day, last 30 days">${grid}${bars}${labels}</svg>`;
-}
-
-loaders.hq = async () => {
-  const [s, list] = await Promise.all([api("/api/hq/summary"), hqList()]);
-  $("hqMode").textContent = {off: "Billing off", test: "Stripe test mode", live: "Stripe live"}[s.billing] + (s.numbers_on ? " · numbers on" : "");
-  $("hq-total").textContent = s.businesses;
-  $("hq-new").textContent = `${s.new_7d} new this week, ${s.new_30d} this month`;
-  $("hq-paying").textContent = s.paying;
-  $("hq-conv").textContent = s.conversion == null ? "no finished trials yet" : `${pct(s.conversion)} of finished trials`;
-  $("hq-trials").textContent = s.trials;
-  const ended = (s.by_status.find(x => x.status === "trial_ended") || {}).count || 0;
-  $("hq-ended").textContent = ended ? `${ended} ended without a plan` : "none ended without a plan";
-  $("hq-mrr").textContent = money(s.mrr);
-  $("hq-arr").textContent = s.billing === "test" ? "test payments, not real money" : `${money(s.mrr * 12)} a year`;
-  $("hq-convs").textContent = s.conversations_30d.toLocaleString();
-  $("hq-solved").textContent = s.conversations_30d ? `${pct(s.solved_30d / s.conversations_30d)} solved by AI` : "none yet";
-  $("hq-min").textContent = `${s.minutes_month.toLocaleString()} min`;
-  $("hq-cost").textContent = `${s.numbers} number${s.numbers === 1 ? "" : "s"} · about ${money(s.phone_cost_month)} phone cost`;
-  $("hqChart").innerHTML = signupChart(s.signups);
-  const top = Math.max(1, ...s.by_status.map(x => x.count));
-  $("hqStatus").innerHTML = s.by_status.length ? s.by_status.sort((a, b) => b.count - a.count).map(x =>
-    `<div class="hq-bar"><span>${esc(x.name)}</span><div class="track"><div class="fill" style="width:${(x.count / top) * 100}%"></div></div><b>${x.count}</b></div>`).join("")
-    : `<p class="muted small">No businesses yet.</p>`;
-  return list;
-};
-
-async function hqList() {
-  const f = $("hqFilter"), q = new URLSearchParams();
-  if (f.q.value.trim()) q.set("q", f.q.value.trim());
-  if (f.status.value) q.set("status", f.status.value);
-  const r = await api(`/api/hq/businesses?${q}`);
-  $("hqTable").querySelector("tbody").innerHTML = r.businesses.length ? r.businesses.map(hqRow).join("")
-    : `<tr><td colspan="9" class="muted">No businesses match.</td></tr>`;
-}
-
-function hqRow(b) {
-  const status = `<span class="tag ${HQ_STATUS_TAG[b.status] || "gray"}">${esc(b.status_name)}</span>`;
-  const left = b.status === "trial" && b.days_left != null ? ` <span class="muted small">${b.days_left}d left</span>` : "";
-  const paysThroughStripe = b.has_subscription && (b.status === "active" || b.status === "past_due");
-  const actions = paysThroughStripe ? `<span class="muted small">via Stripe</span>` : [
-    b.status === "trial" || b.status === "trial_ended" ? `<button class="ghost" data-hq-extend="${b.id}" data-name="${esc(b.name)}">+7 days</button>` : "",
-    b.status === "early_access" ? `<button class="ghost" data-hq-free="0" data-id="${b.id}" data-name="${esc(b.name)}">End free access</button>`
-      : `<button class="ghost" data-hq-free="1" data-id="${b.id}" data-name="${esc(b.name)}">Give free access</button>`,
-  ].join("");
-  return `<tr>
-    <td class="biz"><b>${esc(b.name)}</b><span class="muted small">${esc(b.owner || b.slug)}</span></td>
-    <td class="small">${shortDate(b.created_at)}</td>
-    <td>${esc(b.plan_name)}<br>${status}${left}</td>
-    <td>${b.monthly_value ? money(b.monthly_value) + '<span class="muted small">/mo</span>' : '<span class="muted">–</span>'}</td>
-    <td>${b.documents}</td>
-    <td>${b.conversations_30d}${b.conversations_30d ? `<br><span class="muted small">${pct(b.solved_30d / b.conversations_30d)} by AI</span>` : ""}</td>
-    <td class="small">${b.minutes_month} min${b.numbers ? `<br>${b.numbers} number${b.numbers === 1 ? "" : "s"}` : ""}</td>
-    <td class="small">${ago(b.last_activity)}</td>
-    <td><div class="actions">${actions}</div></td>
-  </tr>`;
-}
-
-async function hqAction(e) {
-  const b = e.target.closest("[data-hq-extend],[data-hq-free]");
-  if (!b) return;
-  try {
-    if (b.dataset.hqExtend) {
-      if (!confirm(`Give ${b.dataset.name} 7 more days of free trial?`)) return;
-      await api(`/api/hq/businesses/${b.dataset.hqExtend}/extend-trial`, {method: "POST", json: {days: 7}});
-      toast(`${b.dataset.name}: trial extended by 7 days`);
-    } else {
-      const free = b.dataset.hqFree === "1";
-      if (!confirm(free ? `Give ${b.dataset.name} free access, with everything and no limits, until you end it?` : `End free access for ${b.dataset.name}? They start a new free trial.`)) return;
-      await api(`/api/hq/businesses/${b.dataset.id}/free`, {method: "POST", json: {free}});
-      toast(free ? `${b.dataset.name} now has free access` : `${b.dataset.name} is back on a free trial`);
-    }
-    await loaders.hq();
-  } catch (ex) { toast(ex.message); }
-}
 
 // ---------------- Install ----------------
 loaders.install = async () => {
@@ -2011,7 +1922,7 @@ $("logout").onclick = async () => {
 };
 window.addEventListener("askowl:logout", showAuth);
 
-document.querySelectorAll("#nav a").forEach(a => (a.onclick = () => go(a.dataset.view)));
+document.querySelectorAll("#nav a[data-view]").forEach(a => (a.onclick = () => go(a.dataset.view)));
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("[data-go],[data-del],[data-close],[data-reopen],[data-delcase],[data-copy],[data-status]");
   if (!t) return;
@@ -2046,16 +1957,12 @@ $("runEval").onclick = runEval;
 $("settingsForm").onsubmit = saveSettings;
 $("voiceProvider").onchange = saveProvider;
 $("numberSearch").onsubmit = searchNumbers;
-$("hqTable").onclick = hqAction;
 document.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => {
   e.preventDefault();
   const el = $(a.dataset.jump);
   (el.closest(".card") || el).scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
 });
-$("hqFilter").onsubmit = e => { e.preventDefault(); hqList().catch(ex => toast(ex.message)); };
-$("hqFilter").status.onchange = () => hqList().catch(ex => toast(ex.message));
-let hqSearchTimer;
-$("hqFilter").q.oninput = () => { clearTimeout(hqSearchTimer); hqSearchTimer = setTimeout(() => hqList().catch(() => {}), 300); };
+
 $("numberResults").onclick = e => { const b = e.target.closest("[data-get]"); if (b) getNumber(b); };
 $("numbersList").onclick = e => { const b = e.target.closest("[data-release]"); if (b) releaseNumber(b); };
 $("limitsForm").onsubmit = saveLimits;

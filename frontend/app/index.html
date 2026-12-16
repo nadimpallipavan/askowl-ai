@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.32.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.33.0">
 </head>
 <body>
 
@@ -153,7 +153,7 @@
       <a data-view="billing" class="admin-only"><svg class="ico" aria-hidden="true"><use href="#i-billing"/></svg><span class="lbl">Billing</span></a>
       <a data-view="account"><svg class="ico" aria-hidden="true"><use href="#i-account"/></svg><span class="lbl">My account</span></a>
       <div class="nav-group hq-only">AskOwl HQ</div>
-      <a data-view="hq" class="hq-only"><svg class="ico" aria-hidden="true"><use href="#i-hq"/></svg><span class="lbl">All businesses</span></a>
+      <a href="/hq/" class="hq-only"><svg class="ico" aria-hidden="true"><use href="#i-hq"/></svg><span class="lbl">Open AskOwl HQ</span></a>
     </nav>
     <div class="plan-card hidden" id="planCard"><span id="planCardText"></span><a class="admin-only" data-go="billing">Choose a plan</a></div>
     <div class="live" id="liveDot" title="New handoffs and bookings appear here automatically"><span></span>Live</div>
@@ -374,30 +374,6 @@
     </div>
 
 
-    <!-- AskOwl HQ (server owner only) -->
-    <div class="view hidden" data-view="hq">
-      <header class="page-head"><div><h1>AskOwl HQ</h1><p class="lede">Every business on this server: plans, sign-ups and usage. Customers' conversations stay private to each business.</p></div><div class="head-actions"><span class="muted small" id="hqMode"></span></div></header>
-      <div class="kpis hq-kpis">
-        <div class="kpi"><div class="label">Businesses</div><div class="value" id="hq-total">–</div><div class="sub" id="hq-new"></div></div>
-        <div class="kpi"><div class="label">Paying</div><div class="value" id="hq-paying">–</div><div class="sub" id="hq-conv"></div></div>
-        <div class="kpi"><div class="label">On trial</div><div class="value" id="hq-trials">–</div><div class="sub" id="hq-ended"></div></div>
-        <div class="kpi"><div class="label">Monthly revenue</div><div class="value" id="hq-mrr">–</div><div class="sub" id="hq-arr"></div></div>
-        <div class="kpi"><div class="label">Conversations, 30 days</div><div class="value" id="hq-convs">–</div><div class="sub" id="hq-solved"></div></div>
-        <div class="kpi"><div class="label">Phone this month</div><div class="value" id="hq-min">–</div><div class="sub" id="hq-cost"></div></div>
-      </div>
-      <div class="hq-grid">
-        <div class="card"><h2>Sign-ups, last 30 days</h2><div id="hqChart"></div></div>
-        <div class="card"><h2>Where businesses are</h2><div id="hqStatus" class="hq-bars"></div></div>
-      </div>
-      <div class="card">
-        <div class="title-row"><h2>Businesses</h2>
-          <form id="hqFilter" class="row wrap" role="search">
-            <input name="q" placeholder="Search name or email" style="width:220px">
-            <select name="status"><option value="">Everyone</option><option value="trial">On trial</option><option value="trial_ended">Trial ended</option><option value="active">Paying</option><option value="past_due">Payment failed</option><option value="canceled">Cancelled</option><option value="early_access">Early access</option></select>
-          </form></div>
-        <div class="table-wrap"><table id="hqTable"><thead><tr><th>Business</th><th>Signed up</th><th>Plan</th><th>Pays</th><th>Docs</th><th>Chats &amp; calls (30d)</th><th>Phone</th><th>Last active</th><th></th></tr></thead><tbody></tbody></table></div>
-      </div>
-    </div>
     <!-- Install -->
     <div class="view hidden" data-view="install">
       <header class="page-head"><div><h1>Website &amp; phone</h1><p class="lede">Put the chat on your website and connect your phone line.</p></div></header>
@@ -820,6 +796,6 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.32.0"></script>
+<script src="/assets/js/app.js?v=0.33.0"></script>
 </body>
 </html>

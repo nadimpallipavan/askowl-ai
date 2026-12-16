@@ -76,3 +76,32 @@ def test_extend_trial_and_free_access(client, boss, monkeypatch):
     assert r.status_code == 400 and "Stripe" in r.json()["detail"]
     assert client.post(f"/api/hq/businesses/{org_id}/extend-trial", json={"days": 99}, headers=h).status_code == 422
     assert client.post("/api/hq/businesses/999999/free", json={"free": True}, headers=h).status_code == 400
+
+
+def test_funnel_attention_trend_and_health(client, boss, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    h = boss["headers"]
+    monkeypatch.setattr(config, "STRIPE_SECRET_KEY", "sk_test_x")
+    ending = signup(client, "Ending Soon Cafe", "boss@endingsoon.com", plan="trial")
+    set_plan(ending["org"]["slug"], "trial", trial_ends_at=datetime.now(UTC) + timedelta(days=2))
+    failed = signup(client, "Declined Cafe", "boss@declined.com")
+    set_plan(failed["org"]["slug"], "growth", subscription_status="past_due", current_period_end=datetime.now(UTC))
+    live = signup(client, "Live Cafe", "boss@livecafe.com")
+    doc = {"files": ("faq.md", b"# Hours\nWe open at 8 AM.", "text/markdown")}
+    client.post("/api/documents", files=doc, headers=live["headers"])
+    client.post(f"/api/public/{live['org']['slug']}/ask", json={"question": "When do you open?"})
+    s = client.get("/api/hq/summary", headers=h).json()
+    steps = {f["step"]: f for f in s["funnel"]}
+    assert list(steps) == ["Signed up", "Added knowledge", "Went live", "Paying"]
+    assert steps["Signed up"]["count"] == s["businesses"] and steps["Signed up"]["share"] == 1
+    assert steps["Went live"]["count"] >= 1 and steps["Added knowledge"]["count"] >= steps["Went live"]["count"] - 1
+    reasons = {a["name"]: a["reason"] for a in s["attention"]}
+    assert reasons["Declined Cafe"] == "Payment failed" and reasons["Ending Soon Cafe"] == "Trial ends in 2 days"
+    assert [a["name"] for a in s["attention"]].index("Declined Cafe") < [a["name"] for a in s["attention"]].index(
+        "Ending Soon Cafe"
+    )  # most urgent first
+    assert s["trend"][-1]["day"] == datetime.now(UTC).date().isoformat()
+    assert s["trend"][-1]["businesses"] == s["businesses"]
+    assert s["health"]["version"] and s["health"]["billing"] == "test" and s["health"]["conversations_24h"] >= 1
+    assert s["recent"][0]["name"] == "Live Cafe" and s["arr"] == round(s["mrr"] * 12, 2)
