@@ -159,7 +159,7 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
             text = i18n.t(lang, "book_start")
             m = chats.add(db, chat, "ai", text)
             return out | {"answer": text, "handoff": False, "booking": True, "message_id": m.id}
-        answer = rag.answer(db, org, body.question, lang)
+        answer = rag.answer(db, org, body.question, lang, channel="chat", history=chats.history(db, chat))
         ticket = tickets.create(db, org, answer, channel="web", chat_id=chat.id)
         m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
     except chats.ChatError as e:

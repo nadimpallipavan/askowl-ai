@@ -25,6 +25,7 @@ def _settings(org) -> dict:
         "voice_status_url": f"{base}/voice/{org.slug}/status",
         "voice_provider": org.voice_provider,
         "voice_style": voices.key(org),
+        "voice_realtime": bool(org.voice_realtime),
         "voices": voices.catalog(),
         "voice_providers": list(config.VOICE_PROVIDERS),
         "voice_cost_per_minute": config.VOICE_COST_PER_MINUTE,
@@ -49,7 +50,7 @@ def get_settings(cur: Current = Depends(current)):
 def update_settings(body: SettingsUpdate, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     optional = {"greeting", "handoff_number"}  # empty string clears these
     for field, value in body.model_dump(exclude_none=True).items():
-        if isinstance(value, int):
+        if isinstance(value, int):  # numbers and on/off switches
             setattr(cur.org, field, value)
             continue
         value = value.strip()

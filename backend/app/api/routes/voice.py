@@ -1,6 +1,6 @@
 """Phone webhooks (Twilio or Telnyx), one line per business: /voice/<slug>/incoming."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Current, current
 from app.db.models import Organization
 from app.db.session import get_db
-from app.services import numbers, testcall, voice
+from app.services import numbers, relay, testcall, voice
 
 router = APIRouter(tags=["voice"])
 
@@ -97,6 +97,22 @@ async def voice_intake(slug: str, request: Request, db: Session = Depends(get_db
     )
 
 
+@router.websocket("/voice/{slug}/relay")
+async def voice_relay(ws: WebSocket, slug: str):
+    """Real-time calls: the carrier's Conversation Relay connects here (see services/relay.py)."""
+    await relay.run(ws, slug)
+
+
+@router.post("/voice/{slug}/relay-done")
+async def voice_relay_done(slug: str, request: Request, db: Session = Depends(get_db)):
+    """The live part of a real-time call ended (handoff, goodbye, or the connection dropped)."""
+    org = _org(db, slug)
+    if not org:
+        return _xml(voice.unknown_line())
+    p = await _params(request)
+    return _xml(voice.relay_done(db, org, p.get("CallSid", ""), p.get("HandoffData", ""), p.get("CallStatus", "")))
+
+
 @router.post("/voice/{slug}/status")
 async def voice_status(slug: str, request: Request, db: Session = Depends(get_db)):
     org = _org(db, slug)
@@ -122,6 +138,7 @@ class TestStepIn(BaseModel):
     action: str = Field("", max_length=600)
     speech: str = Field("", max_length=1000)
     digits: str = Field("", max_length=2)
+    handoff: str = Field("", max_length=2000)  # real-time mode: what the live connection handed back
 
 
 class TestEndIn(BaseModel):
@@ -136,7 +153,7 @@ def test_call_start(cur: Current = Depends(current), db: Session = Depends(get_d
 @router.post("/api/voice/test/step")
 def test_call_step(body: TestStepIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
     try:
-        return testcall.step(db, cur.org, body.call_id, body.action, body.speech, body.digits)
+        return testcall.step(db, cur.org, body.call_id, body.action, body.speech, body.digits, body.handoff)
     except testcall.TestCallError as e:
         raise HTTPException(400, str(e)) from e
 

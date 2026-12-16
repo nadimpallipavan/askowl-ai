@@ -10,6 +10,9 @@ Costs stay predictable with two limits per business: minutes per calendar month 
 call. Calls are timed by the carrier's "call ended" webhook.
 """
 
+import hashlib
+import hmac
+import json
 import math
 import re
 from datetime import UTC, datetime, timedelta
@@ -284,6 +287,8 @@ def incoming(
         return _transfer_or_hang_up(org, msg)
     if call and not _has_turns(db, call):
         _log(db, call, "assistant", opening(org) + (f" {i18n.SPANISH_OFFER}" if spanish_on(org) else ""))
+    if call is not None and realtime_ready(org, test):
+        return _twiml(_relay(org, call.call_id, test))
     return _twiml(_gather(org, opening(org), offer_spanish=spanish_on(org)))
 
 
@@ -369,11 +374,34 @@ def _call_lang(org: Organization, call: VoiceCall | None, requested: str = "") -
     return lang if lang in i18n.org_languages(org) else "en"
 
 
+_SPANISH_WORDS = re.compile(r"^\W*(?:in |en )?(?:espa[nñ]ol|spanish)(?: por favor| please)?\W*$", re.I)
+
+
+def _says_spanish(speech: str) -> bool:
+    """The caller just said "español" (or "Spanish") after the greeting."""
+    return bool(_SPANISH_WORDS.match((speech or "").strip()))
+
+
+def _history(db: Session, call: VoiceCall | None) -> list[tuple[str, str]]:
+    """The call so far, for understanding follow-up questions."""
+    if call is None:
+        return []
+    rows = (
+        db.query(CallTurn)
+        .filter(CallTurn.call_pk == call.id, CallTurn.speaker.in_(("caller", "assistant")))
+        .order_by(CallTurn.id.desc())
+        .limit(8)
+        .all()
+    )
+    return [("customer" if r.speaker == "caller" else "assistant", r.text) for r in reversed(rows)]
+
+
 def respond(
     db: Session, org: Organization, speech: str, caller: str = "", call_id: str = "", digits: str = "", lang: str = ""
 ) -> str:
     call = _find_call(db, org, call_id)
-    if digits.strip() == "2" and spanish_on(org):  # "Para español, oprima dos"
+    asked_spanish = digits.strip() == "2" or _says_spanish(speech)
+    if asked_spanish and spanish_on(org) and (call is None or call.lang != "es"):  # "diga español, u oprima el dos"
         if call:
             call.lang = "es"
             db.commit()
@@ -409,7 +437,7 @@ def respond(
 
     if call:
         call.turns += 1
-    answer = rag.answer(db, org, speech, lang)
+    answer = rag.answer(db, org, speech, lang, channel="voice", history=_history(db, call))
     channel = "playground" if call and call.provider == TEST else "voice"  # test calls aren't customers
     ticket = tickets.create(db, org, answer, channel=channel, caller=caller, call_id=call_id)  # commits
     _log(db, call, "caller", speech, ticket.id)
@@ -430,6 +458,170 @@ def respond(
     _log(db, call, "assistant", said, ticket.id)
     _log(db, call, "assistant", i18n.t(lang, "call_more"))
     return _twiml(_say(org, said, lang) + _gather(org, i18n.t(lang, "call_more"), lang))
+
+
+# ---------------------------------------------------------------- real-time calls (Conversation Relay)
+# The carrier still listens and speaks, but the conversation runs over one live connection
+# (/voice/<slug>/relay, see relay.py): each sentence is spoken as soon as it's written, and the caller
+# can interrupt. Handoffs, intake questions and goodbyes go back to the normal call flow through
+# /voice/<slug>/relay-done. If the connection fails, the call carries on in the normal flow.
+
+
+def realtime_ready(org: Organization, test: bool = False) -> bool:
+    """Real-time mode needs the business's switch on and a secure public address (carriers only connect
+    to wss://). Browser test calls also work on a local http server."""
+    return bool(org.voice_realtime) and (test or config.PUBLIC_BASE_URL.startswith("https://"))
+
+
+def relay_key(call_id: str) -> str:
+    """Only the carrier (who gets this from our own reply) can open the live connection for a call."""
+    return hmac.new(config.SECRET_KEY.encode(), f"relay:{call_id}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def relay_url(org: Organization) -> str:
+    base = config.PUBLIC_BASE_URL.rstrip("/")
+    return ("wss://" + base[8:] if base.startswith("https://") else "ws://" + base.split("://", 1)[-1]) + (
+        f"/voice/{org.slug}/relay"
+    )
+
+
+def _relay(org: Organization, call_id: str, test: bool = False) -> str:
+    base = config.PUBLIC_BASE_URL.rstrip("/")
+    telnyx = org.voice_provider == "telnyx"
+    tts = "" if telnyx else ' ttsProvider="Amazon"'
+    stt = f" transcriptionProvider={quoteattr(config.TELNYX_SPEECH_ENGINE.lower())}" if telnyx else ""
+    spanish = f'<Language code="es-US"{tts} voice={quoteattr(voices.realtime(org, "es"))}/>' if spanish_on(org) else ""
+    return (
+        f'<Connect action={quoteattr(f"{base}/voice/{org.slug}/relay-done")} method="POST">'
+        f'<ConversationRelay url={quoteattr(relay_url(org))} language="en-US"{tts}'
+        f" voice={quoteattr(voices.realtime(org, 'en'))}{stt}"
+        ' interruptible="any" dtmfDetection="true">'
+        f"{spanish}"
+        f'<Parameter name="call" value={quoteattr(call_id)}/>'
+        f'<Parameter name="key" value={quoteattr(relay_key(call_id))}/>'
+        "</ConversationRelay></Connect>"
+    )
+
+
+def relay_open(db: Session, org: Organization, call_id: str, key: str) -> VoiceCall | None:
+    """The live connection opened: is it for a real call of this business that's in progress?"""
+    if not call_id or not hmac.compare_digest(key or "", relay_key(call_id)):
+        return None
+    call = _find_call(db, org, call_id)
+    return call if call is not None and call.status == "in_progress" else None
+
+
+def relay_greeting(org: Organization) -> list[tuple[str, str]]:
+    """What to say when the connection opens: [(text, language)]. Already in the transcript (incoming)."""
+    out = [(opening(org), "en")]
+    if spanish_on(org):
+        out.append((i18n.SPANISH_OFFER, "es"))
+    return out
+
+
+def _relay_end(call: VoiceCall, action: str, **data) -> dict:
+    """End the live part of the call; /relay-done carries on from here (signed, so nobody can fake it)."""
+    return {"end": {"action": action, "k": relay_key(call.call_id), **data}}
+
+
+def relay_turn(db: Session, org: Organization, call_id: str, speech: str, digits: str, emit) -> dict | None:
+    """One thing the caller said (or a key they pressed) in a real-time call.
+
+    emit(text, lang) speaks right away. Returns None to keep listening, or {"end": {...}} to hand the call
+    back to the normal flow (goodbye, transfer, intake questions)."""
+    call = _find_call(db, org, call_id)
+    if call is None:
+        return {"end": {"action": "hangup"}}
+    if (digits.strip() == "2" or _says_spanish(speech)) and spanish_on(org) and call.lang != "es":
+        call.lang = "es"
+        db.commit()
+        _log(db, call, "event", "The caller chose Spanish.")
+        _log(db, call, "assistant", opening(org, "es"))
+        emit(opening(org, "es"), "es")
+        return None
+    lang = _call_lang(org, call)
+    if org.voice_max_call_minutes and _now() - call.started_at > timedelta(minutes=org.voice_max_call_minutes):
+        _log(db, call, "event", f"The call reached its {org.voice_max_call_minutes}-minute limit.")
+        msg = i18n.t(lang, "call_time_limit")
+        _log_end(db, org, call, msg if office.transfer_number(org) else msg + i18n.t(lang, "call_later"))
+        return _relay_end(call, "limit", lang=lang)
+
+    speech = (speech or "").strip()
+    if not speech:
+        return None  # a key other than 2, or nothing heard: keep listening
+    if is_goodbye(speech, lang):
+        _log(db, call, "caller", speech)
+        _log(db, call, "assistant", i18n.t(lang, "call_bye"))
+        return _relay_end(call, "bye", lang=lang)
+    script = spam.is_sales_call(speech) if org.spam_end_sales else ""
+    if script:
+        _log(db, call, "caller", speech)
+        _log(db, call, "assistant", SALES_GOODBYE_ES if lang == "es" else SALES_GOODBYE)
+        _end_as_spam(db, org, call, f"Sales or robocall script: “{script}”")
+        if spam.maybe_auto_block(db, org, call.caller, f"Sales or robocall: {script}"[:200]):
+            _log(db, call, "event", "Number blocked automatically.")
+        return _relay_end(call, "sales", lang=lang)
+
+    call.turns += 1
+    history = _history(db, call)
+    answer = rag.answer_stream(db, org, speech, lambda text: emit(text, lang), lang, "voice", history)
+    channel = "playground" if call.provider == TEST else "voice"
+    ticket = tickets.create(db, org, answer, channel=channel, caller=call.caller, call_id=call.call_id)
+    _log(db, call, "caller", speech, ticket.id)
+    said = answer.answer.rsplit("\n\n", 1)[0] if answer.translated else answer.answer
+    _log(db, call, "assistant", said, ticket.id)
+    _log(db, call, "event", f"Reply started in {answer.ms / 1000:.1f} s.")
+    if answer.handoff:
+        return _relay_end(call, "intake" if intake.questions(org, "phone") else "handoff", ticket=ticket.id, lang=lang)
+    _log(db, call, "assistant", i18n.t(lang, "call_more"))
+    emit(i18n.t(lang, "call_more"), lang)
+    return None
+
+
+def relay_interrupted(db: Session, org: Organization, call_id: str, heard: str) -> None:
+    """The caller started talking while the assistant was speaking (it stops at once)."""
+    call = _find_call(db, org, call_id)
+    note = f"The caller interrupted after “{heard.strip()[:200]}”." if heard.strip() else "The caller interrupted."
+    _log(db, call, "event", note)
+
+
+def relay_done(db: Session, org: Organization, call_id: str, handoff_data: str, call_status: str = "") -> str:
+    """The live part of the call ended. Carry on in the normal call flow."""
+    call = _find_call(db, org, call_id)
+    try:
+        data = json.loads(handoff_data or "{}")
+    except ValueError:
+        data = {}
+    if not isinstance(data, dict) or not data.get("action") or call is None:
+        if call is not None and call.status == "in_progress" and call_status not in _ENDED:
+            # The connection dropped (or the carrier couldn't open it): keep helping in the normal way.
+            lang = _call_lang(org, call)
+            _log(db, call, "event", "Real-time mode stopped, so the call carried on in standard mode.")
+            return _twiml(_gather(org, i18n.t(lang, "call_again"), lang))
+        return _twiml("<Hangup/>")
+    if not hmac.compare_digest(str(data.get("k", "")), relay_key(call.call_id)):
+        return _twiml("<Hangup/>")
+    lang = _call_lang(org, call, str(data.get("lang", "")))
+    action = data["action"]
+    if action == "bye":
+        return _twiml(_say(org, i18n.t(lang, "call_bye"), lang) + "<Hangup/>")
+    if action == "sales":
+        return _twiml(_say(org, SALES_GOODBYE_ES if lang == "es" else SALES_GOODBYE, lang) + "<Hangup/>")
+    if action == "limit":
+        return _transfer_or_hang_up(org, i18n.t(lang, "call_time_limit"), lang)
+    ticket_id = int(data.get("ticket") or 0)
+    if action == "intake":
+        qs = intake.questions(org, "phone")
+        if qs and ticket_id:
+            n = len(qs)
+            how_many = i18n.t(lang, "call_intake_one") if n == 1 else i18n.t(lang, "call_intake_many", n=n)
+            intro = i18n.t(lang, "call_intake_intro", lead="", how_many=how_many).strip()
+            _log(db, call, "assistant", intro, ticket_id)
+            _log(db, call, "assistant", intake.spoken(qs[0], lang))
+            return _twiml(_say(org, intro, lang) + _intake_gather(org, ticket_id, 0, qs[0], call, lang=lang))
+    if ticket_id:  # the handoff message was already spoken over the live connection
+        return _handoff_end(db, org, call, ticket_id, "", lang)
+    return _twiml("<Hangup/>")
 
 
 def _handoff_end(

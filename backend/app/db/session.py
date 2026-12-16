@@ -114,6 +114,7 @@ _ADDED_COLUMNS = [
     ("organizations", "telnyx_app_id", "VARCHAR(64) NOT NULL DEFAULT ''"),  # v0.28
     ("phone_numbers", "warned_at", "TIMESTAMP WITH TIME ZONE"),  # v0.30
     ("organizations", "voice_style", "VARCHAR(20) NOT NULL DEFAULT ''"),  # v0.35
+    ("organizations", "voice_realtime", "BOOLEAN NOT NULL DEFAULT FALSE"),  # v0.37
 ]
 
 

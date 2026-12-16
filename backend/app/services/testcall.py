@@ -54,6 +54,8 @@ def parse(twiml: str) -> dict:
             nxt = {"type": "rejected"}
         elif el.tag == "Redirect" and gather is not None:
             nxt = {"type": "redirect", "action": (el.text or "").strip()}
+        elif el.tag == "Connect" and el.find("ConversationRelay") is not None:
+            nxt = _relay_step(el)
     if gather is not None:
         nxt = {
             "type": "listen",
@@ -65,6 +67,25 @@ def parse(twiml: str) -> dict:
             "fallback": fallback,
         }
     return {"say": [s for s in say if s["text"]], "next": nxt}
+
+
+def _relay_step(connect: ET.Element) -> dict:
+    """Real-time mode: the browser opens the same live connection a carrier would (/voice/<slug>/relay)."""
+    relay = connect.find("ConversationRelay")
+    params = {p.get("name"): p.get("value", "") for p in relay.findall("Parameter")}
+    es = relay.find("Language")
+    return {
+        "type": "relay",
+        "path": urlparse(relay.get("url", "")).path,
+        "call": params.get("call", ""),
+        "key": params.get("key", ""),
+        "keys": es is not None,  # the 2 key switches to Spanish
+        "done": connect.get("action", ""),
+        "voices": {
+            "en": voices.hint_realtime(relay.get("voice", "")),
+            "es": voices.hint_realtime(es.get("voice", "")) if es is not None else {"accent": "es-US", "gender": "f"},
+        },
+    }
 
 
 def _call(db: Session, org: Organization, call_id: str) -> VoiceCall:
@@ -80,7 +101,9 @@ def start(db: Session, org: Organization, user: User) -> dict:
     return {"call_id": call_id} | parse(twiml)
 
 
-def step(db: Session, org: Organization, call_id: str, action: str, speech: str = "", digits: str = "") -> dict:
+def step(
+    db: Session, org: Organization, call_id: str, action: str, speech: str = "", digits: str = "", handoff: str = ""
+) -> dict:
     """The caller said something (or pressed a key, or stayed silent): run the same code a carrier would call."""
     call = _call(db, org, call_id)
     url = urlparse(action)
@@ -101,6 +124,8 @@ def step(db: Session, org: Organization, call_id: str, action: str, speech: str 
             retry=bool(q.get("r")),
             lang=lang,
         )
+    elif url.path.endswith(f"/voice/{org.slug}/relay-done"):  # the live part ended: carry on as a carrier would
+        twiml = voice.relay_done(db, org, call_id, handoff, "in-progress")
     else:
         raise TestCallError("That step doesn't belong to this call.")
     return parse(twiml)

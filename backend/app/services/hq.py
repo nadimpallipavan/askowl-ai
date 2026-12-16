@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Document, MetricSnapshot, Organization, PhoneNumber, Ticket, User, VoiceCall
-from app.services import email, numbers, plans, semantic, translate
+from app.services import email, llm, numbers, plans, semantic, translate
 from app.version import VERSION
 
 log = logging.getLogger(__name__)
@@ -258,6 +258,9 @@ def health(db: Session, now: datetime) -> dict:
         "phone_numbers": "on" if numbers.enabled() else "off",
         "email": "on" if email.enabled() else "off",
         "search": "meaning + keywords" if semantic.status() == "on" else "keywords",
+        "answers": f"AI ({config.ANTHROPIC_MODEL if config.LLM_PROVIDER == 'anthropic' else config.OPENAI_MODEL})"
+        if llm.is_enabled()
+        else "document text (AI off)",
         "spanish": translate.status()["engine"],
         "documents": db.scalar(select(func.count(Document.id))) or 0,
         "conversations_24h": db.scalar(select(func.count(Ticket.id)).where(Ticket.created_at >= since)) or 0,

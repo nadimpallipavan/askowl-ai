@@ -14,7 +14,9 @@ Handoff: caller asks for a person / sounds upset, or no section is a confident m
 """
 
 import json
+import logging
 import re
+import time
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -42,10 +44,112 @@ _HUMAN_PATTERNS = re.compile(
     re.I,
 )
 
-SYSTEM_PROMPT = """You are the virtual assistant for {org_name}.
-Answer ONLY with facts from the CONTEXT. Be warm, short and clear, as if speaking on the phone
-(max 4 sentences, or a short numbered list of steps). Never invent prices, policies or times.
-If the CONTEXT does not contain the answer, reply with exactly: UNKNOWN"""
+SYSTEM_PROMPT = """You are the receptionist for {org_name}, answering a customer.
+Use ONLY facts from the CONTEXT (the business's own documents). Never guess or add prices, times, policies,
+phone numbers or promises that are not written there. If the CONTEXT does not answer the question, reply with
+exactly: UNKNOWN
+Sound like a friendly, capable person at the front desk: answer the question first, in plain words, then add
+only what helps. Don't mention "the context", documents or that you are an AI unless asked."""
+
+STYLE = {
+    "voice": """This answer will be SPOKEN on a phone call. One to three short sentences, about 50 words at most.
+No lists, bullet points, headings, links, emojis or symbols like * or #. Say amounts naturally
+("$29.99 a month"). Don't read out web addresses or long codes unless the caller asked for them.""",
+    "chat": """This answer appears in a website chat. Keep it short: two to four sentences, or a short list of
+steps when the customer asks how to do something. Plain text, no headings or markdown tables.""",
+}
+
+REWRITE_PROMPT = """Rewrite the customer's last message as one standalone question that makes sense without the
+conversation, keeping their language and every detail (names, products, dates). If it already stands alone,
+return it unchanged. Reply with the question only."""
+
+_NUM = re.compile(r"\d+(?:[.,:]\d+)*")
+
+log = logging.getLogger(__name__)
+
+
+def _numbers(text: str) -> set[str]:
+    """Numbers as written, normalised: "$1,299.00" → {"1299", "1299.00"}; "9:30" stays "9:30"."""
+    out = set()
+    for n in _NUM.findall(text or ""):
+        n = n.replace(",", "")
+        out.add(n)
+        if "." in n:
+            whole, frac = n.split(".", 1)
+            if set(frac) == {"0"}:
+                out.add(whole)
+    return out
+
+
+def grounded(answer: str, context: str, question: str = "") -> bool:
+    """Every number in a written answer must appear in the documents (or the question). Stops made-up
+    prices, times and phone numbers; the plain document text is used instead."""
+    allowed = _numbers(context) | _numbers(question)
+    allowed |= {n.split(".")[0] for n in allowed}
+    spoken = {"1", "2", "3", "4", "5"}  # "one or two", "three steps": small counting words are fine
+    return all(n in allowed or n.split(".")[0] in allowed or n in spoken for n in _numbers(answer))
+
+
+def _history_text(history: list[tuple[str, str]] | None) -> str:
+    lines = [f"{'Customer' if who == 'customer' else 'Receptionist'}: {text.strip()}" for who, text in history or []]
+    return "\n".join(lines[-6:])
+
+
+_FOLLOW_UP = re.compile(
+    r"\b(it|its|it's|that|this|those|these|they|them|their|there|one|ones|he|she|him|her|too|also|either|"
+    r"same|else|instead|what about|how about|and the|eso|esto|ese|esa|esos|esas|ellos|ellas|también|"
+    r"lo|la|los|las|y el|y la|qué tal)\b",
+    re.I,
+)
+
+
+def needs_rewrite(question: str) -> bool:
+    """Only questions that lean on the conversation ("Does it come with DVR too?") need rewriting; a
+    question that already stands alone skips that extra AI call, so the answer comes back sooner."""
+    return len(question.split()) <= 3 or bool(_FOLLOW_UP.search(question))
+
+
+def standalone(question: str, history: list[tuple[str, str]] | None) -> str:
+    """Follow-ups ("Is it on DVR too?") become full questions before searching, using the conversation."""
+    if not history or not llm.is_enabled() or not needs_rewrite(question):
+        return question
+    out = llm.generate(
+        REWRITE_PROMPT, f"CONVERSATION:\n{_history_text(history)}\n\nLAST MESSAGE: {question}", max_tokens=80
+    )
+    out = (out or "").strip().strip('"')
+    return out if 3 <= len(out) <= 400 else question
+
+
+def _prompt(org: Organization, context: str, question: str, channel: str, history, lang_name: str = ""):
+    system = SYSTEM_PROMPT.format(org_name=org.name) + "\n\n" + STYLE.get(channel, STYLE["chat"])
+    if lang_name:
+        system += f"\nAlways reply in {lang_name}."
+    convo = _history_text(history)
+    user = (f"CONVERSATION SO FAR:\n{convo}\n\n" if convo else "") + f"CONTEXT:\n{context}\n\nQUESTION: {question}"
+    return system, user, (220 if channel == "voice" else 350)
+
+
+def _spoken(text: str) -> str:
+    """For the phone: no list markers or formatting symbols, one line."""
+    lines = [re.sub(r"^\s*(?:[-•*]|\d+[.)])\s+", "", ln) for ln in text.splitlines()]
+    return re.sub(r"[*#_`>|]+", "", " ".join(ln.strip() for ln in lines if ln.strip())).strip()
+
+
+def _write(org: Organization, context: str, question: str, channel: str, history, lang_name: str = "") -> str | None:
+    """A natural answer written from the documents, or None (no AI configured, failed, or a made-up number)."""
+    system, user, max_tokens = _prompt(org, context, question, channel, history, lang_name)
+    text = llm.generate(system, user, max_tokens=max_tokens)
+    if text is None:
+        return None
+    text = text.strip()
+    if text.upper().startswith("UNKNOWN"):
+        return "UNKNOWN"
+    if channel == "voice":
+        text = _spoken(text)
+    if not grounded(text, context, question):
+        log.warning("AI answer had a number not in the documents; using the document text instead")
+        return None
+    return text
 
 
 def wants_human(text: str) -> bool:
@@ -193,6 +297,7 @@ class Answer:
     question_en: str = ""  # English version of a non-English question (what was searched)
     answer_en: str = ""  # English answer before translation
     translated: bool = False  # the answer was machine-translated
+    ms: int = 0  # time to the first words of the answer (phone calls)
 
     def to_dict(self) -> dict:
         return {
@@ -415,41 +520,150 @@ def _offline(hits: list[Hit], question: str, mode: str) -> str:
     return _extractive(hits[0].text, question=question)
 
 
-def answer(db: Session, org: Organization, question: str, lang: str = "en") -> Answer:
-    question = question.strip()
+@dataclass
+class _Draft:
+    """Found and confident: the sections to answer from; the reply still has to be written."""
+
+    question: str
+    search: str
+    hits: list
+    context: str
+    mode: str
+    sources: list
+
+
+def _prepare(db: Session, org: Organization, question: str, history) -> "Answer | _Draft":
+    """Everything before writing (English): office hours, asks for a person, search, checker."""
     if org.office_hours_enabled and office.asks_if_open(question):  # live answer from the office hours
-        return Answer(question, office.open_answer(org, lang), 1.0, False, mode="hours", lang=lang)
-    if lang != "en":
-        return _answer_other(db, org, question, lang)
+        return Answer(question, office.open_answer(org, "en"), 1.0, False, mode="hours")
     if wants_human(question):
         return Answer(question, i18n.t("en", "human"), 1.0, True)
-
     index = get_index(db, org)
     if not index.items:
         return Answer(question, i18n.t("en", "empty"), 0.0, True, mode="keyword")
-    hits, confident, mode = _find(index, question)
+    search = standalone(question, history)
+    hits, confident, mode = _find(index, search)
     if not hits:
         return Answer(question, i18n.t("en", "empty"), 0.0, True, mode=mode)
-
-    top = hits[0]
     sources = _sources(hits)
     context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
-
     if not confident:
-        return Answer(question, i18n.t("en", "handoff"), top.score, True, sources, context, mode)
-
-    generated = llm.generate(
-        SYSTEM_PROMPT.format(org_name=org.name),
-        f"CONTEXT:\n{context}\n\nQUESTION: {question}",
-    )
-    if generated is not None:
-        if generated.strip().upper().startswith("UNKNOWN"):
-            return Answer(question, i18n.t("en", "handoff"), top.score, True, sources, context, mode)
-        return Answer(question, generated, top.score, False, sources, context, mode)
-    return Answer(question, _offline(hits, question, mode), top.score, False, sources, context, mode)
+        return Answer(question, i18n.t("en", "handoff"), hits[0].score, True, sources, context, mode)
+    return _Draft(question, search, hits, context, mode, sources)
 
 
-def _answer_other(db: Session, org: Organization, question: str, lang: str) -> Answer:
+def answer(
+    db: Session,
+    org: Organization,
+    question: str,
+    lang: str = "en",
+    channel: str = "chat",
+    history: list[tuple[str, str]] | None = None,
+) -> Answer:
+    """Answer a customer from the business's documents.
+
+    channel: "chat" or "voice" (how the AI writes). history: the conversation so far as
+    [("customer" | "assistant", text)], so follow-up questions are understood.
+    """
+    question = question.strip()
+    if lang != "en":
+        if org.office_hours_enabled and office.asks_if_open(question):
+            return Answer(question, office.open_answer(org, lang), 1.0, False, mode="hours", lang=lang)
+        return _answer_other(db, org, question, lang, channel, history)
+    d = _prepare(db, org, question, history)
+    if isinstance(d, Answer):
+        return d
+    score = d.hits[0].score
+    written = _write(org, d.context, d.search, channel, history)
+    if written == "UNKNOWN":
+        return Answer(question, i18n.t("en", "handoff"), score, True, d.sources, d.context, d.mode)
+    if written:
+        return Answer(question, written, score, False, d.sources, d.context, d.mode + "+ai")
+    return Answer(question, _offline(d.hits, d.search, d.mode), score, False, d.sources, d.context, d.mode)
+
+
+_SENTENCE_END = re.compile(r"[.!?…](?=\s)|\n")
+
+
+def answer_stream(
+    db: Session,
+    org: Organization,
+    question: str,
+    emit,
+    lang: str = "en",
+    channel: str = "voice",
+    history: list[tuple[str, str]] | None = None,
+) -> Answer:
+    """Like answer(), but calls emit(sentence) as soon as each sentence is ready, so a phone call starts
+    speaking while the rest is still being written. Every sentence passes the number check before it is
+    spoken; if one fails, nothing more is said from the AI (and if it was the first sentence, the
+    document text is used instead). Returns the full answer for the record."""
+    started = time.monotonic()
+    first: list[int] = []
+
+    def say(text: str) -> None:
+        if text.strip():
+            if not first:
+                first.append(int((time.monotonic() - started) * 1000))
+            emit(text.strip())
+
+    def done(a: Answer) -> Answer:
+        a.ms = first[0] if first else int((time.monotonic() - started) * 1000)
+        log.info("answer %s in %d ms (first words)", a.mode, a.ms)
+        return a
+
+    question = question.strip()
+    if lang != "en" or not llm.is_enabled():
+        a = answer(db, org, question, lang, channel, history)
+        say(a.answer.rsplit("\n\n", 1)[0] if a.translated else a.answer)  # no "translated" note on the phone
+        return done(a)
+    d = _prepare(db, org, question, history)
+    if isinstance(d, Answer):
+        say(d.answer)
+        return done(d)
+
+    score = d.hits[0].score
+    system, user, max_tokens = _prompt(org, d.context, d.search, channel, history)
+    buffer, spoken = "", []
+    stop = ""  # "unknown" (not in the documents) or "number" (a made-up number)
+
+    def flush(part: str) -> None:
+        nonlocal stop
+        part = _spoken(part) if channel == "voice" else part.strip()
+        if not part:
+            return
+        if not spoken and part.upper().startswith("UNKNOWN"):
+            stop = "unknown"
+        elif not grounded(part, d.context, d.search):
+            log.warning("AI sentence had a number not in the documents; stopping the AI answer there")
+            stop = "number"
+        else:
+            spoken.append(part)
+            say(part)
+
+    for piece in llm.stream(system, user, max_tokens):
+        buffer += piece
+        while not stop and (m := _SENTENCE_END.search(buffer)) and m.end() >= 12:
+            part, buffer = buffer[: m.end()], buffer[m.end() :]
+            flush(part)
+        if stop:
+            break
+    if not stop and buffer.strip():
+        flush(buffer)
+
+    if spoken:  # everything said so far passed the checks
+        return done(Answer(question, " ".join(spoken), score, False, d.sources, d.context, d.mode + "+ai"))
+    if stop == "unknown":
+        a = Answer(question, i18n.t("en", "handoff"), score, True, d.sources, d.context, d.mode)
+    else:  # the AI failed, or its first sentence had a made-up number: the document text
+        a = Answer(question, _offline(d.hits, d.search, d.mode), score, False, d.sources, d.context, d.mode)
+    say(a.answer)
+    return done(a)
+
+
+def _answer_other(
+    db: Session, org: Organization, question: str, lang: str, channel: str = "chat", history=None
+) -> Answer:
     """A question in Spanish (or another supported language).
 
     1. If a section written in that language matches by its words, answer from it as it is.
@@ -496,13 +710,11 @@ def _answer_other(db: Session, org: Organization, question: str, lang: str) -> A
         return out
 
     names = {"es": "Spanish"}
-    generated = llm.generate(
-        SYSTEM_PROMPT.format(org_name=org.name) + f"\nAlways reply in {names.get(lang, 'English')}.",
-        f"CONTEXT:\n{out.context}\n\nQUESTION: {question}",
-    )
-    if generated is not None:
-        if not generated.strip().upper().startswith("UNKNOWN"):
-            out.answer, out.handoff = generated, False
+    written = _write(org, out.context, question, channel, history, names.get(lang, "English"))
+    if written == "UNKNOWN":
+        return out
+    if written:
+        out.answer, out.handoff, out.mode = written, False, mode + "+ai"
         return out
 
     if language.detect(top.text) == lang:  # the best section is already in their language

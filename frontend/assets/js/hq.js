@@ -91,6 +91,7 @@ function render(s) {
     ["Version", "v" + h.version], ["Running since", ago(h.up_since) === "today" ? "today, " + new Date(h.up_since).toLocaleTimeString(undefined, {hour: "2-digit", minute: "2-digit"}) : ago(h.up_since)],
     ["Payments", h.billing === "live" ? `<span class="dot on"></span>Live` : h.billing === "test" ? `<span class="dot test"></span>Test mode` : `<span class="dot"></span>Off`],
     ["Phone numbers", on(h.phone_numbers)], ["Email", on(h.email)], ["Answer search", esc(h.search)],
+    ["Answers written by", h.answers && !h.answers.startsWith("document") ? `<span class="dot on"></span>${esc(h.answers)}` : `<span class="dot"></span>Document text (AI off)`],
     ["Spanish", h.spanish && h.spanish !== "off" ? `<span class="dot on"></span>On` : `<span class="dot"></span>Off`],
     ["Documents stored", h.documents.toLocaleString()], ["Conversations, 24 h", h.conversations_24h], ["Calls, 24 h", h.calls_24h],
   ];

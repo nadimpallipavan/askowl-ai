@@ -137,7 +137,8 @@ TEXT = {
     },
 }
 
-SPANISH_OFFER = "Para español, oprima dos."  # said in Spanish at the end of the English greeting
+# Said in Spanish after the English greeting. Callers can press 2 or just say "español".
+SPANISH_OFFER = "Si prefiere hablar en español, diga español, u oprima el dos."
 
 # Machine translation of the handoff note, shown under a translated answer
 TRANSLATED_NOTE = {"es": "(Traducido automáticamente del inglés.)"}

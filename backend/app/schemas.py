@@ -36,6 +36,7 @@ class SettingsUpdate(BaseModel):
     voice_style: str | None = Field(
         None, pattern=r"^(us_female|us_male|gb_female|gb_male|in_female|au_female|au_male)$"
     )
+    voice_realtime: bool | None = None
 
 
 class TicketUpdate(BaseModel):

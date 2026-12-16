@@ -91,6 +91,18 @@ def add(db: Session, chat: Chat, sender: str, text: str, author: User | None = N
     return m
 
 
+def history(db: Session, chat: Chat, limit: int = 8) -> list[tuple[str, str]]:
+    """The chat so far, before the visitor's newest message, for understanding follow-up questions."""
+    rows = db.scalars(
+        select(ChatMessage)
+        .where(ChatMessage.chat_id == chat.id, ChatMessage.sender.in_(("visitor", "ai", "agent")))
+        .order_by(ChatMessage.id.desc())
+        .limit(limit + 1)
+    ).all()
+    rows = list(reversed(rows))[:-1]  # the newest is the question being answered now
+    return [("customer" if m.sender == "visitor" else "assistant", m.text) for m in rows]
+
+
 def seen(db: Session, chat: Chat) -> None:
     chat.visitor_seen_at = _now()
     db.commit()

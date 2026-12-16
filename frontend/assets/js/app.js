@@ -754,7 +754,9 @@ function howFound(a) {
   if (a.handoff) return "not sure, passed to your team";
   if (a.mode === "hours") return "from your office hours";
   if ((a.mode || "").startsWith("topic:")) return `found by topic: ${TOPIC_NAMES[a.mode.slice(6)] || a.mode.slice(6)}`;
-  return {hybrid: "found by meaning", semantic: "found by meaning", keyword: "found by keywords"}[a.mode] || "answered";
+  const mode = (a.mode || "").replace(/\+ai$/, "");
+  const found = {hybrid: "found by meaning", semantic: "found by meaning", keyword: "found by keywords"}[mode] || "answered";
+  return (a.mode || "").endsWith("+ai") ? `${found}, written by AI` : found;
 }
 
 
@@ -1261,6 +1263,7 @@ loaders.settings = async () => {
   f.handoff_number.value = s.handoff_number; f.widget_color.value = s.widget_color;
   f.voice_style.innerHTML = s.voices.map(v => `<option value="${v.key}" data-accent="${v.accent}" data-gender="${v.gender}">${esc(v.label)}</option>`).join("");
   f.voice_style.value = s.voice_style;
+  f.voice_realtime.checked = !!s.voice_realtime;
   $("engine").innerHTML = `Answers: <b>${esc(s.ai_mode)}</b><br>Search: <b>${esc(s.search_mode)}</b>`;
   await loadBookingSettings();
   await loadIntake();
@@ -1507,7 +1510,7 @@ async function saveSettings(e) {
   try {
     const s = await api("/api/settings", {method: "PATCH", json: {
       name: f.name.value.trim(), greeting: f.greeting.value, handoff_number: f.handoff_number.value.trim(), widget_color: f.widget_color.value,
-      voice_style: f.voice_style.value,
+      voice_style: f.voice_style.value, voice_realtime: f.voice_realtime.checked,
     }});
     const sess = session.get(); sess.org.name = s.name; session.set(sess); $("orgName").textContent = s.name;
     $("settingsMsg").textContent = "Saved."; setTimeout(() => ($("settingsMsg").textContent = ""), 2000);

@@ -31,8 +31,9 @@ TENANTS_DIR = DATA_DIR / "tenants"
 # LLM: "none" (offline, extractive answers), "anthropic" or "openai".
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "none").lower()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")  # fast and low-cost; answers come from documents
 ANTHROPIC_VERSION = os.getenv("ANTHROPIC_VERSION", "2026-10-21")
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "12"))  # seconds; a caller is waiting, so fall back quickly
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 

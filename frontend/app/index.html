@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.35.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.37.0">
 </head>
 <body>
 
@@ -718,6 +718,8 @@
             <button type="button" class="ghost" id="voiceHear">Hear it</button>
           </div>
           <p class="muted small" id="voiceNote">Callers hear a natural Amazon Polly voice with this accent. The preview uses the closest voice your browser has, so it may sound a little different.</p>
+          <label class="check"><input type="checkbox" name="voice_realtime"> Real-time calls (beta)</label>
+          <p class="muted small">The assistant starts speaking as soon as the first sentence of its answer is ready, and callers can interrupt it, like talking to a person. Works with Twilio and Telnyx. If the live connection fails, the call carries on in the standard way.</p>
           <label>Widget color<input name="widget_color" type="color"></label>
           <div class="row"><button class="primary">Save</button><span id="settingsMsg" class="muted small"></span></div>
         </form>
@@ -833,7 +835,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.35.0"></script>
-<script src="/assets/js/testcall.js?v=0.35.0"></script>
+<script src="/assets/js/app.js?v=0.37.0"></script>
+<script src="/assets/js/testcall.js?v=0.37.0"></script>
 </body>
 </html>
