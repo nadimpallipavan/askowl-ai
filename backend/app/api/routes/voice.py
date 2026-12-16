@@ -1,14 +1,15 @@
 """Phone webhooks (Twilio or Telnyx), one line per business: /voice/<slug>/incoming."""
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, current
 from app.db.models import Organization
 from app.db.session import get_db
-from app.services import numbers, voice
+from app.services import numbers, testcall, voice
 
 router = APIRouter(tags=["voice"])
 
@@ -113,3 +114,36 @@ def voice_usage(days: int = 30, cur: Current = Depends(current), db: Session = D
         u = {k: v for k, v in u.items() if k not in ("provider", "cost_per_minute", "month_cost")}
         u |= {"askowl_numbers": len(lines)}
     return u
+
+
+# ---------------- test calls in the browser (no phone company) ----------------
+class TestStepIn(BaseModel):
+    call_id: str = Field(..., max_length=60)
+    action: str = Field("", max_length=600)
+    speech: str = Field("", max_length=1000)
+    digits: str = Field("", max_length=2)
+
+
+class TestEndIn(BaseModel):
+    call_id: str = Field(..., max_length=60)
+
+
+@router.post("/api/voice/test/start")
+def test_call_start(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return testcall.start(db, cur.org, cur.user)
+
+
+@router.post("/api/voice/test/step")
+def test_call_step(body: TestStepIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    try:
+        return testcall.step(db, cur.org, body.call_id, body.action, body.speech, body.digits)
+    except testcall.TestCallError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/api/voice/test/end")
+def test_call_end(body: TestEndIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    try:
+        return testcall.end(db, cur.org, body.call_id)
+    except testcall.TestCallError as e:
+        raise HTTPException(400, str(e)) from e

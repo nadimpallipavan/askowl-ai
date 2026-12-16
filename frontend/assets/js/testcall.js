@@ -1,0 +1,201 @@
+/* Test calls in the browser: the browser plays the phone company. It speaks what the phone line says
+   (speech synthesis), listens to you (speech recognition), and sends what you said to the same
+   phone-line code a real call uses. Falls back to typing where the browser can't listen. */
+(() => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const canSpeak = "speechSynthesis" in window;
+  const call = {id: null, next: null, started: 0, timer: null, rec: null, ended: true, typing: !SR, gen: 0};
+
+  const els = id => document.getElementById(id);
+  const show = (id, on) => els(id).classList.toggle("hidden", !on);
+
+  function support() {
+    const notes = [];
+    if (!SR) notes.push("This browser can't listen, so you'll type what you'd say instead. Chrome, Edge and Safari can listen.");
+    if (!canSpeak) notes.push("This browser can't speak, so answers are shown as text.");
+    els("callSupport").textContent = notes.join(" ") || "Your browser will ask to use the microphone the first time.";
+  }
+
+  function log(who, text) {
+    const li = document.createElement("li");
+    li.className = who;
+    li.innerHTML = who === "event" ? esc(text) : `<span class="who">${who === "you" ? "You" : "AskOwl"}</span>${esc(text)}`;
+    els("callLog").appendChild(li);
+    els("callLog").scrollTop = els("callLog").scrollHeight;
+  }
+
+  function status(text, listening = false) {
+    els("callStatus").textContent = text;
+    els("callMic").classList.toggle("on", listening);
+    els("callHeard").textContent = listening ? (call.typing ? "Type your answer below" : "Listening… speak now") : text;
+  }
+
+  // ---- speaking ----
+  let voices = [];
+  const loadVoices = () => { voices = canSpeak ? speechSynthesis.getVoices() : []; };
+  if (canSpeak) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  function pickVoice(lang) {
+    const want = lang === "es" ? /^es/i : /^en[-_]US/i;
+    const good = /samantha|aria|jenny|google us english|ava|allison|zira|paulina|monica|google español/i;
+    const list = voices.filter(v => want.test(v.lang));
+    return list.find(v => good.test(v.name)) || list[0] || null;
+  }
+  function speak(text, lang) {
+    if (!canSpeak || !text) return Promise.resolve();
+    const gen = call.gen;
+    // One sentence at a time: long utterances get cut off in some browsers.
+    const parts = text.match(/[^.!?¿¡]+[.!?]*|[¿¡][^.!?]+[.!?]*/g) || [text];
+    return parts.reduce((p, part) => p.then(() => new Promise(done => {
+      if (gen !== call.gen || call.ended) return done();
+      const u = new SpeechSynthesisUtterance(part.trim());
+      u.lang = lang === "es" ? "es-US" : "en-US";
+      const v = pickVoice(lang); if (v) u.voice = v;
+      u.rate = 1.02;
+      // Some browsers never report the end (no voices installed): move on after the time it would take.
+      const guard = setTimeout(done, 1500 + part.length * 90);
+      u.onend = u.onerror = () => { clearTimeout(guard); done(); };
+      speechSynthesis.speak(u);
+    })), Promise.resolve());
+  }
+
+  // ---- the call ----
+  async function handle(r) {
+    const gen = call.gen;
+    status("AskOwl is speaking…");
+    for (const s of r.say) {
+      log("assistant", s.text);
+      await speak(s.text, s.lang);
+      if (gen !== call.gen || call.ended) return;
+    }
+    const n = r.next;
+    call.next = n;
+    show("callKey2", n.type === "listen" && n.keys);
+    if (n.type === "listen") return listen();
+    if (n.type === "transfer") {
+      log("event", `Transferring to ${n.number}. On a real call, that phone rings now and your team picks up.`);
+    } else if (n.type === "rejected") {
+      log("event", "The phone line declined this call.");
+    }
+    finish();
+  }
+
+  function listen() {
+    status("Your turn", true);
+    if (call.typing) { show("callType", true); els("callText").focus(); return; }
+    const rec = new SR();
+    call.rec = rec;
+    rec.lang = call.next.lang === "es" ? "es-US" : "en-US";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let final = "";
+    rec.onresult = e => {
+      let interim = "";
+      for (const res of e.results) (res.isFinal ? (final = res[0].transcript) : (interim += res[0].transcript));
+      els("callHeard").textContent = (final || interim) || "Listening… speak now";
+    };
+    rec.onerror = e => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        call.typing = true;
+        log("event", "Microphone is blocked in this browser, so type what you'd say instead.");
+        listen();
+      }
+    };
+    rec.onend = () => {
+      if (call.rec !== rec || call.ended) return;
+      call.rec = null;
+      if (call.typing) return;
+      if (final.trim()) send(final.trim());
+      else silence();
+    };
+    try { rec.start(); } catch { call.typing = true; listen(); }
+  }
+
+  async function silence() {
+    // What a real phone line does when it hears nothing: ask again, or say goodbye and hang up.
+    const n = call.next;
+    if (n.silence) return step({action: n.silence, speech: ""});
+    log("event", "Nothing was heard.");
+    for (const s of n.fallback || []) { log("assistant", s.text); await speak(s.text, s.lang); }
+    finish();
+  }
+
+  async function step({action, speech = "", digits = ""}) {
+    show("callType", false); show("callKey2", false);
+    status("Thinking…");
+    try {
+      const r = await api("/api/voice/test/step", {method: "POST", json: {call_id: call.id, action, speech, digits}});
+      if (!call.ended) handle(r);
+    } catch (ex) { log("event", ex.message); finish(); }
+  }
+
+  function send(text, digits = "") {
+    if (call.ended || !call.next) return;
+    log("you", digits ? `Pressed ${digits}` : text);
+    step({action: call.next.action, speech: text, digits});
+  }
+
+  function tick() {
+    const s = Math.floor((Date.now() - call.started) / 1000);
+    els("callTime").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+
+  async function start() {
+    call.gen++;
+    Object.assign(call, {ended: false, next: null, started: Date.now()});
+    els("callLog").innerHTML = "";
+    show("callIdle", false); show("callDone", false); show("callLive", true); show("callType", false);
+    els("callTypeBtn").textContent = call.typing ? "Use microphone" : "Type instead";
+    els("callTypeBtn").disabled = !SR;
+    status("Calling…");
+    tick(); call.timer = setInterval(tick, 1000);
+    try {
+      const r = await api("/api/voice/test/start", {method: "POST"});
+      call.id = r.call_id;
+      log("event", "Connected. This is a test call: no minutes are used.");
+      handle(r);
+    } catch (ex) { log("event", ex.message); finish(); }
+  }
+
+  async function finish() {
+    if (call.ended) return;
+    call.ended = true;
+    call.gen++;
+    clearInterval(call.timer);
+    if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch {} }
+    if (canSpeak) speechSynthesis.cancel();
+    status("Call ended");
+    let summary = "";
+    if (call.id) {
+      try { summary = (await api("/api/voice/test/end", {method: "POST", json: {call_id: call.id}})).summary; } catch {}
+    }
+    els("callDoneTime").textContent = els("callTime").textContent;
+    els("callSummary").textContent = summary || "The call is saved under Calls with its full transcript.";
+    show("callLive", false); show("callDone", true);
+    call.id = null;
+  }
+
+  els("callStart").onclick = start;
+  els("callAgain").onclick = start;
+  els("callHang").onclick = () => { log("event", "You hung up."); finish(); };
+  els("callKey2").onclick = () => {
+    if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch {} }
+    send("", "2");
+  };
+  els("callTypeBtn").onclick = () => {
+    call.typing = !call.typing;
+    els("callTypeBtn").textContent = call.typing ? "Use microphone" : "Type instead";
+    if (call.rec) { const r = call.rec; call.rec = null; try { r.abort(); } catch {} }
+    if (call.next && call.next.type === "listen" && !call.ended) listen();
+  };
+  els("callType").onsubmit = e => {
+    e.preventDefault();
+    const t = els("callText").value.trim();
+    if (!t) return;
+    els("callText").value = "";
+    send(t);
+  };
+  // Leaving the page or logging out ends the call, like putting the phone down.
+  window.addEventListener("pagehide", () => { if (!call.ended && call.id) finish(); });
+  window.addEventListener("askowl:logout", () => { if (!call.ended) finish(); });
+  support();
+})();

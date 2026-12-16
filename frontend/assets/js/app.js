@@ -1671,7 +1671,7 @@ loaders.calls = async () => {
   const none = callFilter === "spam" ? "No spam calls in the last 30 days." : "No calls in the last 30 days. Connect a phone number in Website &amp; phone.";
   $("callList").innerHTML = list.length ? list.map(c => `
     <button class="chat-item ${c.id === openCall ? "on" : ""}" data-call="${c.id}">
-      <div class="top"><b>${esc(c.caller || "Unknown number")}${langTag(c)}</b>${callTag(c)}</div>
+      <div class="top"><b>${esc(c.caller || "Unknown number")}${langTag(c)}</b>${c.test ? `<span class="tag gray">Test</span>` : ""}${callTag(c)}</div>
       <div class="q">${esc(c.summary || (c.status === "in_progress" ? "Call in progress…" : c.status === "screening" ? "At the press-1 check…" : ""))}</div>
       <div class="muted small">${when(c.started_at)}${c.length ? " · " + esc(c.length) : ""}</div>
     </button>`).join("") : `<div class="empty muted">${none}</div>`;

@@ -169,10 +169,15 @@ def _billed_minutes(seconds: int) -> int:
     return math.ceil(seconds / 60) if seconds > 0 else 0  # carriers round each call up to the minute
 
 
+TEST = "test"  # browser test calls (testcall.py): real call logic, but no minutes and no phone bill
+
+
 def minutes_this_month(db: Session, org: Organization, now: datetime | None = None) -> int:
     now = now or _now()
     calls = db.scalars(
-        select(VoiceCall).where(VoiceCall.org_id == org.id, VoiceCall.started_at >= _month_start(now))
+        select(VoiceCall).where(
+            VoiceCall.org_id == org.id, VoiceCall.started_at >= _month_start(now), VoiceCall.provider != TEST
+        )
     ).all()
     return sum(_billed_minutes(_seconds(c, now)) for c in calls)
 
@@ -185,25 +190,22 @@ def _find_call(db: Session, org: Organization, call_id: str) -> VoiceCall | None
 
 def usage(db: Session, org: Organization, days: int = 30) -> dict:
     now = _now()
-    month = db.scalars(
-        select(VoiceCall).where(VoiceCall.org_id == org.id, VoiceCall.started_at >= _month_start(now))
-    ).all()
+    real = (VoiceCall.org_id == org.id, VoiceCall.provider != TEST)
+    month = db.scalars(select(VoiceCall).where(*real, VoiceCall.started_at >= _month_start(now))).all()
     answered = [c for c in month if c.status not in ("blocked", "spam")]
     minutes = sum(_billed_minutes(_seconds(c, now)) for c in month)
     rate = config.VOICE_COST_PER_MINUTE.get(org.voice_provider, 0.0)
     limit = plans.phone_limit(org)
 
     start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    recent = db.scalars(select(VoiceCall).where(VoiceCall.org_id == org.id, VoiceCall.started_at >= start)).all()
+    recent = db.scalars(select(VoiceCall).where(*real, VoiceCall.started_at >= start)).all()
     by_day = {(start + timedelta(days=i)).date().isoformat(): 0 for i in range(days)}
     for c in recent:
         key = c.started_at.date().isoformat()
         if key in by_day:
             by_day[key] += _billed_minutes(_seconds(c, now))
 
-    latest = db.scalars(
-        select(VoiceCall).where(VoiceCall.org_id == org.id).order_by(VoiceCall.started_at.desc()).limit(20)
-    ).all()
+    latest = db.scalars(select(VoiceCall).where(*real).order_by(VoiceCall.started_at.desc()).limit(20)).all()
     return {
         "provider": org.voice_provider,
         "cost_per_minute": rate,
@@ -236,21 +238,23 @@ def usage(db: Session, org: Organization, days: int = 30) -> dict:
 # ---------------------------------------------------------------- call flow
 
 
-def incoming(db: Session, org: Organization, call_id: str = "", caller: str = "", params: dict | None = None) -> str:
+def incoming(
+    db: Session, org: Organization, call_id: str = "", caller: str = "", params: dict | None = None, test: bool = False
+) -> str:
     limit = plans.phone_limit(org)
     # Over the month's minutes, or the plan isn't active (trial ended, cancelled): don't answer.
     over = (limit and minutes_this_month(db, org) >= limit) or not plans.answering(org)
     decision = spam.Decision()
     call = _find_call(db, org, call_id) if call_id else None
     if call_id and call is None:
-        decision = spam.check(db, org, caller, params)
+        decision = spam.Decision() if test else spam.check(db, org, caller, params)  # a test call is you
         status = "spam" if decision.action == "block" else "blocked" if over else "in_progress"
         if decision.action == "screen" and not over:
             status = "screening"
         call = VoiceCall(
             org_id=org.id,
             call_id=call_id[:120],
-            provider=org.voice_provider,
+            provider=TEST if test else org.voice_provider,
             caller=caller[:100],
             status=status,
             spam_reason=decision.reason[:300] if decision.action != "allow" else "",
@@ -402,7 +406,8 @@ def respond(
     if call:
         call.turns += 1
     answer = rag.answer(db, org, speech, lang)
-    ticket = tickets.create(db, org, answer, channel="voice", caller=caller, call_id=call_id)  # commits
+    channel = "playground" if call and call.provider == TEST else "voice"  # test calls aren't customers
+    ticket = tickets.create(db, org, answer, channel=channel, caller=caller, call_id=call_id)  # commits
     _log(db, call, "caller", speech, ticket.id)
     said = answer.answer
     if answer.translated:  # spoken answers don't read out the "translated automatically" note
@@ -507,7 +512,7 @@ def intake_answer(
         nxt = qs[i + 1]
         _log(db, call, "assistant", intake.spoken(nxt, lang))
         return _twiml(_intake_gather(org, tid, i + 1, nxt, call, lang=lang))
-    if t.intake and t.intake != "[]":
+    if t.intake and t.intake != "[]" and t.channel == "voice":  # not for test calls
         from app.services.tickets import _webhook
 
         _webhook(db, t, "handoff.updated", "contact")  # the team's systems get the answers

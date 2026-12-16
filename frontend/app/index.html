@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.33.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.34.0">
 </head>
 <body>
 
@@ -261,10 +261,40 @@
 
     <!-- Playground -->
     <div class="view hidden" data-view="playground">
-      <header class="page-head"><div><h1>Try it</h1><p class="lede">Ask what your customers ask. You get the same answer as your website chat and phone line.</p></div></header>
-      <div class="card">
-        <form id="askForm" class="row"><input id="q" placeholder="e.g. What are your opening hours?" maxlength="2000"><button class="primary">Ask</button></form>
-        <div id="answer"></div>
+      <header class="page-head"><div><h1>Try it</h1><p class="lede">Ask what your customers ask, by typing or with a test phone call. You get the same answers as your website chat and phone line.</p></div></header>
+      <div class="try-grid">
+        <div class="card">
+          <h2>Type a question</h2>
+          <form id="askForm" class="row"><input id="q" placeholder="e.g. What are your opening hours?" maxlength="2000"><button class="primary">Ask</button></form>
+          <div id="answer"></div>
+        </div>
+        <div class="card call-card" id="callCard">
+          <div id="callIdle">
+            <h2>Test a phone call</h2>
+            <p class="muted">Talk to your assistant out loud and hear it answer, exactly as a caller would. It uses your microphone, with no phone company needed and no minutes used.</p>
+            <button class="primary call-start" id="callStart"><svg class="ico" aria-hidden="true"><use href="#i-calls"/></svg>Start test call</button>
+            <p class="muted small" id="callSupport"></p>
+          </div>
+          <div id="callLive" class="hidden">
+            <div class="call-top">
+              <span class="call-state"><span class="call-dot"></span><span id="callStatus">Calling…</span></span>
+              <span class="call-time" id="callTime">0:00</span>
+            </div>
+            <ol class="call-log" id="callLog" aria-live="polite"></ol>
+            <div class="call-mic" id="callMic"><span class="mic-ring" aria-hidden="true"></span><span id="callHeard">Listening…</span></div>
+            <form id="callType" class="row hidden"><input id="callText" placeholder="Type what you'd say" maxlength="500" autocomplete="off"><button class="primary">Say it</button></form>
+            <div class="call-actions">
+              <button class="ghost hidden" id="callKey2" title="Press 2 on the keypad">Press 2 · Español</button>
+              <button class="ghost" id="callTypeBtn">Type instead</button>
+              <button class="call-hangup" id="callHang">Hang up</button>
+            </div>
+          </div>
+          <div id="callDone" class="hidden">
+            <h2>Call ended <span class="muted small" id="callDoneTime"></span></h2>
+            <p id="callSummary"></p>
+            <div class="row"><button class="primary" id="callAgain">Call again</button><a class="ghost btnlink" data-go="calls">See it in Calls</a></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -386,6 +416,7 @@
       <div class="card" id="numbersCard">
         <div class="title-row"><h2>Phone number</h2><span class="muted small" id="numbersAllowed"></span></div>
         <p class="muted" id="numbersIntro">Get a local number for your business. Calls are answered by AskOwl straight away, with nothing to set up.</p>
+        <p class="muted small">Want to hear it first? <a data-go="playground">Make a test call in your browser</a>.</p>
         <p id="numbersWarn" class="number-warn" hidden></p>
         <div id="numbersList" class="numbers"></div>
         <form id="numberSearch" class="row wrap admin-only hidden" novalidate>
@@ -796,6 +827,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.33.0"></script>
+<script src="/assets/js/app.js?v=0.34.0"></script>
+<script src="/assets/js/testcall.js?v=0.34.0"></script>
 </body>
 </html>

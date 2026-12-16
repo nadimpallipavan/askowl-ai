@@ -74,13 +74,13 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
     seconds = dict(
         db.execute(
             select(VoiceCall.org_id, func.coalesce(func.sum(VoiceCall.duration_seconds), 0))
-            .where(VoiceCall.started_at >= month)
+            .where(VoiceCall.started_at >= month, VoiceCall.provider != "test")
             .group_by(VoiceCall.org_id)
         ).all()
     )
     last = dict(db.execute(select(Ticket.org_id, func.max(Ticket.created_at)).group_by(Ticket.org_id)).all())
     live = _counts(db, Ticket.org_id, Ticket.channel.in_(("web", "voice", "api")))  # real customers, not Try it
-    calls = _counts(db, VoiceCall.org_id)
+    calls = _counts(db, VoiceCall.org_id, VoiceCall.provider != "test")
     owners: dict[int, str] = {}
     for org_id, addr in db.execute(select(User.org_id, User.email).where(User.role == "owner").order_by(User.id)):
         owners.setdefault(org_id, addr)
@@ -261,7 +261,10 @@ def health(db: Session, now: datetime) -> dict:
         "spanish": translate.status()["engine"],
         "documents": db.scalar(select(func.count(Document.id))) or 0,
         "conversations_24h": db.scalar(select(func.count(Ticket.id)).where(Ticket.created_at >= since)) or 0,
-        "calls_24h": db.scalar(select(func.count(VoiceCall.id)).where(VoiceCall.started_at >= since)) or 0,
+        "calls_24h": db.scalar(
+            select(func.count(VoiceCall.id)).where(VoiceCall.started_at >= since, VoiceCall.provider != "test")
+        )
+        or 0,
     }
 
 
