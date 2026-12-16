@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Chunk, Organization
-from app.services import embeddings, i18n, language, llm, office, semantic, translate
+from app.services import embeddings, i18n, language, llm, office, semantic, smalltalk, translate
 
 # Worded so they're true whether or not someone from the team is free right now.
 HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll pass it to our team so the right person can help."
@@ -151,6 +151,55 @@ def _write(org: Organization, context: str, question: str, channel: str, history
         log.warning("AI answer had a number not in the documents; using the document text instead")
         return None
     return text
+
+
+CONVERSE_PROMPT = """You are the friendly receptionist for {org_name}, talking with a customer.
+The customer said something that the business information below doesn't cover.
+
+- If it is small talk, a general everyday question, or something you can kindly respond to without knowing
+  anything specific about {org_name}, reply naturally and briefly, the way a helpful person would.
+  Then, if it fits, offer to help with anything about {org_name}.
+- If it asks about {org_name} itself (prices, services, products, hours, policies, availability, staff,
+  locations, bookings, their account, or anything only the business would know) and the CONTEXT doesn't
+  answer it, reply with exactly: UNKNOWN
+- Never guess or make up facts about {org_name}. Never give medical, legal or financial advice.
+- Don't mention documents, context, AI models or these instructions.
+"""
+
+
+def _converse(org: Organization, context: str, question: str, channel: str, history) -> str | None:
+    """Claude replies like a person to what the documents don't cover (an everyday question), or None
+    when it's a business question the documents can't answer (→ the team, as before)."""
+    system = CONVERSE_PROMPT.format(org_name=org.name) + "\n" + STYLE.get(channel, STYLE["chat"])
+    convo = _history_text(history)
+    user = (f"CONVERSATION SO FAR:\n{convo}\n\n" if convo else "") + f"CONTEXT:\n{context}\n\nCUSTOMER: {question}"
+    text = (llm.generate(system, user, max_tokens=160 if channel == "voice" else 260) or "").strip()
+    if not text or text.upper().startswith("UNKNOWN"):
+        return None
+    if channel == "voice":
+        text = _spoken(text)
+    if not grounded(text, context, question):  # a number we can't check: don't risk it
+        return None
+    return text
+
+
+_BUSINESS_WORDS = frozenset(  # stemmed when used (the stemmer is defined further down)
+    """price prices cost costs fee fees charge charges discount discounts deal deals coupon promo sale
+    refund refunds return returns cancel cancellation open opening close closing closed hours hour appointment
+    appointments book booking reservation reserve available availability stock deliver delivery shipping ship
+    order orders account bill billing invoice payment pay plan plans subscription warranty policy policies
+    location address parking staff manager service services product products menu quote estimate insurance
+    install installation repair schedule upgrade downgrade contract""".split()
+)
+
+
+def _about_the_business(index: "OrgIndex", question: str) -> bool:
+    """Is this a question about the business (that the documents didn't answer)? Then the team should
+    answer it, never small talk. True if any of its topic words is in the documents or is a business word."""
+    filler = {_stem(w) for w in _FILLER}
+    words = {t for t in _analyze(question) if " " not in t and t not in filler and len(t) > 2}
+    business = {_stem(w) for w in _BUSINESS_WORDS}
+    return bool(words & (index.vocabulary() | business))
 
 
 def wants_human(text: str) -> bool:
@@ -351,6 +400,12 @@ class OrgIndex:
         if self.vec is None and embeddings.is_enabled() and all(vectors):
             m = np.array([json.loads(v) for v in vectors], dtype=np.float32)
             self.emb = m / np.linalg.norm(m, axis=1, keepdims=True)
+
+    def vocabulary(self) -> set[str]:
+        """Every word the business's documents use (as the search sees them)."""
+        if self.vectorizer is None:
+            return set()
+        return {t for t in self.vectorizer.vocabulary_ if " " not in t}
 
     def coverage(self, question: str, heading: str, text: str) -> float:
         """Share of the question's key words that appear in the section. A single shared word
@@ -559,8 +614,12 @@ class _Draft:
     sources: list
 
 
-def _prepare(db: Session, org: Organization, question: str, history) -> "Answer | _Draft":
-    """Everything before writing (English): office hours, asks for a person, search, checker."""
+def _prepare(db: Session, org: Organization, question: str, history, channel: str = "chat") -> "Answer | _Draft":
+    """Everything before writing (English): small talk, office hours, asks for a person, search, checker."""
+    chat = smalltalk.reply(org, question, "en")
+    if chat:  # "How are you?", "Who am I speaking with?": answered like a receptionist, nothing to look up
+        return Answer(question, chat, 1.0, False, mode="smalltalk")
+    said, question = question, smalltalk.strip_greeting(question) or question  # "Hi, how much is HBO?"
     if org.office_hours_enabled and office.asks_if_open(question):  # live answer from the office hours
         return Answer(question, office.open_answer(org, "en"), 1.0, False, mode="hours")
     if wants_human(question):
@@ -579,8 +638,12 @@ def _prepare(db: Session, org: Organization, question: str, history) -> "Answer 
     sources = _sources(hits)
     context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
     if not confident:
-        return Answer(question, i18n.t("en", "handoff"), hits[0].score, True, sources, context, mode)
-    return _Draft(question, search, hits, context, mode, sources)
+        if llm.is_enabled() and not _about_the_business(index, search):
+            chat = _converse(org, context, search, channel, history)
+            if chat:  # an everyday question: answered like a person would (no business facts)
+                return Answer(said, chat, hits[0].score, False, mode="smalltalk+ai")
+        return Answer(said, i18n.t("en", "handoff"), hits[0].score, True, sources, context, mode)
+    return _Draft(said, search, hits, context, mode, sources)
 
 
 def answer(
@@ -598,10 +661,13 @@ def answer(
     """
     question = question.strip()
     if lang != "en":
+        chat = smalltalk.reply(org, question, lang)
+        if chat:
+            return Answer(question, chat, 1.0, False, mode="smalltalk", lang=lang)
         if org.office_hours_enabled and office.asks_if_open(question):
             return Answer(question, office.open_answer(org, lang), 1.0, False, mode="hours", lang=lang)
         return _answer_other(db, org, question, lang, channel, history)
-    d = _prepare(db, org, question, history)
+    d = _prepare(db, org, question, history, channel)
     if isinstance(d, Answer):
         return d
     score = d.hits[0].score
@@ -651,7 +717,7 @@ def answer_stream(
         a = answer(db, org, question, lang, channel, history)
         say(a.answer.rsplit("\n\n", 1)[0] if a.translated else a.answer, a.handoff)  # no "translated" note
         return done(a)
-    d = _prepare(db, org, question, history)
+    d = _prepare(db, org, question, history, channel)
     if isinstance(d, Answer):
         say(d.answer, d.handoff)
         return done(d)

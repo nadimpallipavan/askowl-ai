@@ -753,9 +753,11 @@ function howFound(a) {
   // How the answer was found, in plain words (for the team; customers never see it)
   if (a.handoff) return "not sure, passed to your team";
   if (a.mode === "hours") return "from your office hours";
+  if (a.mode === "smalltalk") return "small talk";
+  if (a.mode === "smalltalk+ai") return "everyday question, written by AI";
   if ((a.mode || "").startsWith("topic:")) return `found by topic: ${TOPIC_NAMES[a.mode.slice(6)] || a.mode.slice(6)}`;
   const mode = (a.mode || "").replace(/\+ai$/, "");
-  const found = {hybrid: "found by meaning", semantic: "found by meaning", keyword: "found by keywords"}[mode] || "answered";
+  const found = {hybrid: "found by meaning", semantic: "found by meaning", keyword: "found by keywords", heading: "found by topic"}[mode] || "answered";
   return (a.mode || "").endsWith("+ai") ? `${found}, written by AI` : found;
 }
 
