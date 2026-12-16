@@ -1259,6 +1259,8 @@ loaders.settings = async () => {
   const f = $("settingsForm");
   f.name.value = s.name; f.greeting.value = s.greeting; f.greeting.placeholder = s.default_greeting;
   f.handoff_number.value = s.handoff_number; f.widget_color.value = s.widget_color;
+  f.voice_style.innerHTML = s.voices.map(v => `<option value="${v.key}" data-accent="${v.accent}" data-gender="${v.gender}">${esc(v.label)}</option>`).join("");
+  f.voice_style.value = s.voice_style;
   $("engine").innerHTML = `Answers: <b>${esc(s.ai_mode)}</b><br>Search: <b>${esc(s.search_mode)}</b>`;
   await loadBookingSettings();
   await loadIntake();
@@ -1505,6 +1507,7 @@ async function saveSettings(e) {
   try {
     const s = await api("/api/settings", {method: "PATCH", json: {
       name: f.name.value.trim(), greeting: f.greeting.value, handoff_number: f.handoff_number.value.trim(), widget_color: f.widget_color.value,
+      voice_style: f.voice_style.value,
     }});
     const sess = session.get(); sess.org.name = s.name; session.set(sess); $("orgName").textContent = s.name;
     $("settingsMsg").textContent = "Saved."; setTimeout(() => ($("settingsMsg").textContent = ""), 2000);
@@ -1955,6 +1958,13 @@ $("q").addEventListener("input", () => { if ($("answer").querySelector(".err")) 
 $("caseForm").onsubmit = (e) => addCase(e).catch(ex => toast(ex.message));
 $("runEval").onclick = runEval;
 $("settingsForm").onsubmit = saveSettings;
+$("voiceHear").onclick = () => {
+  // Preview the greeting with the closest browser voice for the chosen accent
+  const f = $("settingsForm"), o = f.voice_style.selectedOptions[0];
+  if (!o || !window.askowlVoice) return;
+  const text = f.greeting.value.trim() || f.greeting.placeholder;
+  window.askowlVoice.say(text, o.dataset.accent, o.dataset.gender);
+};
 $("voiceProvider").onchange = saveProvider;
 $("numberSearch").onsubmit = searchNumbers;
 document.querySelectorAll("[data-jump]").forEach(a => a.onclick = e => {

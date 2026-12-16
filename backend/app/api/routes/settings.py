@@ -7,7 +7,7 @@ from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
 from app.schemas import IntakeIn, LanguagesIn, OfficeHoursIn, SettingsUpdate
-from app.services import booking, embeddings, i18n, intake, llm, office, semantic, translate, voice
+from app.services import booking, embeddings, i18n, intake, llm, office, semantic, translate, voice, voices
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -24,6 +24,8 @@ def _settings(org) -> dict:
         "voice_webhook_url": f"{base}/voice/{org.slug}/incoming",
         "voice_status_url": f"{base}/voice/{org.slug}/status",
         "voice_provider": org.voice_provider,
+        "voice_style": voices.key(org),
+        "voices": voices.catalog(),
         "voice_providers": list(config.VOICE_PROVIDERS),
         "voice_cost_per_minute": config.VOICE_COST_PER_MINUTE,
         "voice_minutes_limit": org.voice_minutes_limit or 0,

@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.34.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.35.0">
 </head>
 <body>
 
@@ -269,6 +269,7 @@
           <div id="answer"></div>
         </div>
         <div class="card call-card" id="callCard">
+          <div class="call-help hidden" id="callHelp" role="alert"></div>
           <div id="callIdle">
             <h2>Test a phone call</h2>
             <p class="muted">Talk to your assistant out loud and hear it answer, exactly as a caller would. It uses your microphone, with no phone company needed and no minutes used.</p>
@@ -712,6 +713,11 @@
           <label>Business name<input name="name"></label>
           <label>Greeting (phone and chat)<textarea name="greeting" rows="2" id="greetingInput"></textarea></label>
           <label>Transfer calls to (optional, e.g. +15615550123)<input name="handoff_number" placeholder="+1…"></label>
+          <div class="voice-pick">
+            <label>Assistant's phone voice<select name="voice_style" id="voiceStyle"></select></label>
+            <button type="button" class="ghost" id="voiceHear">Hear it</button>
+          </div>
+          <p class="muted small" id="voiceNote">Callers hear a natural Amazon Polly voice with this accent. The preview uses the closest voice your browser has, so it may sound a little different.</p>
           <label>Widget color<input name="widget_color" type="color"></label>
           <div class="row"><button class="primary">Save</button><span id="settingsMsg" class="muted small"></span></div>
         </form>
@@ -827,7 +833,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.34.0"></script>
-<script src="/assets/js/testcall.js?v=0.34.0"></script>
+<script src="/assets/js/app.js?v=0.35.0"></script>
+<script src="/assets/js/testcall.js?v=0.35.0"></script>
 </body>
 </html>

@@ -76,6 +76,7 @@ class Organization(Base):
     current_period_end: Mapped[datetime | None] = mapped_column(UTCDateTime(), default=None)
     stripe_customer_id: Mapped[str] = mapped_column(String(64), default="")
     telnyx_app_id: Mapped[str] = mapped_column(String(64), default="")  # voice app for AskOwl numbers
+    voice_style: Mapped[str] = mapped_column(String(20), default="")  # assistant's phone voice (voices.py)
     stripe_subscription_id: Mapped[str] = mapped_column(String(64), default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 

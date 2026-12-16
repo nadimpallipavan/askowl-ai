@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import CallTurn, Organization, VoiceCall
-from app.services import calls, i18n, intake, office, plans, rag, spam, tickets
+from app.services import calls, i18n, intake, office, plans, rag, spam, tickets, voices
 
 # After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
 # Any other word ("no signal on my TV") means it's a real question.
@@ -106,10 +106,12 @@ def _twiml(body: str) -> str:
 SPEECH_LANGUAGE = {"en": "en-US", "es": "es-US"}
 
 
-def _say(text: str, lang: str = "en") -> str:
+def _say(org: Organization | None, text: str, lang: str = "en") -> str:
+    """Speak in the business's chosen voice (Settings → Assistant voice)."""
+    voice = voices.polly(org, lang)
     if lang == "es":
-        return f'<Say voice={quoteattr(config.VOICE_NAME_ES)} language="es-US">{escape(text)}</Say>'
-    return f"<Say voice={quoteattr(config.VOICE_NAME)}>{escape(text)}</Say>"
+        return f'<Say voice={quoteattr(voice)} language="es-US">{escape(text)}</Say>'
+    return f"<Say voice={quoteattr(voice)}>{escape(text)}</Say>"
 
 
 def _speech_extra(org: Organization) -> str:
@@ -121,19 +123,19 @@ def _gather(org: Organization, prompt: str, lang: str = "en", offer_spanish: boo
         f"?lang={lang}" if lang != "en" else ""
     )
     inputs = 'input="speech dtmf" numDigits="1"' if offer_spanish else 'input="speech"'
-    spoken = _say(prompt, lang) + (_say(i18n.SPANISH_OFFER, "es") if offer_spanish else "")
+    spoken = _say(org, prompt, lang) + (_say(org, i18n.SPANISH_OFFER, "es") if offer_spanish else "")
     return (
         f'<Gather {inputs} action={quoteattr(action)} method="POST" '
         f'speechTimeout="auto" language="{SPEECH_LANGUAGE[lang]}"{_speech_extra(org)}>{spoken}</Gather>'
-        + _say(i18n.t(lang, "call_no_input"), lang)
+        + _say(org, i18n.t(lang, "call_no_input"), lang)
     )
 
 
 def _transfer_or_hang_up(org: Organization, message: str, lang: str = "en") -> str:
     number = office.transfer_number(org)
     if number:
-        return _twiml(_say(message, lang) + f"<Dial>{escape(number)}</Dial>")
-    return _twiml(_say(message + i18n.t(lang, "call_later"), lang) + "<Hangup/>")
+        return _twiml(_say(org, message, lang) + f"<Dial>{escape(number)}</Dial>")
+    return _twiml(_say(org, message + i18n.t(lang, "call_later"), lang) + "<Hangup/>")
 
 
 def default_greeting(name: str, lang: str = "en") -> str:
@@ -300,7 +302,9 @@ SALES_GOODBYE_ES = "No nos interesa, gracias. Por favor, quite este número de s
 
 def _screen_gather(org: Organization) -> str:
     action = f"{config.PUBLIC_BASE_URL.rstrip('/')}/voice/{org.slug}/screen"
-    spoken = _say(SCREEN_PROMPT.format(name=org.name)) + (_say(SCREEN_PROMPT_ES, "es") if spanish_on(org) else "")
+    spoken = _say(org, SCREEN_PROMPT.format(name=org.name)) + (
+        _say(org, SCREEN_PROMPT_ES, "es") if spanish_on(org) else ""
+    )
     return (
         f'<Gather input="dtmf" numDigits="1" timeout="6" action={quoteattr(action)} method="POST">{spoken}</Gather>'
         + f'<Redirect method="POST">{escape(action)}</Redirect>'  # nothing pressed: the check failed
@@ -330,7 +334,7 @@ def screen(db: Session, org: Organization, call_id: str, digits: str) -> str:
         db, org, call.caller, "Failed the robot check twice"
     ):
         _log(db, call, "event", "Number blocked automatically after failing the robot check twice.")
-    return _twiml(_say("Goodbye.") + "<Hangup/>")
+    return _twiml(_say(org, "Goodbye.") + "<Hangup/>")
 
 
 def _log(db: Session, call: VoiceCall | None, speaker: str, text: str, ticket_id=None) -> None:
@@ -392,7 +396,7 @@ def respond(
     if is_goodbye(speech, lang):
         _log(db, call, "caller", speech)
         _log(db, call, "assistant", i18n.t(lang, "call_bye"))
-        return _twiml(_say(i18n.t(lang, "call_bye"), lang) + "<Hangup/>")
+        return _twiml(_say(org, i18n.t(lang, "call_bye"), lang) + "<Hangup/>")
     script = spam.is_sales_call(speech) if org.spam_end_sales else ""
     if script and call is not None:  # a sales pitch or robocall: no ticket, no alert
         goodbye = SALES_GOODBYE_ES if lang == "es" else SALES_GOODBYE
@@ -401,7 +405,7 @@ def respond(
         _end_as_spam(db, org, call, f"Sales or robocall script: “{script}”")
         if spam.maybe_auto_block(db, org, call.caller, f"Sales or robocall: {script}"[:200]):
             _log(db, call, "event", "Number blocked automatically.")
-        return _twiml(_say(goodbye, lang) + "<Hangup/>")
+        return _twiml(_say(org, goodbye, lang) + "<Hangup/>")
 
     if call:
         call.turns += 1
@@ -421,11 +425,11 @@ def respond(
             intro = i18n.t(lang, "call_intake_intro", lead=said, how_many=how_many)
             _log(db, call, "assistant", intro, ticket.id)
             _log(db, call, "assistant", intake.spoken(qs[0], lang))
-            return _twiml(_say(intro, lang) + _intake_gather(org, ticket.id, 0, qs[0], call, lang=lang))
+            return _twiml(_say(org, intro, lang) + _intake_gather(org, ticket.id, 0, qs[0], call, lang=lang))
         return _handoff_end(db, org, call, ticket.id, said, lang)
     _log(db, call, "assistant", said, ticket.id)
     _log(db, call, "assistant", i18n.t(lang, "call_more"))
-    return _twiml(_say(said, lang) + _gather(org, i18n.t(lang, "call_more"), lang))
+    return _twiml(_say(org, said, lang) + _gather(org, i18n.t(lang, "call_more"), lang))
 
 
 def _handoff_end(
@@ -436,14 +440,14 @@ def _handoff_end(
     if number:
         said = i18n.t(lang, "call_ticket_transfer", lead=lead, id=ticket_id).strip()
         _log_end(db, org, call, said)
-        return _twiml(_say(said, lang) + f"<Dial>{escape(number)}</Dial>")
+        return _twiml(_say(org, said, lang) + f"<Dial>{escape(number)}</Dial>")
     if office.is_closed(org):
         when = office.when_text(office.status(org)["opens_at"], lang)
         said = i18n.t(lang, "call_ticket_after_hours", lead=lead, id=ticket_id, when=when).strip()
     else:
         said = i18n.t(lang, "call_ticket_callback", lead=lead, id=ticket_id).strip()
     _log(db, call, "assistant", said, ticket_id)
-    return _twiml(_say(said, lang) + "<Hangup/>")
+    return _twiml(_say(org, said, lang) + "<Hangup/>")
 
 
 def _intake_gather(
@@ -459,7 +463,7 @@ def _intake_gather(
     return (
         f'<Gather input="speech" action="{action}" method="POST" speechTimeout="auto" '
         f'language="{SPEECH_LANGUAGE[lang]}"{_speech_extra(org)}>'
-        f"{_say(prompt, lang)}</Gather>"
+        f"{_say(org, prompt, lang)}</Gather>"
         + f'<Redirect method="POST">{action}</Redirect>'  # carriers skip the Gather action when nothing is said
     )
 
@@ -504,7 +508,8 @@ def intake_answer(
     elif q["required"] and not retry:  # ask a required question once more
         _log(db, call, "event", "No answer heard.")
         return _twiml(
-            _say(i18n.t(lang, "call_intake_missed"), lang) + _intake_gather(org, tid, i, q, call, retry=True, lang=lang)
+            _say(org, i18n.t(lang, "call_intake_missed"), lang)
+            + _intake_gather(org, tid, i, q, call, retry=True, lang=lang)
         )
     else:
         _log(db, call, "event", f"No answer to: {q['label']}")
@@ -543,4 +548,4 @@ def status(db: Session, org: Organization, call_id: str, call_status: str, durat
 
 
 def unknown_line() -> str:
-    return _twiml(_say("Sorry, this number is not set up yet. Goodbye.") + "<Hangup/>")
+    return _twiml(_say(None, "Sorry, this number is not set up yet. Goodbye.") + "<Hangup/>")

@@ -33,6 +33,9 @@ class SettingsUpdate(BaseModel):
     voice_provider: str | None = Field(None, pattern=r"^(twilio|telnyx)$")
     voice_minutes_limit: int | None = Field(None, ge=0, le=1_000_000)
     voice_max_call_minutes: int | None = Field(None, ge=0, le=240)
+    voice_style: str | None = Field(
+        None, pattern=r"^(us_female|us_male|gb_female|gb_male|in_female|au_female|au_male)$"
+    )
 
 
 class TicketUpdate(BaseModel):

@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlparse
 from sqlalchemy.orm import Session
 
 from app.db.models import Organization, User, VoiceCall
-from app.services import voice
+from app.services import voice, voices
 
 CALLER = "Test call"
 
@@ -28,6 +28,11 @@ def _lang(el: ET.Element) -> str:
     return "es" if (el.get("language") or "").lower().startswith("es") else "en"
 
 
+def _line(el: ET.Element) -> dict:
+    """One spoken line, with the accent and gender of the business's phone voice for the browser to match."""
+    return {"text": (el.text or "").strip(), "lang": _lang(el)} | voices.hint(el.get("voice") or "")
+
+
 def parse(twiml: str) -> dict:
     """TwiML → {"say": [{"text", "lang"}], "next": {...}}."""
     root = ET.fromstring(twiml)
@@ -37,12 +42,12 @@ def parse(twiml: str) -> dict:
     gather = None
     for el in root:
         if el.tag == "Say" and gather is None:
-            say.append({"text": (el.text or "").strip(), "lang": _lang(el)})
+            say.append(_line(el))
         elif el.tag == "Say":  # what a carrier says when nobody answered the Gather
-            fallback.append({"text": (el.text or "").strip(), "lang": _lang(el)})
+            fallback.append(_line(el))
         elif el.tag == "Gather":
             gather = el
-            say += [{"text": (s.text or "").strip(), "lang": _lang(s)} for s in el.findall("Say")]
+            say += [_line(s) for s in el.findall("Say")]
         elif el.tag == "Dial":
             nxt = {"type": "transfer", "number": (el.text or "").strip()}
         elif el.tag == "Reject":

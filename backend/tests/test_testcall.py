@@ -32,7 +32,7 @@ def test_parse_turns_twiml_into_steps():
         "</Gather><Say>Sorry, I didn't hear anything.</Say></Response>"
     )
     p = testcall.parse(twiml)
-    assert p["say"] == [{"text": "Hello.", "lang": "en"}, {"text": "Para español, oprima dos.", "lang": "es"}]
+    assert [(x["text"], x["lang"]) for x in p["say"]] == [("Hello.", "en"), ("Para español, oprima dos.", "es")]
     assert p["next"]["type"] == "listen" and p["next"]["keys"] is True and p["next"]["action"].endswith("/respond")
     assert p["next"]["fallback"][0]["text"].startswith("Sorry") and p["next"]["silence"] == ""
     assert testcall.parse("<Response><Say>Bye.</Say><Hangup/></Response>")["next"] == {"type": "hangup"}
@@ -102,3 +102,17 @@ def test_test_calls_belong_to_their_business(client):
     )
     assert r.status_code == 400  # not this business's line
     assert client.post("/api/voice/test/start").status_code == 401
+
+
+def test_each_business_chooses_its_phone_voice(client):
+    boss, h = _biz(client, "British Voice Dental", "boss@britishvoice.com")
+    s = client.get("/api/settings", headers=h).json()
+    assert s["voice_style"] == "us_female" and {v["key"] for v in s["voices"]} >= {"gb_male", "in_female", "au_female"}
+    assert client.patch("/api/settings", json={"voice_style": "gb_male"}, headers=h).json()["voice_style"] == "gb_male"
+    assert client.patch("/api/settings", json={"voice_style": "klingon"}, headers=h).status_code == 422
+    # The real phone line speaks with it...
+    r = client.post(f"/voice/{boss['org']['slug']}/incoming", data={"CallSid": "CA-voice-1", "From": "+15125550199"})
+    assert 'voice="Polly.Brian"' in r.text and "Polly.Joanna" not in r.text
+    # ...and the test call tells the browser to match a British male voice
+    start = client.post("/api/voice/test/start", headers=h).json()
+    assert start["say"][0]["accent"] == "en-GB" and start["say"][0]["gender"] == "m"

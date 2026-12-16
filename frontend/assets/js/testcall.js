@@ -9,6 +9,43 @@
   const els = id => document.getElementById(id);
   const show = (id, on) => els(id).classList.toggle("hidden", !on);
 
+  const isMac = /Mac/.test(navigator.platform || navigator.userAgent);
+  const browser = /Edg\//.test(navigator.userAgent) ? "Edge" : /Chrome\//.test(navigator.userAgent) ? "Chrome" : /Safari\//.test(navigator.userAgent) ? "Safari" : "your browser";
+  const HELP = {
+    blocked: () => `<b>${browser} isn't allowed to use your microphone.</b><ol>
+      <li>Click the icon at the left of the web address, set <b>Microphone</b> to <b>Allow</b>, then reload this page.</li>
+      ${isMac ? `<li>On your Mac, open <b>System Settings → Privacy &amp; Security → Microphone</b> and switch on <b>${browser === "Safari" ? "Safari" : "Google " + browser}</b>. Quit and reopen ${browser} after.</li>` : ""}
+      ${browser === "Safari" && isMac ? `<li>Safari also needs <b>System Settings → Keyboard → Dictation</b> switched on.</li>` : ""}
+    </ol>`,
+    nomic: () => `<b>No microphone was found.</b> Plug in headphones with a microphone, or check ${isMac ? "<b>System Settings → Sound → Input</b>" : "your sound settings"}.`,
+    network: () => `<b>${browser} couldn't reach its speech service.</b> It needs an internet connection, and some networks or browsers (like Brave) block it. You can type instead, or try ${browser === "Safari" ? "Chrome" : "Safari"}.`,
+  };
+  function help(kind) {
+    const box = els("callHelp");
+    if (!kind) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.innerHTML = HELP[kind]() + `<div class="row"><button class="ghost" type="button" id="micRetry">Try the microphone again</button></div>`;
+    box.classList.remove("hidden");
+    els("micRetry").onclick = async () => {
+      if (await micOk()) {
+        help(null); call.typing = false;
+        els("callTypeBtn").textContent = "Type instead";
+        if (!call.ended && call.next && call.next.type === "listen") { show("callType", false); listen(); }
+      }
+    };
+  }
+  async function micOk() {
+    if (!SR) return false;
+    if (!navigator.mediaDevices?.getUserMedia) return true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      stream.getTracks().forEach(t => t.stop());
+      return true;
+    } catch (e) {
+      help(e.name === "NotFoundError" || e.name === "OverconstrainedError" ? "nomic" : "blocked");
+      return false;
+    }
+  }
+
   function support() {
     const notes = [];
     if (!SR) notes.push("This browser can't listen, so you'll type what you'd say instead. Chrome, Edge and Safari can listen.");
@@ -34,27 +71,35 @@
   let voices = [];
   const loadVoices = () => { voices = canSpeak ? speechSynthesis.getVoices() : []; };
   if (canSpeak) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-  function pickVoice(lang) {
-    const want = lang === "es" ? /^es/i : /^en[-_]US/i;
-    const good = /samantha|aria|jenny|google us english|ava|allison|zira|paulina|monica|google español/i;
-    const list = voices.filter(v => want.test(v.lang));
-    return list.find(v => good.test(v.name)) || list[0] || null;
+  // Browsers don't say which voices are female or male, so go by well-known voice names.
+  const FEMALE = /samantha|victoria|karen|moira|tessa|veena|isha|lekha|serena|kate|stephanie|martha|catherine|fiona|allison|ava|susan|zoe|nicky|paulina|monica|marisol|lupe|female|aria|jenny|libby|sonia|natasha|neerja|zira|hazel|heera|google us english|google español/i;
+  const MALE = /daniel|alex\b|fred|aaron|arthur|oliver|gordon|lee\b|rishi|tom\b|evan|nathan|ralph|jorge|diego|juan|carlos|male|guy|ryan|william|prabhat|davis|george|ravi|mark/i;
+  const NICE = /premium|enhanced|natural|neural|online|google/i;
+  function pickVoice(accent = "en-US", gender = "f") {
+    const norm = l => (l || "").replace("_", "-").toLowerCase();
+    const want = norm(accent), base = want.split("-")[0];
+    const same = voices.filter(v => norm(v.lang) === want);
+    const pool = same.length ? same : voices.filter(v => norm(v.lang).startsWith(base));
+    const byGender = pool.filter(v => (gender === "m" ? MALE : FEMALE).test(v.name) && !(gender === "m" ? FEMALE : MALE).test(v.name));
+    const list = byGender.length ? byGender : pool;
+    return list.find(v => NICE.test(v.name)) || list[0] || null;
   }
-  function speak(text, lang) {
+  function speak(text, lang, accent, gender, preview = false) {
     if (!canSpeak || !text) return Promise.resolve();
     const gen = call.gen;
     // One sentence at a time: long utterances get cut off in some browsers.
     const parts = text.match(/[^.!?¿¡]+[.!?]*|[¿¡][^.!?]+[.!?]*/g) || [text];
     return parts.reduce((p, part) => p.then(() => new Promise(done => {
-      if (gen !== call.gen || call.ended) return done();
+      if (!preview && (gen !== call.gen || call.ended)) return done();
       const u = new SpeechSynthesisUtterance(part.trim());
-      u.lang = lang === "es" ? "es-US" : "en-US";
-      const v = pickVoice(lang); if (v) u.voice = v;
+      const v = pickVoice(accent || (lang === "es" ? "es-US" : "en-US"), gender);
+      u.lang = (v && v.lang) || (lang === "es" ? "es-US" : "en-US");
+      try { if (v) u.voice = v; } catch { /* keep the browser's default voice */ }
       u.rate = 1.02;
       // Some browsers never report the end (no voices installed): move on after the time it would take.
       const guard = setTimeout(done, 1500 + part.length * 90);
       u.onend = u.onerror = () => { clearTimeout(guard); done(); };
-      speechSynthesis.speak(u);
+      try { speechSynthesis.speak(u); } catch { clearTimeout(guard); done(); }
     })), Promise.resolve());
   }
 
@@ -64,7 +109,7 @@
     status("AskOwl is speaking…");
     for (const s of r.say) {
       log("assistant", s.text);
-      await speak(s.text, s.lang);
+      await speak(s.text, s.lang, s.accent, s.gender);
       if (gen !== call.gen || call.ended) return;
     }
     const n = r.next;
@@ -94,9 +139,12 @@
       els("callHeard").textContent = (final || interim) || "Listening… speak now";
     };
     rec.onerror = e => {
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      const kind = {"not-allowed": "blocked", "service-not-allowed": "blocked", "audio-capture": "nomic", network: "network"}[e.error];
+      if (kind) {
         call.typing = true;
-        log("event", "Microphone is blocked in this browser, so type what you'd say instead.");
+        els("callTypeBtn").textContent = "Use microphone";
+        help(kind);
+        log("event", "The microphone isn't working, so type what you'd say for now.");
         listen();
       }
     };
@@ -115,7 +163,7 @@
     const n = call.next;
     if (n.silence) return step({action: n.silence, speech: ""});
     log("event", "Nothing was heard.");
-    for (const s of n.fallback || []) { log("assistant", s.text); await speak(s.text, s.lang); }
+    for (const s of n.fallback || []) { log("assistant", s.text); await speak(s.text, s.lang, s.accent, s.gender); }
     finish();
   }
 
@@ -140,6 +188,8 @@
   }
 
   async function start() {
+    help(null);
+    if (SR && !call.typing) call.typing = !(await micOk());  // ask for the mic up front, with clear help if it's blocked
     call.gen++;
     Object.assign(call, {ended: false, next: null, started: Date.now()});
     els("callLog").innerHTML = "";
@@ -198,4 +248,9 @@
   window.addEventListener("pagehide", () => { if (!call.ended && call.id) finish(); });
   window.addEventListener("askowl:logout", () => { if (!call.ended) finish(); });
   support();
+  window.askowlVoice = {pick: pickVoice, say: (text, accent, gender) => {
+    if (!canSpeak) return;
+    speechSynthesis.cancel();
+    speak(text, (accent || "").startsWith("es") ? "es" : "en", accent, gender, true);
+  }};
 })();
