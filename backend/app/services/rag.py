@@ -36,7 +36,8 @@ EMPTY_KB_MESSAGE = "I don't have any information loaded yet, so I'll pass this t
 
 _HUMAN_PATTERNS = re.compile(
     r"\b(human|real person|live person|agent|representative|operator|speak to (someone|somebody|a person)"
-    r"|talk to (someone|somebody|a person)|manager|supervisor)\b"
+    r"|talk to (someone|somebody|a person)|manager|supervisor"
+    r"|(need|want|get|reach) (a|an|to (talk|speak) (to|with) a) (person|human|someone|somebody))\b"
     r"|\b(angry|furious|ridiculous|unacceptable|lawyer|sue)\b"
     # Spanish: "una persona", "un agente", "hablar con alguien", "gerente", "abogado", "demandar"
     r"|\b(una persona|persona real|un agente|representante|operador(a)?|hablar con (alguien|una persona)"
@@ -245,7 +246,13 @@ _GENERIC = frozenset(
     me us we our i my tell about list all any some much how can could would will should please give show
     there here options option methods method ways way types kinds kind sort available current currently
     accept take offer info information details detail main different various usual normal standard
-    see find get know like s re they them it its""".split()
+    see find get know like s re they them it its difference differences between compare comparison versus vs""".split()
+)
+# Words that carry no topic in a short question ("Does it come with DVR too?" is about DVR).
+_FILLER = _GENERIC | frozenset(
+    """come comes coming included include includes including too also as well and or but if so then that this
+    these those one ones else extra additional add adding need want got gets having will i'd id isn t don dont
+    doesn doesnt yes no ok okay please thanks thank hi hello hey""".split()
 )
 _WORD = re.compile(r"[a-z]+")
 _MONEY = re.compile(r"(?:[$€£₹]|\brs\.?|\binr\b|\busd\b)\s?\d", re.I)
@@ -265,6 +272,21 @@ def broad_topic(question: str) -> str | None:
         return None
     topic = found.pop()
     return topic if all(w in TOPICS[topic]["ask"] for w in words) else None
+
+
+def heading_topic(index: "OrgIndex", question: str) -> "list[Hit]":
+    """A short question naming one thing ("Does it come with DVR too?", "And HBO?") answered from the one
+    section whose heading names it. Only when every topic word is in that heading and no other heading."""
+    words = [w for w in _WORD.findall(question.lower().replace("’", "'")) if w not in _FILLER]
+    if not 1 <= len(words) <= 2:
+        return []
+    want = {_stem(w) for w in words}
+    matches = [
+        i
+        for i, (_, _, h, _) in enumerate(index.items)
+        if want <= {_stem(w) for w in _WORD.findall(_short_heading(h).lower())}
+    ]
+    return [index.hit(matches[0], 1.0)] if len(matches) == 1 else []
 
 
 def _short_heading(heading: str) -> str:
@@ -487,8 +509,13 @@ def _find(index: OrgIndex, question: str) -> tuple[list[Hit], bool, str]:
         if hits:
             return hits, True, f"topic:{topic}"
     result = index.hybrid(question)
+    if result is not None and result[1]:
+        return result[0][: config.TOP_K], True, "hybrid"
+    named = heading_topic(index, question)
+    if named:
+        return named, True, "heading"
     if result is not None:
-        return result[0][: config.TOP_K], result[1], "hybrid"
+        return result[0][: config.TOP_K], False, "hybrid"
     hits, mode = index.search(question, config.TOP_K)
     return hits, bool(hits) and _confident(index, question, hits[0], mode), mode
 
@@ -543,6 +570,10 @@ def _prepare(db: Session, org: Organization, question: str, history) -> "Answer 
         return Answer(question, i18n.t("en", "empty"), 0.0, True, mode="keyword")
     search = standalone(question, history)
     hits, confident, mode = _find(index, search)
+    if not confident and search != question:  # the rewrite didn't land: try the caller's own words too
+        again = _find(index, question)
+        if again[1]:
+            hits, confident, mode = again
     if not hits:
         return Answer(question, i18n.t("en", "empty"), 0.0, True, mode=mode)
     sources = _sources(hits)
@@ -593,6 +624,7 @@ def answer_stream(
     lang: str = "en",
     channel: str = "voice",
     history: list[tuple[str, str]] | None = None,
+    speak_handoff: bool = True,
 ) -> Answer:
     """Like answer(), but calls emit(sentence) as soon as each sentence is ready, so a phone call starts
     speaking while the rest is still being written. Every sentence passes the number check before it is
@@ -601,7 +633,9 @@ def answer_stream(
     started = time.monotonic()
     first: list[int] = []
 
-    def say(text: str) -> None:
+    def say(text: str, handoff: bool = False) -> None:
+        if handoff and not speak_handoff:
+            return
         if text.strip():
             if not first:
                 first.append(int((time.monotonic() - started) * 1000))
@@ -615,11 +649,11 @@ def answer_stream(
     question = question.strip()
     if lang != "en" or not llm.is_enabled():
         a = answer(db, org, question, lang, channel, history)
-        say(a.answer.rsplit("\n\n", 1)[0] if a.translated else a.answer)  # no "translated" note on the phone
+        say(a.answer.rsplit("\n\n", 1)[0] if a.translated else a.answer, a.handoff)  # no "translated" note
         return done(a)
     d = _prepare(db, org, question, history)
     if isinstance(d, Answer):
-        say(d.answer)
+        say(d.answer, d.handoff)
         return done(d)
 
     score = d.hits[0].score
@@ -657,7 +691,7 @@ def answer_stream(
         a = Answer(question, i18n.t("en", "handoff"), score, True, d.sources, d.context, d.mode)
     else:  # the AI failed, or its first sentence had a made-up number: the document text
         a = Answer(question, _offline(d.hits, d.search, d.mode), score, False, d.sources, d.context, d.mode)
-    say(a.answer)
+    say(a.answer, a.handoff)
     return done(a)
 
 

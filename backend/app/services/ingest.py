@@ -157,9 +157,13 @@ def chunk(filename: str, text: str) -> list[Piece]:
     text = _clean(text)
     if not text:
         return []
-    title_match = re.search(r"^# (.+)$", text, flags=re.M)
-    title = title_match.group(1).strip() if title_match else re.sub(r"\.[^.]+$", "", filename)
-    sections = re.split(r"^#{2,3} ", text, flags=re.M)
+    tops = re.findall(r"^# (.+)$", text, flags=re.M)
+    if len(tops) > 1:  # "# HBO", "# Cloud DVR", ...: each top heading is a topic of its own, not the title
+        title = re.sub(r"\.[^.]+$", "", filename)
+        sections = re.split(r"^#{1,3} ", text, flags=re.M)
+    else:
+        title = tops[0].strip() if tops else re.sub(r"\.[^.]+$", "", filename)
+        sections = re.split(r"^#{2,3} ", text, flags=re.M)
     pieces: list[Piece] = []
     intro = re.sub(r"^# .+$", "", sections[0], flags=re.M).strip()
     if intro:

@@ -396,9 +396,48 @@ def _history(db: Session, call: VoiceCall | None) -> list[tuple[str, str]]:
     return [("customer" if r.speaker == "caller" else "assistant", r.text) for r in reversed(rows)]
 
 
+_YES = set("yes yeah yep yup sure ok okay alright please absolutely definitely sí si claro vale bueno".split())
+_OFFER_WORDS = re.compile(r"\b(connect|transfer|pass|team|someone|somebody|person|human|agent|equipo|persona)\b", re.I)
+_NO_WORDS = set(
+    "no nope nah not now thanks thank you that's thats it's its ok okay fine i'm im good gracias está esta bien".split()
+)
+
+
+def _accepts_offer(speech: str) -> bool:
+    """After "Would you like me to pass you to our team?": yes, or asks for a person/the team."""
+    words = re.findall(r"[a-záéíóúüñ']+", speech.lower())
+    return bool(words) and (words[0] in _YES or bool(_OFFER_WORDS.search(speech)) or rag.wants_human(speech))
+
+
+def _declines_offer(speech: str) -> bool:
+    """Just "no" / "no thanks" (but "no thanks, goodbye" ends the call as usual)."""
+    words = re.findall(r"[a-záéíóúüñ']+", speech.lower())
+    return bool(words) and words[0] in ("no", "nope", "nah") and set(words) <= _NO_WORDS
+
+
+def _take_offer(db: Session, call: VoiceCall | None) -> int:
+    """The ticket of a pending "pass you to our team?" offer (cleared once the caller replies)."""
+    if call is None or not call.offer_ticket:
+        return 0
+    tid, call.offer_ticket = call.offer_ticket, 0
+    db.commit()
+    return tid
+
+
+_KEEP_TWO = "for of the at under over than have has need want get buy book only just or and with about".split()
+_HEARD_TWO = re.compile(r"\b" + "".join(f"(?<!{w} )" for w in _KEEP_TWO) + r"(two)(\W*)$", re.I)
+
+
+def heard(speech: str) -> str:
+    """Fix what phone speech recognition commonly mishears: "...with DVR two?" means "too" at the end
+    of a question ("a table for two" stays as it is)."""
+    return _HEARD_TWO.sub(lambda m: "too" + m.group(2), (speech or "").strip())
+
+
 def respond(
     db: Session, org: Organization, speech: str, caller: str = "", call_id: str = "", digits: str = "", lang: str = ""
 ) -> str:
+    speech = heard(speech) if lang != "es" else speech
     call = _find_call(db, org, call_id)
     asked_spanish = digits.strip() == "2" or _says_spanish(speech)
     if asked_spanish and spanish_on(org) and (call is None or call.lang != "es"):  # "diga español, u oprima el dos"
@@ -421,6 +460,14 @@ def respond(
         _log(db, call, "event", "The caller didn't say anything the phone line could hear.")
         _log(db, call, "assistant", i18n.t(lang, "call_again"))
         return _twiml(_gather(org, i18n.t(lang, "call_again"), lang))
+    offered = _take_offer(db, call)
+    if offered and _accepts_offer(speech):
+        _log(db, call, "caller", speech)
+        return _handoff(db, org, call, offered, "", lang)
+    if offered and _declines_offer(speech):
+        _log(db, call, "caller", speech)
+        _log(db, call, "assistant", i18n.t(lang, "call_offer_declined"))
+        return _twiml(_gather(org, i18n.t(lang, "call_offer_declined"), lang))
     if is_goodbye(speech, lang):
         _log(db, call, "caller", speech)
         _log(db, call, "assistant", i18n.t(lang, "call_bye"))
@@ -445,16 +492,16 @@ def respond(
     if answer.translated:  # spoken answers don't read out the "translated automatically" note
         said = said.rsplit("\n\n", 1)[0]
 
+    if answer.handoff and call is not None and not rag.wants_human(speech):
+        # Not sure: ask before passing the call on, like a person would. The ticket is kept either way,
+        # so the team can see the question.
+        offer = i18n.t(lang, "call_offer_team")
+        call.offer_ticket = ticket.id
+        db.commit()
+        _log(db, call, "assistant", offer, ticket.id)
+        return _twiml(_gather(org, offer, lang))
     if answer.handoff:
-        qs = intake.questions(org, "phone")
-        if qs:  # ask the business's questions first, so the team has what they need
-            n = len(qs)
-            how_many = i18n.t(lang, "call_intake_one") if n == 1 else i18n.t(lang, "call_intake_many", n=n)
-            intro = i18n.t(lang, "call_intake_intro", lead=said, how_many=how_many)
-            _log(db, call, "assistant", intro, ticket.id)
-            _log(db, call, "assistant", intake.spoken(qs[0], lang))
-            return _twiml(_say(org, intro, lang) + _intake_gather(org, ticket.id, 0, qs[0], call, lang=lang))
-        return _handoff_end(db, org, call, ticket.id, said, lang)
+        return _handoff(db, org, call, ticket.id, said, lang)
     _log(db, call, "assistant", said, ticket.id)
     _log(db, call, "assistant", i18n.t(lang, "call_more"))
     return _twiml(_say(org, said, lang) + _gather(org, i18n.t(lang, "call_more"), lang))
@@ -532,6 +579,8 @@ def relay_turn(db: Session, org: Organization, call_id: str, speech: str, digits
     call = _find_call(db, org, call_id)
     if call is None:
         return {"end": {"action": "hangup"}}
+    if call.lang != "es":
+        speech = heard(speech)
     if (digits.strip() == "2" or _says_spanish(speech)) and spanish_on(org) and call.lang != "es":
         call.lang = "es"
         db.commit()
@@ -549,6 +598,15 @@ def relay_turn(db: Session, org: Organization, call_id: str, speech: str, digits
     speech = (speech or "").strip()
     if not speech:
         return None  # a key other than 2, or nothing heard: keep listening
+    offered = _take_offer(db, call)
+    if offered and _accepts_offer(speech):
+        _log(db, call, "caller", speech)
+        return _relay_end(call, "intake" if intake.questions(org, "phone") else "handoff", ticket=offered, lang=lang)
+    if offered and _declines_offer(speech):
+        _log(db, call, "caller", speech)
+        _log(db, call, "assistant", i18n.t(lang, "call_offer_declined"))
+        emit(i18n.t(lang, "call_offer_declined"), lang)
+        return None
     if is_goodbye(speech, lang):
         _log(db, call, "caller", speech)
         _log(db, call, "assistant", i18n.t(lang, "call_bye"))
@@ -564,15 +622,26 @@ def relay_turn(db: Session, org: Organization, call_id: str, speech: str, digits
 
     call.turns += 1
     history = _history(db, call)
-    answer = rag.answer_stream(db, org, speech, lambda text: emit(text, lang), lang, "voice", history)
+    answer = rag.answer_stream(
+        db, org, speech, lambda text: emit(text, lang), lang, "voice", history, speak_handoff=False
+    )
     channel = "playground" if call.provider == TEST else "voice"
     ticket = tickets.create(db, org, answer, channel=channel, caller=call.caller, call_id=call.call_id)
     _log(db, call, "caller", speech, ticket.id)
     said = answer.answer.rsplit("\n\n", 1)[0] if answer.translated else answer.answer
+    if answer.handoff and not rag.wants_human(speech):  # not sure: ask before passing the call on
+        call.offer_ticket = ticket.id
+        db.commit()
+        said = i18n.t(lang, "call_offer_team")
+        emit(said, lang)
+    elif answer.handoff:  # asked for a person: say so, then pass the call on
+        emit(said, lang)
     _log(db, call, "assistant", said, ticket.id)
     _log(db, call, "event", f"Reply started in {answer.ms / 1000:.1f} s.")
-    if answer.handoff:
+    if answer.handoff and not call.offer_ticket:
         return _relay_end(call, "intake" if intake.questions(org, "phone") else "handoff", ticket=ticket.id, lang=lang)
+    if answer.handoff:
+        return None
     _log(db, call, "assistant", i18n.t(lang, "call_more"))
     emit(i18n.t(lang, "call_more"), lang)
     return None
@@ -622,6 +691,19 @@ def relay_done(db: Session, org: Organization, call_id: str, handoff_data: str, 
     if ticket_id:  # the handoff message was already spoken over the live connection
         return _handoff_end(db, org, call, ticket_id, "", lang)
     return _twiml("<Hangup/>")
+
+
+def _handoff(db: Session, org: Organization, call: VoiceCall | None, ticket_id: int, said: str, lang: str) -> str:
+    """Pass the call to the team: the business's questions first (if any), then transfer or call-back."""
+    qs = intake.questions(org, "phone")
+    if qs:  # ask the business's questions first, so the team has what they need
+        n = len(qs)
+        how_many = i18n.t(lang, "call_intake_one") if n == 1 else i18n.t(lang, "call_intake_many", n=n)
+        intro = i18n.t(lang, "call_intake_intro", lead=said, how_many=how_many).strip()
+        _log(db, call, "assistant", intro, ticket_id)
+        _log(db, call, "assistant", intake.spoken(qs[0], lang))
+        return _twiml(_say(org, intro, lang) + _intake_gather(org, ticket_id, 0, qs[0], call, lang=lang))
+    return _handoff_end(db, org, call, ticket_id, said, lang)
 
 
 def _handoff_end(

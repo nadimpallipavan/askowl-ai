@@ -156,9 +156,11 @@ def test_not_in_the_documents_hands_off_with_a_ticket(client, ai):
     with client.websocket_connect(f"/voice/{slug}/relay") as ws:
         _setup(ws, sid, key)
         ws.send_json({"type": "prompt", "voicePrompt": "How much is HBO?", "last": True})
-        msgs = _texts(ws, until_last=False)
-    end = msgs[-1]
-    assert end["type"] == "end" and any("team" in m.get("token", "") for m in msgs)
+        offer = " ".join(m["token"] for m in _texts(ws))  # asks first instead of passing the call on
+        assert "Would you like me to pass you to our team" in offer
+        ws.send_json({"type": "prompt", "voicePrompt": "Yes please", "last": True})
+        end = ws.receive_json()
+    assert end["type"] == "end"
     data = json.loads(end["handoffData"])
     assert data["action"] == "handoff" and data["ticket"]
     form = {"CallSid": sid, "HandoffData": end["handoffData"], "CallStatus": "in-progress"}
@@ -230,7 +232,9 @@ def test_browser_test_call_uses_the_live_connection(client, ai):
     with client.websocket_connect(n["path"]) as ws:
         _setup(ws, n["call"], n["key"])
         ws.send_json({"type": "prompt", "voicePrompt": "How much is HBO?", "last": True})
-        end = _texts(ws, until_last=False)[-1]
+        _texts(ws)  # "Would you like me to pass you to our team...?"
+        ws.send_json({"type": "prompt", "voicePrompt": "Yes", "last": True})
+        end = ws.receive_json()
     step = client.post(
         "/api/voice/test/step",
         json={"call_id": start["call_id"], "action": n["done"], "handoff": end["handoffData"]},
@@ -250,3 +254,19 @@ def test_interruptions_are_noted_in_the_transcript(client, ai):
     call = client.get("/api/calls", headers=h).json()[0]
     lines = [t["text"] for t in client.get(f"/api/calls/{call['id']}", headers=h).json()["transcript"]]
     assert "The caller interrupted after “Hi, thanks for calling”." in lines
+
+
+def test_saying_no_to_the_team_keeps_the_conversation_going(client, ai):
+    slug, _ = _business(client)
+    sid, _, key = _start(client, slug)
+    ai.pieces = ["UNKNOWN"]
+    with client.websocket_connect(f"/voice/{slug}/relay") as ws:
+        _setup(ws, sid, key)
+        ws.send_json({"type": "prompt", "voicePrompt": "Do you sell pizza?", "last": True})
+        _texts(ws)
+        ws.send_json({"type": "prompt", "voicePrompt": "No thanks", "last": True})
+        reply = " ".join(m["token"] for m in _texts(ws))
+        assert "What else can I help you with?" in reply
+        ai.pieces = ["HBO is $15.99 a month."]
+        ws.send_json({"type": "prompt", "voicePrompt": "How much is HBO?", "last": True})
+        assert "15.99" in " ".join(m["token"] for m in _texts(ws))

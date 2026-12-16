@@ -115,6 +115,7 @@ _ADDED_COLUMNS = [
     ("phone_numbers", "warned_at", "TIMESTAMP WITH TIME ZONE"),  # v0.30
     ("organizations", "voice_style", "VARCHAR(20) NOT NULL DEFAULT ''"),  # v0.35
     ("organizations", "voice_realtime", "BOOLEAN NOT NULL DEFAULT FALSE"),  # v0.37
+    ("voice_calls", "offer_ticket", "INTEGER NOT NULL DEFAULT 0"),  # v0.38
 ]
 
 

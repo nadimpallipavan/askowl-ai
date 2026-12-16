@@ -13,6 +13,9 @@ TEXT = {
     "en": {
         "handoff": "I'm not completely sure about that one, so I'll pass it to our team so the right person can help.",
         "human": "Of course. I'll let our team know you'd like to talk to a person.",
+        "call_offer_team": "I don't have that information. Would you like me to pass you to our team, "
+        "or is there something else I can help with?",
+        "call_offer_declined": "No problem. What else can I help you with?",
         "empty": "I don't have any information loaded yet, so I'll pass this to our team.",
         "book_start": "Sure, let's find you a time. Pick a service below.",
         "chat_greeting": "Hi! I'm the {name} assistant. How can I help?",
@@ -77,6 +80,9 @@ TEXT = {
         "handoff": "No estoy completamente seguro de eso, así que se lo paso a nuestro equipo para que la persona "
         "indicada le ayude.",
         "human": "Claro. Le aviso a nuestro equipo que desea hablar con una persona.",
+        "call_offer_team": "No tengo esa información. ¿Quiere que lo comunique con nuestro equipo, "
+        "o hay algo más en que pueda ayudarle?",
+        "call_offer_declined": "Muy bien. ¿En qué más puedo ayudarle?",
         "empty": "Todavía no tengo información cargada, así que le paso esto a nuestro equipo.",
         "book_start": "Claro, busquemos un horario. Elija un servicio abajo.",
         "chat_greeting": "¡Hola! Soy el asistente de {name}. ¿En qué le puedo ayudar?",

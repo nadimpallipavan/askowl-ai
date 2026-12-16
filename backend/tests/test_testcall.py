@@ -78,7 +78,9 @@ def test_spanish_key_and_handoff_with_questions_and_transfer(client, fake_transl
     assert es["say"][0]["lang"] == "es" and es["next"]["lang"] == "es"
     # Back to a fresh English call for the handoff
     start = client.post("/api/voice/test/start", headers=h).json()
-    ask = _step(client, h, start["call_id"], start["next"], "Do you fix broken cars?")
+    offer = _step(client, h, start["call_id"], start["next"], "Do you fix broken cars?")
+    assert "pass you to our team" in offer["say"][0]["text"]  # asks before passing the call on
+    ask = _step(client, h, start["call_id"], offer["next"], "Yes please")
     assert ask["next"]["type"] == "listen" and "/intake" in ask["next"]["action"]
     assert ask["next"]["silence"]  # a required question is asked again if nothing is heard
     done = _step(client, h, start["call_id"], ask["next"], "Sam Rivera")

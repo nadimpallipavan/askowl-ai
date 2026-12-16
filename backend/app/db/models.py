@@ -423,6 +423,7 @@ class VoiceCall(Base):
     outcome: Mapped[str] = mapped_column(String(20), default="")
     summary: Mapped[str] = mapped_column(Text, default="")
     lang: Mapped[str] = mapped_column(String(5), default="en")  # "es" after the caller pressed 2
+    offer_ticket: Mapped[int] = mapped_column(Integer, default=0)  # "pass you to our team?" asked for this ticket
     spam_reason: Mapped[str] = mapped_column(String(300), default="")  # why it was screened or blocked
 
 

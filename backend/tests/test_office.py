@@ -106,11 +106,14 @@ def test_phone_after_hours_takes_a_message(client, clock):
     clock(MON_10AM)  # open: transfers to the usual number
     client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-day", "From": "+15550302222"})
     x = client.post(f"/voice/{slug}/respond", data={"CallSid": "CA-day", "SpeechResult": "I need a refund"}).text
+    assert "Would you like me to pass you to our team" in x and "<Dial>" not in x  # asks first
+    x = client.post(f"/voice/{slug}/respond", data={"CallSid": "CA-day", "SpeechResult": "Yes please"}).text
     assert "<Dial>+15550301111</Dial>" in x
     clock(MON_8PM)
     x = client.post(f"/voice/{slug}/incoming", data={"CallSid": "CA-night", "From": "+15550302222"}).text
     assert "We're closed right now. We'll be back tomorrow at 9:00 AM." in x
-    x = client.post(f"/voice/{slug}/respond", data={"CallSid": "CA-night", "SpeechResult": "I need a refund"}).text
+    client.post(f"/voice/{slug}/respond", data={"CallSid": "CA-night", "SpeechResult": "I need a refund"})
+    x = client.post(f"/voice/{slug}/respond", data={"CallSid": "CA-night", "SpeechResult": "yeah"}).text
     assert "<Dial>" not in x and "will call you back tomorrow at 9:00 AM" in x and "<Hangup/>" in x
 
 
