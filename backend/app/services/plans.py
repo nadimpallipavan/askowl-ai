@@ -34,6 +34,7 @@ PLANS: dict[str, dict] = {
         "monthly": 19,
         "yearly": 190,
         "minutes": 100,
+        "ai": 3000,  # AI-written replies a month (fair use); then answers come straight from documents
         "seats": 3,
         "pages": 25,
         "numbers": 1,
@@ -43,6 +44,7 @@ PLANS: dict[str, dict] = {
             "Website chat, unlimited conversations",
             "A local phone number, included",
             "100 phone minutes a month",
+            "3,000 natural AI replies a month",
             "Online booking and calendar sync",
             "English and Spanish",
             "Spam call protection and office hours",
@@ -55,6 +57,7 @@ PLANS: dict[str, dict] = {
         "monthly": 49,
         "yearly": 490,
         "minutes": 500,
+        "ai": 15000,  # AI-written replies a month (fair use); then answers come straight from documents
         "seats": None,
         "pages": 50,
         "numbers": 1,
@@ -63,6 +66,7 @@ PLANS: dict[str, dict] = {
         "points": [
             "Everything in Starter",
             "500 phone minutes a month",
+            "15,000 natural AI replies a month",
             "Slack, Zapier and webhook connections",
             "Developer API",
             "Import up to 50 website pages",
@@ -74,6 +78,7 @@ PLANS: dict[str, dict] = {
         "monthly": 99,
         "yearly": 990,
         "minutes": 1200,
+        "ai": 50000,  # AI-written replies a month (fair use); then answers come straight from documents
         "seats": None,
         "pages": 50,
         "numbers": 3,
@@ -82,6 +87,7 @@ PLANS: dict[str, dict] = {
         "points": [
             "Everything in Growth",
             "1,200 phone minutes a month",
+            "50,000 natural AI replies a month",
             "Up to 3 local phone numbers",
             "Invoice checks against your contracts",
             "Research assistant with sources",
@@ -89,9 +95,9 @@ PLANS: dict[str, dict] = {
         ],
     },
 }
-TRIAL = {"name": "Free trial", "minutes": 30, "seats": None, "pages": 50, "numbers": 1,
+TRIAL = {"name": "Free trial", "minutes": 30, "ai": 1000, "seats": None, "pages": 50, "numbers": 1,
          "features": {"connections", "api"}}  # fmt: skip
-EARLY = {"name": "Early access", "minutes": None, "seats": None, "pages": 200, "numbers": 1,
+EARLY = {"name": "Early access", "minutes": None, "ai": None, "seats": None, "pages": 200, "numbers": 1,
          "features": set(FEATURE_NAMES)}  # fmt: skip
 ORDER = ["starter", "growth", "pro"]
 
@@ -197,6 +203,12 @@ def phone_limit(org: Organization) -> int:
     if included is None:
         return own
     return min(own, included) if own else included
+
+
+def ai_limit(org: Organization) -> int:
+    """AI-written replies included a month (fair use). 0 = no cap (early access). After the cap the
+    assistant keeps answering, straight from the documents, until the next month."""
+    return limits(org).get("ai") or 0
 
 
 def has(org: Organization, feature: str) -> bool:

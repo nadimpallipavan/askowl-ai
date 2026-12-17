@@ -51,7 +51,8 @@ def capabilities(cur: Current = Depends(admin)):
 def create(body: ResearchIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     """Research a question from up to 5 links (or the web, with an Anthropic key)."""
     try:
-        rep = research.run(body.question, cur.org.name, body.urls)
+        with llm.for_business(cur.org, db):  # counted against this business's AI use
+            rep = research.run(body.question, cur.org.name, body.urls)
     except research.FetchError as e:
         raise HTTPException(400, str(e)) from e
     r = ResearchReport(

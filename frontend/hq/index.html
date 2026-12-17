@@ -7,7 +7,7 @@
   <title>AskOwl HQ</title>
   <meta name="theme-color" content="#0d241b">
   <link rel="icon" href="/assets/owl.svg?v=0.33.0" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/hq.css?v=0.33.0">
+  <link rel="stylesheet" href="/assets/css/hq.css?v=0.40.0">
 </head>
 <body>
 <header class="bar">
@@ -45,7 +45,7 @@
     <div class="stat"><span class="k">On free trial</span><span class="v" id="sTrials">–</span><span class="s" id="sTrialsSub"></span></div>
     <div class="stat"><span class="k">Trials that chose a plan</span><span class="v" id="sConv">–</span><span class="s" id="sConvSub"></span></div>
     <div class="stat"><span class="k">Conversations, 30 days</span><span class="v" id="sConvs">–</span><span class="s" id="sConvsSub"></span></div>
-    <div class="stat"><span class="k">Phone this month</span><span class="v" id="sPhone">–</span><span class="s" id="sPhoneSub"></span></div>
+    <div class="stat"><span class="k">Costs this month</span><span class="v" id="sPhone">–</span><span class="s" id="sPhoneSub"></span></div>
   </section>
 
   <div class="two">
@@ -81,7 +81,7 @@
         <select name="status" aria-label="Filter by status"><option value="">Everyone</option><option value="trial">On trial</option><option value="trial_ended">Trial ended</option><option value="active">Paying</option><option value="past_due">Payment failed</option><option value="canceled">Cancelled</option><option value="early_access">Free access</option></select>
       </form>
     </div>
-    <div class="table"><table id="bizTable"><thead><tr><th>Business</th><th>Signed up</th><th>Plan</th><th class="num">Pays</th><th class="num">Docs</th><th class="num">Conversations</th><th class="num">Phone</th><th>Last active</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="table"><table id="bizTable"><thead><tr><th>Business</th><th>Signed up</th><th>Plan</th><th class="num">Pays</th><th class="num">Docs</th><th class="num">Conversations</th><th class="num">Phone</th><th class="num">AI replies</th><th class="num">Cost · left</th><th>Last active</th><th></th></tr></thead><tbody></tbody></table></div>
   </section>
   <p class="foot">Business-level numbers only. Customers' conversations and documents stay private to each business. Actions here are logged.</p>
 </main>
@@ -96,6 +96,6 @@
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/hq.js?v=0.39.0"></script>
+<script src="/assets/js/hq.js?v=0.40.0"></script>
 </body>
 </html>

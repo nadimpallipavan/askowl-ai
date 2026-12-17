@@ -114,6 +114,7 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: t
 tbody tr:hover td { background: #fafbf9 }
 th.num, td.num { text-align: right }
 td .sub { display: block; color: var(--muted); font-size: 12.5px }
+td .sub.neg { color: #b4412f }
 td.act { text-align: right; white-space: nowrap }
 td.act button { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 5px 10px; font-size: 12.5px; cursor: pointer; margin-left: 4px }
 td.act button:hover { border-color: var(--brand) }

@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.39.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.40.0">
 </head>
 <body>
 
@@ -600,8 +600,10 @@
           <button class="ghost hidden" id="billManage">Manage billing</button>
         </div>
         <p id="billText"></p>
+        <p class="notice hidden" id="billAiOver">You've used this month's natural AI replies. Your assistant keeps answering every customer, word for word from your documents, and natural replies come back on the 1st. Need more? Choose a bigger plan.</p>
         <div class="meters">
           <div class="meter"><div class="meter-top"><span>Phone minutes this month</span><b id="mMinutes"></b></div><div class="bar"><i id="mMinutesBar"></i></div></div>
+          <div class="meter"><div class="meter-top"><span>Natural AI replies this month</span><b id="mAi"></b></div><div class="bar"><i id="mAiBar"></i></div></div>
           <div class="meter"><div class="meter-top"><span>Team members and invites</span><b id="mSeats"></b></div><div class="bar"><i id="mSeatsBar"></i></div></div>
           <div class="meter"><div class="meter-top"><span>Website pages per import</span><b id="mPages"></b></div></div>
         </div>
@@ -835,7 +837,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.39.0"></script>
-<script src="/assets/js/testcall.js?v=0.39.0"></script>
+<script src="/assets/js/app.js?v=0.40.0"></script>
+<script src="/assets/js/testcall.js?v=0.40.0"></script>
 </body>
 </html>

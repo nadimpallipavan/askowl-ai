@@ -1,6 +1,7 @@
 /* AskOwl HQ: the founder's control room. Uses the dashboard's login (same browser storage). */
 const STATUS_TAG = {trial: "warn", trial_ended: "bad", active: "ok", past_due: "bad", canceled: "gray", early_access: "gold"};
 const REASON_TAG = {"Payment failed": "bad", "Trial ended, no plan": "bad", "Never added knowledge": "gray", "Not live yet": "gray"};
+const cost = n => (n > 0 && n < 0.01 ? "under $0.01" : money(n));  // tiny AI costs aren't "$0"
 const money = n => "$" + Number(n || 0).toLocaleString(undefined, {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2});
 const day = iso => iso ? new Date(iso).toLocaleDateString(undefined, {month: "short", day: "numeric"}) : "–";
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : w.endsWith("s") ? "es" : "s"}`;
@@ -64,8 +65,8 @@ function render(s) {
   $("sConvSub").textContent = s.conversion == null ? "no trials finished yet" : `${s.paying} of ${s.paying + ended} finished trials`;
   $("sConvs").textContent = s.conversations_30d.toLocaleString();
   $("sConvsSub").textContent = s.conversations_30d ? `${pct(s.solved_30d / s.conversations_30d)} solved by AI` : "none yet";
-  $("sPhone").textContent = `${s.minutes_month.toLocaleString()} min`;
-  $("sPhoneSub").textContent = `${plural(s.numbers, "number")} · about ${money(s.phone_cost_month)} cost`;
+  $("sPhone").textContent = cost(s.phone_cost_month + s.ai_cost_month);
+  $("sPhoneSub").textContent = `Phone ${cost(s.phone_cost_month)} (${s.minutes_month.toLocaleString()} min) · AI ${cost(s.ai_cost_month)} (${s.ai_replies_month.toLocaleString()} replies) · ${money(s.profit_month)} left from revenue`;
 
   $("funnel").innerHTML = s.funnel.map((f, i) => {
     const prev = i ? s.funnel[i - 1] : null;
@@ -110,7 +111,7 @@ async function loadTable() {
   if (f.status.value) q.set("status", f.status.value);
   const r = await api(`/api/hq/businesses?${q}`);
   $("bizTable").querySelector("tbody").innerHTML = r.businesses.length ? r.businesses.map(row).join("")
-    : `<tr><td colspan="9" class="empty">No businesses match.</td></tr>`;
+    : `<tr><td colspan="11" class="empty">No businesses match.</td></tr>`;
 }
 
 function row(b) {
@@ -129,6 +130,8 @@ function row(b) {
     <td class="num">${b.documents}</td>
     <td class="num">${b.conversations_30d}${b.conversations_30d ? `<span class="sub">${pct(b.solved_30d / b.conversations_30d)} by AI</span>` : ""}</td>
     <td class="num">${b.minutes_month} min${b.numbers ? `<span class="sub">${plural(b.numbers, "number")}</span>` : ""}</td>
+    <td class="num">${b.ai_replies_month.toLocaleString()}<span class="sub">${b.ai_limit ? `of ${b.ai_limit.toLocaleString()}` : "no cap"}</span></td>
+    <td class="num">${cost(b.cost_month)}<span class="sub ${b.monthly_value && b.profit_month < 0 ? "neg" : ""}">${b.monthly_value ? `${money(b.profit_month)} left` : "not paying"}</span></td>
     <td>${ago(b.last_activity)}</td>
     <td class="act">${acts}</td></tr>`;
 }

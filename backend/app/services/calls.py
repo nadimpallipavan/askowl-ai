@@ -106,7 +106,9 @@ def finish(db: Session, org: Organization, call: VoiceCall) -> None:
     try:
         rows, tix = turns(db, call), _tickets(db, org, call)
         call.outcome = outcome(call, rows, tix)
-        call.summary = (ai_summary(org, rows) or plain_summary(call, rows, tix, call.outcome))[:2000]
+        with llm.for_business(org, db):  # counted against this business's AI use
+            written = ai_summary(org, rows)
+        call.summary = (written or plain_summary(call, rows, tix, call.outcome))[:2000]
         db.commit()
         from app.services import webhooks
 

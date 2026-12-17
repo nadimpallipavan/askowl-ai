@@ -654,6 +654,19 @@ def answer(
     channel: str = "chat",
     history: list[tuple[str, str]] | None = None,
 ) -> Answer:
+    """Answer a customer from the business's documents (AI use counted against the business)."""
+    with llm.for_business(org, db):
+        return _answer(db, org, question, lang, channel, history)
+
+
+def _answer(
+    db: Session,
+    org: Organization,
+    question: str,
+    lang: str = "en",
+    channel: str = "chat",
+    history: list[tuple[str, str]] | None = None,
+) -> Answer:
     """Answer a customer from the business's documents.
 
     channel: "chat" or "voice" (how the AI writes). history: the conversation so far as
@@ -683,6 +696,21 @@ _SENTENCE_END = re.compile(r"[.!?…](?=\s)|\n")
 
 
 def answer_stream(
+    db: Session,
+    org: Organization,
+    question: str,
+    emit,
+    lang: str = "en",
+    channel: str = "voice",
+    history: list[tuple[str, str]] | None = None,
+    speak_handoff: bool = True,
+) -> Answer:
+    """answer(), spoken sentence by sentence (see _answer_stream). AI use counted against the business."""
+    with llm.for_business(org, db):
+        return _answer_stream(db, org, question, emit, lang, channel, history, speak_handoff)
+
+
+def _answer_stream(
     db: Session,
     org: Organization,
     question: str,

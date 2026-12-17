@@ -2055,7 +2055,7 @@ async function refreshPlan() {
 $("planBarLink").onclick = () => go("billing");
 
 function meter(id, used, limit) {
-  $(id).textContent = limit ? `${used} of ${limit}` : `${used}, no limit`;
+  $(id).textContent = limit ? `${used.toLocaleString()} of ${limit.toLocaleString()}` : `${used.toLocaleString()}, no limit`;
   const fill = $(id + "Bar");
   if (fill) { const pct = limit ? Math.min(100, Math.round(used / limit * 100)) : 0; fill.style.width = pct + "%"; fill.classList.toggle("full", pct >= 90); }
 }
@@ -2067,6 +2067,8 @@ function drawBilling(b) {
   $("billText").textContent = planText(b);
   meter("mMinutes", b.usage.minutes, b.usage.minutes_limit);
   meter("mSeats", b.usage.seats, b.limits.seats);
+  meter("mAi", b.usage.ai_replies || 0, b.usage.ai_replies_limit || 0);
+  $("billAiOver").classList.toggle("hidden", !b.usage.ai_over);
   $("mPages").textContent = `Up to ${b.limits.pages}`;
   $("billManage").classList.toggle("hidden", !(b.has_customer && b.can_manage && b.billing_on));
   $("billOff").classList.toggle("hidden", b.billing_on);

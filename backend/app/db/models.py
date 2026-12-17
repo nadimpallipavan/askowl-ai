@@ -517,3 +517,18 @@ class ResearchReport(Base):
     markdown: Mapped[str] = mapped_column(Text)
     sources: Mapped[str] = mapped_column(Text, default="[]")  # JSON
     saved_document_id: Mapped[int | None] = mapped_column(Integer, default=None)
+
+
+class AiUsage(Base):
+    """AI (Claude) use per business per month: what it cost AskOwl, and the fair-use cap (plans.ai_limit)."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (UniqueConstraint("org_id", "month", name="uq_ai_usage_month"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    month: Mapped[str] = mapped_column(String(7))  # "2026-12" (UTC)
+    calls: Mapped[int] = mapped_column(Integer, default=0)  # AI replies written (each call to Claude)
+    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)

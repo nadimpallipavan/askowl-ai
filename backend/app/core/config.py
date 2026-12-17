@@ -31,6 +31,10 @@ TENANTS_DIR = DATA_DIR / "tenants"
 # LLM: "none" (offline, extractive answers), "anthropic" or "openai".
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "none").lower()
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+# What one million tokens cost AskOwl (US dollars), for the AI cost in AskOwl HQ. Defaults: Claude Haiku 5.5.
+AI_PRICE_INPUT = float(os.getenv("AI_PRICE_INPUT", "0.10"))
+AI_PRICE_OUTPUT = float(os.getenv("AI_PRICE_OUTPUT", "0.50"))
+AI_COST_ALERT = float(os.getenv("AI_COST_ALERT", "5"))  # HQ flags a business whose AI costs more this month
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")  # fast and low-cost; answers come from documents
 ANTHROPIC_VERSION = os.getenv("ANTHROPIC_VERSION", "2026-10-21")
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "12"))  # seconds; a caller is waiting, so fall back quickly

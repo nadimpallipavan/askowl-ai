@@ -11,7 +11,7 @@ from app.core import config
 from app.db.models import Contract, InvoiceAudit
 from app.db.session import get_db
 from app.schemas import AuditStatusIn, ContractIn, InvoiceCheckIn
-from app.services import invoice, plans
+from app.services import invoice, llm, plans
 
 router = APIRouter(prefix="/api", tags=["invoices"], dependencies=[Depends(plans.require("invoices"))])
 
@@ -104,6 +104,11 @@ def add_sample_contract(cur: Current = Depends(admin), db: Session = Depends(get
 
 # ---------------- Audits ----------------
 def _run_audit(db: Session, cur: Current, text: str, filename: str, contract_id: int | None) -> dict:
+    with llm.for_business(cur.org, db):  # counted against this business's AI use
+        return _audit_now(db, cur, text, filename, contract_id)
+
+
+def _audit_now(db: Session, cur: Current, text: str, filename: str, contract_id: int | None) -> dict:
     contracts = db.scalars(select(Contract).where(Contract.org_id == cur.org.id)).all()
     if not contracts:
         raise HTTPException(400, "Add a vendor contract first, so there are agreed prices to check against.")

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import Document, MetricSnapshot, Organization, PhoneNumber, Ticket, User, VoiceCall
-from app.services import email, llm, numbers, plans, semantic, translate
+from app.services import email, llm, numbers, plans, semantic, translate, usage
 from app.version import VERSION
 
 log = logging.getLogger(__name__)
@@ -81,6 +81,8 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
     last = dict(db.execute(select(Ticket.org_id, func.max(Ticket.created_at)).group_by(Ticket.org_id)).all())
     live = _counts(db, Ticket.org_id, Ticket.channel.in_(("web", "voice", "api")))  # real customers, not Try it
     calls = _counts(db, VoiceCall.org_id, VoiceCall.provider != "test")
+    ai = usage.by_business(db)
+    rate = config.VOICE_COST_PER_MINUTE.get("telnyx", 0.015)
     owners: dict[int, str] = {}
     for org_id, addr in db.execute(select(User.org_id, User.email).where(User.role == "owner").order_by(User.id)):
         owners.setdefault(org_id, addr)
@@ -113,7 +115,14 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
             "last_activity": _aware(last[org.id]).isoformat() if last.get(org.id) else None,
             "trial_ends_at": _aware(org.trial_ends_at).isoformat() if org.trial_ends_at else None,
             "went_live": bool(live.get(org.id) or calls.get(org.id)),
+            "ai_replies_month": ai.get(org.id, {}).get("calls", 0),
+            "ai_limit": plans.ai_limit(org),
+            "ai_cost_month": round(ai.get(org.id, {}).get("cost", 0.0), 4),
         }
+        # What this business costs AskOwl this month (AI + phone minutes + numbers), and what's left over.
+        phone_cost = row["minutes_month"] * rate + row["numbers"] * 1.0
+        row["cost_month"] = round(row["ai_cost_month"] + phone_cost, 4)
+        row["profit_month"] = round(row["monthly_value"] - row["cost_month"], 4)
         if q and q not in f"{row['name']} {row['slug']} {row['owner']}".lower():
             continue
         if status and row["status"] != status:
@@ -166,6 +175,9 @@ def summary(db: Session) -> dict:
         "minutes_month": minutes,
         "numbers": lines,
         "phone_cost_month": round(minutes * rate + lines * 1.0, 2),
+        "ai_cost_month": round(sum(r["ai_cost_month"] for r in rows), 4),
+        "ai_replies_month": sum(r["ai_replies_month"] for r in rows),
+        "profit_month": round(mrr - sum(r["cost_month"] for r in rows), 2),
         "signups": [{"date": d.isoformat(), "count": per_day[d]} for d in days],
         "billing": _billing_mode(),
         "numbers_on": numbers.enabled(),
@@ -202,7 +214,17 @@ def attention(rows: list[dict], now: datetime) -> list[dict]:
     out = []
     for r in rows:
         created = datetime.fromisoformat(r["created_at"]) if r["created_at"] else now
-        if r["status"] == "past_due":
+        if r["ai_cost_month"] >= config.AI_COST_ALERT:
+            out.append(
+                (
+                    0,
+                    r,
+                    f"AI cost ${r['ai_cost_month']:.2f} this month",
+                    f"{r['ai_replies_month']:,} AI repl{'y' if r['ai_replies_month'] == 1 else 'ies'}. "
+                    "Check it's real customer use, not a loop or abuse.",
+                )
+            )
+        elif r["status"] == "past_due":
             out.append((0, r, "Payment failed", "Their card was declined. Stripe retries; a quick email helps."))
         elif r["status"] == "trial_ended":
             out.append((1, r, "Trial ended, no plan", "Assistant is paused. Ask what stopped them."))
@@ -219,7 +241,7 @@ def attention(rows: list[dict], now: datetime) -> list[dict]:
             out.append((3, r, "Never added knowledge", "Signed up but the assistant knows nothing yet."))
         elif r["documents"] and not r["went_live"] and now - created > timedelta(days=5) and r["status"] == "trial":
             out.append((4, r, "Not live yet", "Has documents but no website chat or calls."))
-    out.sort(key=lambda x: (x[0], x[1]["created_at"] or ""))
+    out.sort(key=lambda x: (x[0], -x[1].get("ai_cost_month", 0), x[1]["created_at"] or ""))  # costliest first
     return [{**_brief(r), "reason": reason, "hint": hint} for _, r, reason, hint in out[:12]]
 
 
@@ -259,7 +281,7 @@ def health(db: Session, now: datetime) -> dict:
         "email": "on" if email.enabled() else "off",
         "search": "meaning + keywords" if semantic.status() == "on" else "keywords",
         "answers": f"AI ({config.ANTHROPIC_MODEL if config.LLM_PROVIDER == 'anthropic' else config.OPENAI_MODEL})"
-        if llm.is_enabled()
+        if llm.configured()
         else "document text (AI off)",
         "spanish": translate.status()["engine"],
         "documents": db.scalar(select(func.count(Document.id))) or 0,
