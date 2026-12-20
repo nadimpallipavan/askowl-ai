@@ -78,7 +78,7 @@ function render(s) {
 
   $("attnCount").textContent = s.attention.length || "";
   $("attn").innerHTML = s.attention.length ? s.attention.map(a => `
-    <li><span><b>${esc(a.name)}</b> <a href="mailto:${esc(a.owner)}">${esc(a.owner)}</a></span>
+    <li><span><button class="link-b" data-open="${a.id}">${esc(a.name)}</button> <a href="mailto:${esc(a.owner)}">${esc(a.owner)}</a></span>
       <span class="why">${esc(a.hint)}</span>
       <span class="tag ${REASON_TAG[a.reason] || "warn"}">${esc(a.reason)}</span></li>`).join("")
     : `<li class="empty">Nothing needs you right now.</li>`;
@@ -123,7 +123,7 @@ function row(b) {
       : `<button data-free="1" data-id="${b.id}" data-name="${esc(b.name)}">Give free access</button>`,
   ].join("");
   return `<tr>
-    <td><b>${esc(b.name)}</b><span class="sub">${esc(b.owner || b.slug)}</span></td>
+    <td><button class="link-b" data-open="${b.id}">${esc(b.name)}</button><span class="sub">${esc(b.owner || b.slug)}</span></td>
     <td>${day(b.created_at)}</td>
     <td>${esc(b.plan_name)} <span class="tag ${STATUS_TAG[b.status] || "gray"}">${esc(b.status_name)}</span>${left}</td>
     <td class="num">${b.monthly_value ? money(b.monthly_value) : "–"}</td>
@@ -137,6 +137,8 @@ function row(b) {
 }
 
 async function act(e) {
+  const o = e.target.closest("[data-open]");
+  if (o) return openBusiness(+o.dataset.open);
   const b = e.target.closest("[data-extend],[data-free]");
   if (!b) return;
   try {
@@ -151,6 +153,7 @@ async function act(e) {
       toast(free ? `${b.dataset.name} has free access` : `${b.dataset.name} is on a free trial`);
     }
     await load();
+    if (current?.kind === "business" && current.id === +(b.dataset.extend || b.dataset.id)) openBusiness(current.id);
   } catch (ex) { toast(ex.message); }
 }
 
@@ -162,7 +165,7 @@ function gate(title, text, btn) {
 async function load() {
   data = await api("/api/hq/summary");
   render(data);
-  await loadTable();
+  await Promise.all([loadTable(), loadTodo(), loadLeads()]);
 }
 
 async function start() {
@@ -187,9 +190,188 @@ $("trendSeg").onclick = e => {
   drawTrend();
 };
 $("bizTable").onclick = act;
+$("attn").onclick = act;
 $("filter").onsubmit = e => { e.preventDefault(); loadTable().catch(ex => toast(ex.message)); };
 $("filter").status.onchange = () => loadTable().catch(ex => toast(ex.message));
 let searchTimer;
 $("filter").q.oninput = () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => loadTable().catch(() => {}), 300); };
 setInterval(() => { if (!document.hidden && data) load().catch(() => {}); }, 60000);  // stays current while open
+// ---------- CRM: follow-ups, leads, and one record per business ----------
+const STAGE_TAG = {"New sign-up": "gray", "Trial, setting up": "warn", "Trial, live": "ok", "Paying customer": "ok", "Free access": "gold", "At risk": "bad", "Paused": "bad"};
+let current = null;  // what the side panel shows: {kind: "business"|"lead", id}
+const stamp = iso => iso ? new Date(iso).toLocaleString(undefined, {month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}) : "";
+const dueText = f => f.overdue ? `Overdue · ${day(f.due_at)}` : f.today ? "Today" : day(f.due_at);
+
+async function loadTodo() {
+  const r = await api("/api/hq/followups");
+  const n = r.followups.length, urgent = r.followups.filter(f => f.overdue || f.today).length;
+  $("todoCount").textContent = n || "";
+  $("todoTab").textContent = urgent || "";
+  $("todoList").innerHTML = n ? r.followups.map(f => `
+    <li class="${f.overdue ? "late" : f.today ? "now" : ""}">
+      <label class="chk"><input type="checkbox" data-done="${f.id}" aria-label="Mark done"></label>
+      <span class="todo-what"><b>${esc(f.body)}</b>
+        <span class="sub">${f.org_id ? `<button class="link-b" data-open="${f.org_id}">${esc(f.about)}</button>` : `<button class="link-b" data-lead="${f.lead_id}">${esc(f.about || "Lead")}</button> · lead`}</span></span>
+      <span class="due">${esc(dueText(f))}</span></li>`).join("")
+    : `<li class="empty">No follow-ups. Add one from a business or a lead to get a reminder here.</li>`;
+}
+
+let leadRows = [];
+async function loadLeads() {
+  const r = await api("/api/hq/leads");
+  leadRows = r.leads;
+  $("leadCount").textContent = r.leads.length || "";
+  $("leadTab").textContent = r.leads.filter(l => !l.signed_up_as && Date.now() - new Date(l.created_at) < 7 * 864e5).length || "";
+  if (!r.enabled) {
+    $("leadNote").textContent = "Turn on the homepage chat (DEMO_BUSINESS in deploy/.env) to collect leads here.";
+    $("leadTable").querySelector("tbody").innerHTML = `<tr><td colspan="5" class="empty">No homepage chat yet.</td></tr>`;
+    return;
+  }
+  $("leadTable").querySelector("tbody").innerHTML = r.leads.length ? r.leads.map(l => `<tr>
+    <td><button class="link-b" data-lead="${l.id}">${esc(l.name || l.contact)}</button><span class="sub">${l.contact.includes("@") ? `<a href="mailto:${esc(l.contact)}">${esc(l.contact)}</a>` : esc(l.contact)}</span></td>
+    <td class="q"><span class="clamp">${esc(l.question)}</span></td>
+    <td>${ago(l.created_at)}</td>
+    <td>${l.signed_up_as ? `<span class="tag ok">Signed up</span><span class="sub">${esc(l.signed_up_as)}</span>` : `<span class="tag gray">Not yet</span>`}</td>
+    <td class="act"><button data-lead="${l.id}">${l.notes ? `Notes (${l.notes})` : "Follow up"}</button></td></tr>`).join("")
+    : `<tr><td colspan="5" class="empty">No leads yet. When someone leaves their email in the homepage chat, they appear here.</td></tr>`;
+}
+
+function openPanel(title, sub) {
+  $("drTitle").textContent = title; $("drSub").innerHTML = sub;
+  $("drawer").classList.remove("hidden"); $("scrim").classList.remove("hidden");
+  document.body.classList.add("locked");
+  $("drawer").focus();
+}
+function closePanel() {
+  $("drawer").classList.add("hidden"); $("scrim").classList.add("hidden");
+  document.body.classList.remove("locked"); current = null;
+}
+
+function noteForm() {
+  return `<form class="note-form" id="noteForm">
+    <textarea name="body" rows="2" maxlength="4000" placeholder="Add a note, e.g. 'Called the owner, wants Spanish on the phone'" required></textarea>
+    <div class="nf-row"><label>Remind me on <input type="date" name="due"></label><span class="sub">Leave the date empty for a plain note.</span><button class="primary">Save</button></div>
+  </form>`;
+}
+function noteList(items, empty) {
+  return items.length ? `<ul class="notes">${items.map(n => `<li class="${n.kind}${n.done ? " done" : ""}">
+    ${n.kind === "task" ? `<label class="chk"><input type="checkbox" data-done="${n.id}" ${n.done ? "checked" : ""} aria-label="Done"></label>` : ""}
+    <div><p>${esc(n.body)}</p><span class="sub">${n.kind === "task" ? `Due ${day(n.due_at)} · ` : ""}${esc(n.author)} · ${stamp(n.created_at)}</span></div>
+    <button class="x" data-del="${n.id}" aria-label="Delete">&times;</button></li>`).join("")}</ul>` : `<p class="empty-s">${empty}</p>`;
+}
+
+async function openBusiness(id) {
+  current = {kind: "business", id};
+  let r;
+  try { r = await api(`/api/hq/businesses/${id}`); } catch (ex) { return toast(ex.message); }
+  if (current?.id !== id) return;
+  const b = r.business, h = r.health, u = r.usage;
+  openPanel(b.name, `<span class="tag ${STAGE_TAG[b.stage] || "gray"}">${esc(b.stage)}</span> ${esc(b.plan_name)} · signed up ${day(b.created_at)} · <a href="mailto:${esc(b.owner)}">${esc(b.owner)}</a>`);
+  const viaStripe = b.has_subscription && (b.status === "active" || b.status === "past_due");
+  const actions = [
+    `<a class="btn-s" href="mailto:${esc(b.owner)}?subject=${encodeURIComponent("AskOwl for " + b.name)}">Email the owner</a>`,
+    !viaStripe && (b.status === "trial" || b.status === "trial_ended") ? `<button class="btn-s" data-extend="${b.id}" data-name="${esc(b.name)}">+7 trial days</button>` : "",
+    viaStripe ? `<span class="sub">Billing is managed in Stripe</span>` : b.status === "early_access" ? `<button class="btn-s" data-free="0" data-id="${b.id}" data-name="${esc(b.name)}">End free access</button>` : `<button class="btn-s" data-free="1" data-id="${b.id}" data-name="${esc(b.name)}">Give free access</button>`,
+  ].join("");
+  const ring = `<div class="score ${h.score >= 70 ? "good" : h.score >= 40 ? "mid" : "low"}"><b>${h.score}</b><span>${esc(h.label)}</span></div>`;
+  const tasks = r.tasks.filter(t => !t.done), doneTasks = r.tasks.filter(t => t.done);
+  $("drBody").innerHTML = `
+    <div class="dr-actions">${actions}</div>
+    <div class="dr-grid">
+      <section class="dr-card health-card">${ring}<div>${h.bad.map(x => `<p class="bad">${esc(x)}</p>`).join("")}${h.good.map(x => `<p class="good">${esc(x)}</p>`).join("")}</div></section>
+      <section class="dr-card"><h3>Set up</h3><ul class="setup">${r.setup.map(s => `<li class="${s.done ? "ok" : ""}"><span>${esc(s.step)}</span><span class="sub">${esc(s.detail)}</span></li>`).join("")}</ul></section>
+    </div>
+    <section class="dr-card"><h3>This month</h3><dl class="facts">
+      <div><dt>Pays</dt><dd>${b.monthly_value ? money(b.monthly_value) + "/mo" : "–"}</dd></div>
+      <div><dt>Costs AskOwl</dt><dd>${cost(b.cost_month)}</dd></div>
+      <div><dt>Left over</dt><dd class="${b.monthly_value && b.profit_month < 0 ? "neg" : ""}">${b.monthly_value ? money(b.profit_month) : "–"}</dd></div>
+      <div><dt>Conversations, 30 days</dt><dd>${u.conversations_30d}</dd></div>
+      <div><dt>Solved by AI</dt><dd>${u.ai_resolution == null ? "–" : pct(u.ai_resolution)}</dd></div>
+      <div><dt>AI replies</dt><dd>${b.ai_replies_month.toLocaleString()}${b.ai_limit ? ` <small>of ${b.ai_limit.toLocaleString()}</small>` : ""}</dd></div>
+      <div><dt>Phone minutes</dt><dd>${b.minutes_month}</dd></div>
+      <div><dt>Channels</dt><dd><small>${Object.entries(u.by_channel).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")}</small></dd></div>
+    </dl></section>
+    <section class="dr-card"><h3>Labels</h3>
+      <form class="tags" id="tagForm">${b.tags.map(t => `<span class="chip">${esc(t)}<button type="button" data-untag="${esc(t)}" aria-label="Remove ${esc(t)}">&times;</button></span>`).join("")}
+        <input name="tag" maxlength="30" placeholder="${b.tags.length ? "Add a label" : "Add a label, e.g. VIP, Spanish, dental"}"></form></section>
+    <section class="dr-card"><h3>Follow-ups and notes</h3>${noteForm()}
+      ${noteList(tasks, "No open follow-ups.")}${noteList(r.notes, "No notes yet.")}${doneTasks.length ? `<details><summary>${doneTasks.length} done</summary>${noteList(doneTasks, "")}</details>` : ""}</section>
+    <section class="dr-card"><h3>Team</h3><ul class="team">${r.team.map(m => `<li><span>${m.name ? `<b>${esc(m.name)}</b> <span class="sub">${esc(m.email)}</span>` : `<b>${esc(m.email)}</b>`}</span><span class="tag gray">${esc(m.role)}</span></li>`).join("")}</ul></section>
+    <section class="dr-card"><h3>Billing</h3><dl class="facts">
+      <div><dt>Status</dt><dd>${esc(b.status_name)}</dd></div>
+      <div><dt>Pays</dt><dd>${b.billing.interval ? (b.billing.interval === "year" ? "Yearly" : "Monthly") : "–"}</dd></div>
+      <div><dt>${b.status === "trial" ? "Trial ends" : "Renews"}</dt><dd>${day(b.status === "trial" ? b.billing.trial_ends_at : b.billing.period_end)}</dd></div>
+      <div><dt>Answering customers</dt><dd>${b.billing.answering ? "Yes" : "No, paused"}</dd></div>
+    </dl></section>
+    <section class="dr-card"><h3>Activity</h3><ol class="timeline">${r.timeline.map(e => `<li class="${e.kind}"><span class="t">${day(e.at)}</span><span>${esc(e.what)}${e.by ? ` <span class="sub">· ${esc(e.by)}</span>` : ""}</span></li>`).join("")}</ol></section>`;
+  wirePanel(b.tags);
+}
+
+async function openLead(id) {
+  current = {kind: "lead", id};
+  const l = leadRows.find(x => x.id === id);
+  if (!l) return;
+  let r;
+  try { r = await api(`/api/hq/leads/${id}/notes`); } catch (ex) { return toast(ex.message); }
+  const reach = l.contact.includes("@") ? `<a href="mailto:${esc(l.contact)}?subject=${encodeURIComponent("Your question about AskOwl")}">${esc(l.contact)}</a>` : `<a href="tel:${esc(l.contact)}">${esc(l.contact)}</a>`;
+  openPanel(l.name || l.contact, `Lead from the homepage chat · ${ago(l.created_at)} · ${reach}`);
+  const tasks = r.notes.filter(n => n.kind === "task" && !n.done), rest = r.notes.filter(n => n.kind !== "task" || n.done);
+  $("drBody").innerHTML = `
+    <div class="dr-actions">${l.contact.includes("@") ? `<a class="btn-s" href="mailto:${esc(l.contact)}?subject=${encodeURIComponent("Your question about AskOwl")}">Email them</a>` : `<a class="btn-s" href="tel:${esc(l.contact)}">Call them</a>`}
+      ${l.signed_up_as ? `<span class="tag ok">Signed up as ${esc(l.signed_up_as)}</span>` : ""}</div>
+    <section class="dr-card"><h3>What they asked</h3><p class="quote">${esc(l.question)}</p>
+      <p class="sub">The full conversation is in the Tickets of your homepage business.</p></section>
+    <section class="dr-card"><h3>Follow-ups and notes</h3>${noteForm()}${noteList(tasks, "No open follow-ups.")}${noteList(rest, "No notes yet.")}</section>`;
+  wirePanel(null);
+}
+
+function wirePanel(tags) {
+  const nf = $("noteForm");
+  nf.onsubmit = async e => {
+    e.preventDefault();
+    const body = nf.body.value.trim(), due = nf.due.value || null;
+    if (!body) return;
+    const path = current.kind === "business" ? `/api/hq/businesses/${current.id}/notes` : `/api/hq/leads/${current.id}/notes`;
+    try {
+      await api(path, {method: "POST", json: {body, due}});
+      toast(due ? "Follow-up added" : "Note saved");
+      await refreshPanel();
+    } catch (ex) { toast(ex.message); }
+  };
+  const tf = $("tagForm");
+  if (tf && tags) {
+    const save = async next => {
+      try { await api(`/api/hq/businesses/${current.id}/tags`, {method: "PUT", json: {tags: next}}); await refreshPanel(); } catch (ex) { toast(ex.message); }
+    };
+    tf.onsubmit = e => { e.preventDefault(); const t = tf.tag.value.trim(); if (t) save([...tags, t]); };
+    tf.onclick = e => { const x = e.target.closest("[data-untag]"); if (x) save(tags.filter(t => t !== x.dataset.untag)); };
+  }
+}
+
+async function refreshPanel() {
+  if (!current) return;
+  if (current.kind === "business") await openBusiness(current.id); else { await loadLeads(); await openLead(current.id); }
+  loadTodo().catch(() => {});
+}
+
+async function noteAction(e) {
+  const open = e.target.closest("[data-open]"), lead = e.target.closest("[data-lead]");
+  if (open) return openBusiness(+open.dataset.open);
+  if (lead) return openLead(+lead.dataset.lead);
+  const done = e.target.closest("[data-done]"), del = e.target.closest("[data-del]");
+  try {
+    if (done) { await api(`/api/hq/notes/${done.dataset.done}`, {method: "PATCH", json: {done: done.checked}}); toast(done.checked ? "Done" : "Reopened"); }
+    else if (del) { if (!confirm("Delete this note?")) return; await api(`/api/hq/notes/${del.dataset.del}`, {method: "DELETE"}); }
+    else return;
+    if (current) await refreshPanel(); else await loadTodo();
+  } catch (ex) { toast(ex.message); }
+}
+
+$("todoList").onclick = noteAction;
+$("leadTable").onclick = noteAction;
+$("drBody").onclick = e => { if (e.target.closest("[data-extend],[data-free]")) return act(e); noteAction(e); };
+$("drClose").onclick = closePanel;
+$("scrim").onclick = closePanel;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && current) closePanel(); });
+
 start();

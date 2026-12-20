@@ -118,6 +118,7 @@ _ADDED_COLUMNS = [
     ("voice_calls", "offer_ticket", "INTEGER NOT NULL DEFAULT 0"),  # v0.38
     ("organizations", "widget_seen_at", "TIMESTAMP"),  # v0.41
     ("organizations", "widget_seen_host", "VARCHAR(255) NOT NULL DEFAULT ''"),  # v0.41
+    ("organizations", "crm_tags", "VARCHAR(300) NOT NULL DEFAULT ''"),  # v0.42
 ]
 
 

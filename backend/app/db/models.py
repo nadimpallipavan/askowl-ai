@@ -42,6 +42,7 @@ class Organization(Base):
     widget_color: Mapped[str] = mapped_column(String(16), default="#4f46e5")
     widget_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # chat loaded on their site
     widget_seen_host: Mapped[str] = mapped_column(String(255), default="")  # ...on this website
+    crm_tags: Mapped[str] = mapped_column(String(300), default="")  # HQ labels, comma-separated
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
@@ -534,3 +535,20 @@ class AiUsage(Base):
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class CrmNote(Base):
+    """AskOwl HQ's CRM: a note, a follow-up (task with a due date) or an event (an HQ action) about a
+    business, or about a lead from AskOwl's own website chat (lead_ticket_id)."""
+
+    __tablename__ = "crm_notes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int | None] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    lead_ticket_id: Mapped[int | None] = mapped_column(Integer, index=True, nullable=True)
+    kind: Mapped[str] = mapped_column(String(10), default="note")  # note | task | event
+    body: Mapped[str] = mapped_column(Text, default="")
+    author: Mapped[str] = mapped_column(String(254), default="")  # email of the HQ admin
+    due_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    done_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)

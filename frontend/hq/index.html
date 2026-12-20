@@ -7,7 +7,7 @@
   <title>AskOwl HQ</title>
   <meta name="theme-color" content="#0d241b">
   <link rel="icon" href="/assets/owl.svg?v=0.33.0" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/hq.css?v=0.40.0">
+  <link rel="stylesheet" href="/assets/css/hq.css?v=0.42.0">
 </head>
 <body>
 <header class="bar">
@@ -17,7 +17,7 @@
     <div class="who"><span id="who"></span><a href="/app/">My business dashboard</a></div>
   </div>
   <nav class="tabs" aria-label="HQ sections">
-    <a href="#revenue">Revenue</a><a href="#growth">Growth</a><a href="#attention">Needs attention</a><a href="#businesses">Businesses</a><a href="#health">Platform</a>
+    <a href="#revenue">Revenue</a><a href="#todo">Follow-ups <span class="tab-n" id="todoTab"></span></a><a href="#attention">Needs attention</a><a href="#businesses">Businesses</a><a href="#leads">Leads <span class="tab-n" id="leadTab"></span></a><a href="#growth">Growth</a><a href="#health">Platform</a>
   </nav>
 </header>
 
@@ -73,6 +73,11 @@
     </section>
   </div>
 
+  <section class="panel" id="todo">
+    <div class="panel-head"><h2>Follow-ups <span class="count" id="todoCount"></span></h2><span class="muted-s">Reminders you set on a business or a lead. Add one from any record.</span></div>
+    <ul class="todo" id="todoList"></ul>
+  </section>
+
   <section class="panel" id="businesses">
     <div class="panel-head">
       <h2>Businesses</h2>
@@ -82,6 +87,10 @@
       </form>
     </div>
     <div class="table"><table id="bizTable"><thead><tr><th>Business</th><th>Signed up</th><th>Plan</th><th class="num">Pays</th><th class="num">Docs</th><th class="num">Conversations</th><th class="num">Phone</th><th class="num">AI replies</th><th class="num">Cost · left</th><th>Last active</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="panel" id="leads">
+    <div class="panel-head"><h2>Leads <span class="count" id="leadCount"></span></h2><span class="muted-s" id="leadNote">People who left their email or phone in the chat on AskOwl's homepage.</span></div>
+    <div class="table"><table id="leadTable"><thead><tr><th>Who</th><th>What they asked</th><th>When</th><th>Signed up?</th><th></th></tr></thead><tbody></tbody></table></div>
   </section>
   <p class="foot">Business-level numbers only. Customers' conversations and documents stay private to each business. Actions here are logged.</p>
 </main>
@@ -93,9 +102,17 @@
   <a class="btn" id="gateBtn" href="/app/">Log in</a>
 </section>
 
+<div class="scrim hidden" id="scrim"></div>
+<aside class="drawer hidden" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drTitle" tabindex="-1">
+  <div class="dr-head">
+    <div><h1 id="drTitle"></h1><p class="dr-sub" id="drSub"></p></div>
+    <button class="dr-close" id="drClose" aria-label="Close">&times;</button>
+  </div>
+  <div class="dr-body" id="drBody"></div>
+</aside>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/hq.js?v=0.40.0"></script>
+<script src="/assets/js/hq.js?v=0.42.0"></script>
 </body>
 </html>
