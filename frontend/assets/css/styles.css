@@ -1,5 +1,4 @@
 /* AskOwl app styles. Same look as the homepage: evergreen and brass, Figtree text, Schibsted Grotesk headings. */
-@font-face { font-family: "Instrument Serif"; src: url("/assets/fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Schibsted Grotesk"; src: url("/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: "Figtree"; src: url("/assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
 :root { --bg:#f6f4ee; --card:#fff; --ink:#10132a; --muted:#4f5369; --line:#e4e1d8;
@@ -524,13 +523,13 @@ tbody tr:hover td { background:#f9f9fb }
 .platforms ol { margin:0; padding-left:20px; line-height:1.6 } .platforms li { margin:4px 0 }
 #checklist .steps li b { font-weight:600 }
 
-/* Nocturne: page titles and the login brand use the website's serif. */
-.page-head h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 34px; line-height: 1.05; letter-spacing: -0.01em; }
-.auth-brand span { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 26px; }
+/* Nocturne: page titles match the website's headlines. */
+.page-head h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.03em; }
+
 /* Nocturne: the login brand panel matches the website's midnight hero, with the lamp glow. */
 @media (min-width: 960px) {
   .auth-side { background: radial-gradient(70% 55% at 70% 38%, rgba(58, 70, 168, .55), transparent 70%), radial-gradient(26% 20% at 70% 38%, rgba(240, 185, 107, .14), transparent 70%), #090c18; color: #a0a5bd; }
-  .auth-pitch h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 46px; line-height: 1.02; letter-spacing: -0.01em; color: #f2f0ea; }
+  .auth-pitch h2 { font-weight: 600; font-size: 40px; line-height: 1.05; letter-spacing: -0.04em; color: #f2f0ea; }
   .auth-pitch li { color: #c9cbe0; }
   .auth-pitch li::before { border-color: #f0b96b; }
 }

@@ -1,6 +1,5 @@
 /* AskOwl HQ: the founder's control room. Same brand family as the dashboard, but a darker, denser,
    numbers-first layout so it never feels like a customer's screen. */
-@font-face { font-family: "Instrument Serif"; src: url("/assets/fonts/instrument-serif-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Schibsted Grotesk"; src: url("/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: "Figtree"; src: url("/assets/fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
 :root {
@@ -219,6 +218,6 @@ body.locked { overflow: hidden }
 .quote { margin: 0 0 8px; padding: 10px 14px; background: var(--paper); border-radius: 9px; border-left: 3px solid var(--brass); border-radius: 0 9px 9px 0 }
 @media (max-width: 700px) { .dr-grid { grid-template-columns: 1fr } .facts { grid-template-columns: repeat(2, 1fr) } .dr-head, .dr-body { padding-left: 18px; padding-right: 18px } }
 
-/* Nocturne: headline numbers and titles use the website's serif. */
-.mrr { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; letter-spacing: -0.01em; }
-.dr-head h1 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 30px; }
+/* Nocturne: headline numbers and titles match the website's headlines. */
+.mrr { font-weight: 600; letter-spacing: -0.05em; }
+.dr-head h1 { font-weight: 650; font-size: 26px; letter-spacing: -0.03em; }

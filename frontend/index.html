@@ -10,10 +10,9 @@
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#090c18">
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
-  <link rel="preload" href="/assets/fonts/instrument-serif-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/home.css?v=0.44.0">
+  <link rel="stylesheet" href="/assets/css/home.css?v=0.45.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -38,25 +37,41 @@
 </header>
 
 <main id="main">
-  <!-- Hero: the one big moment. The dot field behind it ripples like a voice on a call. -->
+  <!-- Hero: the promise on the left, a still picture of the product at work on the right. -->
   <section class="hero">
-    <canvas class="field" id="field" aria-hidden="true"></canvas>
-    <div class="wrap hero-copy">
-      <p class="kicker">The AI receptionist for phone and website chat</p>
-      <h1>The front desk that answers every call.</h1>
-      <p class="lede">AskOwl picks up your phone and website chat day and night, answers from your own information, books appointments, and hands anything it isn't sure about to your team.</p>
-      <div class="hero-actions">
-        <a class="btn light big" href="/app/#signup">Start your free trial</a>
-        <button class="btn line big hidden" id="tryChat" type="button">Try the chat</button>
-        <a class="btn line big" id="howLink" href="#how">See how it works</a>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="kicker">The AI receptionist for phone and website chat</p>
+        <h1>The front desk that answers every call.</h1>
+        <p class="lede">AskOwl picks up your phone and website chat day and night, answers from your own information, books appointments, and hands anything it isn't sure about to your team.</p>
+        <div class="hero-actions">
+          <a class="btn light big" href="/app/#signup">Start your free trial</a>
+          <button class="btn line big hidden" id="tryChat" type="button">Try the chat</button>
+          <a class="btn line big" id="howLink" href="#how">See how it works</a>
+        </div>
+        <ul class="assure">
+          <li>14 days free, no card needed</li>
+          <li>Set up from your website in minutes</li>
+          <li>Cancel any time</li>
+        </ul>
       </div>
-      <ul class="assure">
-        <li>14 days free, no card needed</li>
-        <li>Set up from your website in minutes</li>
-        <li>Cancel any time</li>
-      </ul>
+
+      <figure class="desk" aria-label="Example: AskOwl answering calls and chats for a dental office in the evening">
+        <div class="desk-head"><span class="live">Live</span><b>BrightSmile Dental</b><span class="desk-when">Tonight</span></div>
+        <div class="desk-call">
+          <div class="dc-top"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span><div><b>Call from (561) 555-0142</b><span>Answering now</span></div><span class="dc-time">0:42</span></div>
+          <div class="wave" aria-hidden="true"><i style="--h:0.11;--d:0.78s"></i><i style="--h:0.13;--d:0.65s"></i><i style="--h:0.13;--d:0.82s"></i><i style="--h:0.14;--d:0.72s"></i><i style="--h:0.20;--d:1.11s"></i><i style="--h:0.15;--d:0.42s"></i><i style="--h:0.18;--d:1.13s"></i><i style="--h:0.24;--d:0.06s"></i><i style="--h:0.29;--d:1.35s"></i><i style="--h:0.36;--d:0.86s"></i><i style="--h:0.32;--d:0.02s"></i><i style="--h:0.24;--d:0.08s"></i><i style="--h:0.31;--d:0.34s"></i><i style="--h:0.31;--d:0.65s"></i><i style="--h:0.46;--d:1.18s"></i><i style="--h:0.59;--d:0.90s"></i><i style="--h:0.46;--d:0.93s"></i><i style="--h:0.39;--d:0.39s"></i><i style="--h:0.51;--d:1.39s"></i><i style="--h:0.56;--d:0.99s"></i><i style="--h:0.69;--d:0.32s"></i><i style="--h:0.71;--d:0.10s"></i><i style="--h:0.50;--d:0.56s"></i><i style="--h:0.57;--d:0.54s"></i><i style="--h:0.59;--d:1.19s"></i><i style="--h:0.62;--d:0.29s"></i><i style="--h:1.00;--d:0.66s"></i><i style="--h:0.88;--d:0.56s"></i><i style="--h:0.41;--d:0.88s"></i><i style="--h:0.59;--d:0.38s"></i><i style="--h:0.55;--d:0.47s"></i><i style="--h:1.00;--d:1.06s"></i><i style="--h:0.92;--d:0.34s"></i><i style="--h:0.61;--d:0.08s"></i><i style="--h:0.57;--d:0.25s"></i><i style="--h:0.55;--d:0.63s"></i><i style="--h:0.69;--d:1.02s"></i><i style="--h:0.95;--d:0.90s"></i><i style="--h:0.83;--d:0.59s"></i><i style="--h:0.51;--d:0.38s"></i><i style="--h:0.55;--d:1.12s"></i><i style="--h:0.51;--d:1.24s"></i><i style="--h:0.79;--d:0.55s"></i><i style="--h:1.00;--d:0.90s"></i><i style="--h:0.63;--d:1.39s"></i><i style="--h:0.43;--d:0.36s"></i><i style="--h:0.48;--d:0.46s"></i><i style="--h:0.54;--d:0.10s"></i><i style="--h:0.75;--d:0.82s"></i><i style="--h:0.73;--d:0.84s"></i><i style="--h:0.49;--d:0.63s"></i><i style="--h:0.46;--d:0.68s"></i><i style="--h:0.37;--d:1.21s"></i><i style="--h:0.51;--d:0.22s"></i><i style="--h:0.75;--d:1.14s"></i><i style="--h:0.48;--d:0.27s"></i><i style="--h:0.38;--d:1.32s"></i><i style="--h:0.30;--d:1.33s"></i><i style="--h:0.33;--d:0.84s"></i><i style="--h:0.43;--d:0.15s"></i><i style="--h:0.37;--d:1.35s"></i><i style="--h:0.28;--d:0.99s"></i><i style="--h:0.23;--d:1.15s"></i><i style="--h:0.22;--d:0.41s"></i><i style="--h:0.21;--d:1.01s"></i><i style="--h:0.23;--d:0.32s"></i><i style="--h:0.21;--d:1.19s"></i><i style="--h:0.16;--d:0.39s"></i><i style="--h:0.16;--d:0.29s"></i><i style="--h:0.11;--d:0.38s"></i><i style="--h:0.12;--d:0.08s"></i><i style="--h:0.10;--d:0.52s"></i></div>
+          <p class="dc-line"><span>Caller</span>Do you have anything open Tuesday morning?</p>
+          <p class="dc-line owl"><span>AskOwl</span>Yes, 9:30 is free. Shall I book it for you?</p>
+        </div>
+        <ul class="desk-feed">
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><div><b>Website chat answered</b><span>Do you take Delta Dental? Yes, from your insurance page.</span></div><time>9:38 PM</time></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M9 15l2 2 4-4"/></svg></span><div><b>Cleaning booked</b><span>Ana Ruiz, Tuesday 9:30 AM. Confirmation sent.</span></div><time>9:31 PM</time></li>
+          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/></svg></span><div><b>Passed to your team</b><span>Billing question, with the caller's details.</span></div><time>9:12 PM</time></li>
+        </ul>
+        <dl class="desk-foot"><div><dt>Answered</dt><dd>14</dd></div><div><dt>Booked</dt><dd>3</dd></div><div><dt>For your team</dt><dd>1</dd></div></dl>
+      </figure>
     </div>
-    <a class="scroll-cue" href="#proof" aria-label="Scroll to the next section"><span>Scroll</span></a>
   </section>
 
   <!-- Proof: a real measurement instead of logos we don't have -->
@@ -393,7 +408,6 @@
   </section>
 
   <section class="cta">
-    <canvas class="field field-cta" id="fieldCta" aria-hidden="true"></canvas>
     <div class="wrap cta-inner">
       <h2>Stop losing customers to voicemail.</h2>
       <p>Set it up tonight. It'll be answering by morning.</p>
@@ -436,6 +450,6 @@
   <p class="foot-word" aria-hidden="true">AskOwl</p>
 </footer>
 
-<script src="/assets/js/landing.js?v=0.44.0" defer></script>
+<script src="/assets/js/landing.js?v=0.45.0" defer></script>
 </body>
 </html>
