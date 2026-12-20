@@ -161,7 +161,12 @@ def pulse(cur: Current = Depends(current), db: Session = Depends(get_db)):
     importing = db.scalar(
         select(func.count(SiteImport.id)).where(SiteImport.org_id == org_id, SiteImport.status == "running")
     )
+    from app.services import inbox
+
+    box = inbox.counts(db, cur.org, cur.user)
     return {
+        "inbox_open": box["open"],
+        "inbox_mine": box["mine"],
         "open_handoffs": open_handoffs or 0,
         "last_ticket": last_ticket,
         "last_event": last_event,

@@ -1,0 +1,73 @@
+"""The Inbox (every role): one list of customers who need a person, with the right next step for each."""
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import Current, current
+from app.db.session import get_db
+from app.schemas import InboxAssignIn, InboxCalledIn, InboxDoneIn, NoteIn, ReplyIn
+from app.services import inbox, tickets
+
+router = APIRouter(prefix="/api/inbox", tags=["inbox"])
+
+
+@router.get("")
+def list_inbox(
+    view: str = Query("needs", pattern=r"^(needs|mine|live|done)$"),
+    cur: Current = Depends(current),
+    db: Session = Depends(get_db),
+):
+    return inbox.list_for(db, cur.org, cur.user, view)
+
+
+@router.get("/counts")
+def inbox_counts(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return inbox.counts(db, cur.org, cur.user)
+
+
+def _run(fn, db: Session, cur: Current, ref: str, *args) -> dict:
+    try:
+        fn(db, cur.org, cur.user, ref, *args)
+    except LookupError as e:
+        raise HTTPException(404, "Conversation not found.") from e
+    except (inbox.InboxError, tickets.TicketError) as e:
+        raise HTTPException(400, str(e)) from e
+    return inbox.detail(db, cur.org, ref)
+
+
+@router.get("/{ref}")
+def get_conversation(ref: str, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    try:
+        return inbox.detail(db, cur.org, ref)
+    except LookupError as e:
+        raise HTTPException(404, "Conversation not found.") from e
+
+
+@router.post("/{ref}/assign")
+def assign(ref: str, body: InboxAssignIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return _run(inbox.assign, db, cur, ref, body.user_id)
+
+
+@router.post("/{ref}/done")
+def done(ref: str, body: InboxDoneIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return _run(inbox.done, db, cur, ref, body.note, body.notify_customer)
+
+
+@router.post("/{ref}/reopen")
+def reopen(ref: str, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return _run(inbox.reopen, db, cur, ref)
+
+
+@router.post("/{ref}/email")
+def email_reply(ref: str, body: ReplyIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return _run(inbox.email_reply, db, cur, ref, body.body, body.close)
+
+
+@router.post("/{ref}/notes", status_code=201)
+def add_note(ref: str, body: NoteIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return _run(inbox.note, db, cur, ref, body.body)
+
+
+@router.post("/{ref}/called")
+def called_back(ref: str, body: InboxCalledIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return _run(inbox.called_back, db, cur, ref, body.outcome)

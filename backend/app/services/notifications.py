@@ -46,13 +46,14 @@ def send_handoff_alert(ticket_id: int) -> int:
             people = db.scalars(select(User).where(User.org_id == t.org_id, User.notify_handoffs.is_(True))).all()
             if not org or not people or not alerts_per_org.allow(str(org.id)):
                 return 0
-            link = config.app_url("tickets")
+            link = config.app_url("inbox")
             where = CHANNEL.get(t.channel, t.channel)
             who = f" from {t.caller}" if t.caller else ""
             subject = f"[{org.name}] A customer needs a person: “{' '.join(t.question.split())[:70]}”"
             text = (
                 f"A question came in{who} through {where} that the assistant couldn't answer.\n\n"
-                f"Question: {t.question}\n\nTicket #{t.id}. Open it to reply, assign it or add notes:\n{link}\n\n"
+                f"Question: {t.question}\n\nTicket #{t.id}. Open the Inbox to reply, call back or add notes:\n"
+                f"{link}\n\n"
                 "Website visitors may also leave an email or phone number on the ticket.\n"
                 f"You get these emails because alerts are on in My account on {config.BRAND_NAME}.\n"
             )
@@ -63,7 +64,7 @@ def send_handoff_alert(ticket_id: int) -> int:
                     f"<i>“{escape(t.question)}”</i>",
                     f"Ticket <b>#{t.id}</b>. Website visitors may also leave an email or phone number on it.",
                 ],
-                button="Open tickets",
+                button="Open the Inbox",
                 link=link,
                 footer=f"You get these emails because alerts are on in My account on {config.BRAND_NAME}.",
             )

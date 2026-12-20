@@ -60,4 +60,8 @@ You can ask anything in this chat, or leave your email and our team will get bac
 
 ## How do customers hear back after they're passed to my team?
 
-When AskOwl passes a question to your team, website visitors can leave their email address or phone number. If they leave an email, they get a confirmation straight away from your business name. Your team answers from the ticket with "Reply to the customer": the answer is emailed to them, it appears in their website chat if it's still open, and if they write back it goes to the team member's own inbox. When you mark a ticket done you can also email them that it's taken care of. If they left a phone number, the ticket has a "Call back" button.
+When AskOwl passes a question to your team, website visitors can leave their email address or phone number. If they leave an email, they get a confirmation straight away from your business name. Your team answers from the Inbox (or the ticket in History) with "Reply by email": the answer is emailed to them, it appears in their website chat if it's still open, and if they write back it goes to the team member's own inbox. When you mark a ticket done you can also email them that it's taken care of. If they left a phone number, the ticket has a "Call back" button.
+
+## Where does my team handle customers who need a person?
+
+In the Inbox. Every customer AskOwl passed to your team appears there once, with the next step already worked out: join the chat if they're on your website right now, reply by email if they left an email, or call back if they left a phone number. Whoever joins, replies or calls takes the conversation, so two people never answer the same customer, and "Mine" shows what's yours. Mark it done when it's finished. Everything AskOwl answered on its own is in History.

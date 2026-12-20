@@ -136,12 +136,13 @@ const ADMIN_VIEWS = new Set(["research", "install", "connections", "developers",
 const isAgent = () => session.get()?.user?.role === "agent";
 
 function go(view) {
+  if (view === "chats") view = "inbox";  // old links to Live chats
   if (isAgent() && ADMIN_VIEWS.has(view)) view = "overview";
   current = view;
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.view === view));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("hidden", v.dataset.view !== view));
   try { history.replaceState(null, "", "#" + view); } catch {}
-  if (view !== "chats") clearTimeout(chatTimer);
+  if (view !== "inbox") clearTimeout(ibTimer);
   const link = document.querySelector(`#nav a[data-view="${view}"]`);
   $("mobileTitle").textContent = link ? link.querySelector(".lbl").textContent.trim() : "AskOwl";
   setMenu(false);
@@ -180,7 +181,7 @@ async function startApp() {
   try { const me = await api("/api/auth/me"); s = {...s, ...me}; session.set(s); } catch (ex) { if (ex.status === 401) return; }
   applyRole(s);
   const [start, query = ""] = location.hash.slice(1).split("?");
-  go(loaders[start] ? start : "overview");
+  go(loaders[start] || start === "chats" ? start : "overview");
   if (query.includes("checkout=done")) checkoutDone();
   refreshPlan();
   refreshBadge();
@@ -292,10 +293,9 @@ async function submitJoin(e) {
 
 async function refreshBadge() {
   try {
-    const st = await api("/api/stats");
-    const n = st.tickets.open_handoffs;
-    $("openBadge").textContent = n;
-    $("openBadge").classList.toggle("hidden", !n);
+    const n = (await api("/api/inbox/counts")).open;
+    $("inboxBadge").textContent = n;
+    $("inboxBadge").classList.toggle("hidden", !n);
     const a = await api("/api/analytics?days=30");
     const g = a.knowledge_gaps.filter(x => x.open && !x.answerable_now).length;
     $("gapBadge").textContent = g;
@@ -602,8 +602,8 @@ async function ask(e) {
 }
 
 // ---------------- Tickets ----------------
-let ticketStatus = "handoff";
-const STATUS = {ai_resolved: ["ok", "AI solved"], handoff: ["warn", "Needs your team"], closed: ["gray", "Closed"]};
+let ticketStatus = "";
+const STATUS = {ai_resolved: ["ok", "Answered by AI"], handoff: ["warn", "Needs a person"], closed: ["gray", "Done"]};
 
 let teamMembers = [], openTicket = null;
 
@@ -1585,25 +1585,19 @@ async function saveSettings(e) {
   } catch (ex) { $("settingsMsg").textContent = ex.message; }
 }
 
-// ---------------- Live chats ----------------
-// The list refreshes through the live pulse; the open conversation checks for new messages every 2 seconds.
-let openChat = null, chatLast = 0, chatTimer = null, chatData = null;
-const CHAT_STATUS = {
-  waiting: `<span class="tag warn">Wants a person</span>`, human: `<span class="tag ok">Person replying</span>`,
-  ai: `<span class="tag gray">AI answering</span>`, closed: `<span class="tag gray">Ended</span>`,
+// ---------------- Inbox ----------------
+// One list of customers who need a person. Each conversation shows the next step (join the chat, reply by email,
+// call back), who is handling it, and the whole conversation. The open one refreshes every few seconds.
+let ibView = "needs", ibRef = null, ibTimer = null, ibData = null, ibSig = "", ibMsgCount = 0;
+const STEP = {
+  join: ["step-join", "On the website: join"], email: ["step-email", "Reply by email"],
+  call: ["step-call", "Call back"], none: ["step-none", "No way to reply"],
 };
-const visitorName = c => c.visitor_name || c.visitor_contact || `Visitor #${c.id}`;
 
-loaders.chats = async () => {
-  const list = await api("/api/chats");
-  $("chatList").innerHTML = list.length ? list.map(c => `
-    <button class="chat-item ${c.id === openChat ? "on" : ""}" data-chat="${c.id}">
-      <div class="top"><b>${c.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(visitorName(c))}${langTag(c)}</b>${CHAT_STATUS[c.status] || ""}</div>
-      <div class="q">${esc(c.last_message ? c.last_message.text : c.first_question)}</div>
-      <div class="muted small">${when(c.last_message_at)}${c.agent ? " · " + esc(c.agent.name) : ""}</div>
-    </button>`).join("") : `<div class="empty muted">No website chats in the last two days.</div>`;
-  if (openChat) await refreshChat();
-};
+function waited(iso) {
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  return m < 1 ? "just now" : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} days`;
+}
 
 function bubble(m) {
   if (m.sender === "system") return `<div class="sysmsg">${esc(m.text)}</div>`;
@@ -1611,68 +1605,193 @@ function bubble(m) {
   return `<div class="bubble ${m.sender}"><span class="by">${by}</span>${esc(m.text)}</div>`;
 }
 
-function drawChatHead(c) {
-  const me = session.get().user.id, mine = c.status === "human" && c.agent?.id === me;
-  $("chatWho").textContent = visitorName(c);
-  $("chatOnline").innerHTML = c.online ? `<span class="online-dot"></span><span class="small muted">On the website now</span>` : `<span class="small muted">Not on the website</span>`;
-  $("chatMeta").textContent = [c.lang === "es" ? "Writes in Spanish" : "", c.visitor_contact, c.page].filter(Boolean).join(" · ");
-  let actions = "";
-  if (c.status === "closed") actions = "";
-  else if (mine) actions = `<button class="ghost" data-chatact="release">Hand back to AI</button><button class="danger" data-chatact="end">End chat</button>`;
-  else if (c.status === "human") actions = `<span class="muted small">${esc(c.agent?.name || "Someone")} is replying</span>`;
-  else actions = `<button class="primary" data-chatact="join">Join chat</button><button class="ghost" data-chatact="end">End chat</button>`;
-  $("chatActions").innerHTML = actions;
-  $("replyForm").classList.toggle("hidden", !mine);
-  $("chatHint").textContent = c.status === "closed" ? "This chat has ended." : mine ? "" :
-    c.status === "human" ? "" : "Join to reply. AskOwl stays quiet while you're in the chat.";
-}
-
-async function showChat(id) {
-  openChat = +id; chatLast = 0;
-  $("chatEmpty").classList.add("hidden"); $("chatOpen").classList.remove("hidden");
-  $("transcript").innerHTML = "";
-  document.querySelectorAll(".chat-item").forEach(b => b.classList.toggle("on", +b.dataset.chat === openChat));
-  await refreshChat();
-}
-
-async function refreshChat() {
-  clearTimeout(chatTimer);
-  if (!openChat || current !== "chats") return;
-  try {
-    const c = await api(`/api/chats/${openChat}?after=${chatLast}`);
-    chatData = c;
-    drawChatHead(c);
-    if (c.messages.length) {
-      const t = $("transcript"), atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 60;
-      t.insertAdjacentHTML("beforeend", c.messages.map(bubble).join(""));
-      chatLast = c.messages[c.messages.length - 1].id;
-      if (atBottom || chatLast) t.scrollTop = t.scrollHeight;
-    }
-  } catch (ex) { if (ex.status === 404) { openChat = null; $("chatOpen").classList.add("hidden"); $("chatEmpty").classList.remove("hidden"); } }
-  chatTimer = setTimeout(refreshChat, document.hidden ? 15000 : 2000);
-}
-
-$("chatList").addEventListener("click", e => { const b = e.target.closest("[data-chat]"); if (b) showChat(b.dataset.chat); });
-$("chatActions").addEventListener("click", async e => {
-  const act = e.target.closest("[data-chatact]")?.dataset.chatact; if (!act || !openChat) return;
-  if (act === "end" && !confirm("End this chat? The customer will see that it has ended.")) return;
-  try {
-    await api(`/api/chats/${openChat}/${act}`, {method: "POST"});
-    if (act === "join") setTimeout(() => $("replyForm").text.focus(), 100);
-    await loaders.chats();
-  } catch (ex) { toast(ex.message); }
-});
-$("replyForm").onsubmit = async e => {
-  e.preventDefault();
-  const box = e.target.text, text = box.value.trim(); if (!text) return;
-  box.disabled = true;
-  try { await api(`/api/chats/${openChat}/reply`, {method: "POST", json: {text}}); box.value = ""; await refreshChat(); }
-  catch (ex) { toast(ex.message); }
-  box.disabled = false; box.focus();
+loaders.inbox = async () => {
+  const [items, counts] = await Promise.all([api(`/api/inbox?view=${ibView}`), api("/api/inbox/counts")]);
+  $("ibNeeds").textContent = counts.open || ""; $("ibMine").textContent = counts.mine || "";
+  document.querySelectorAll("#ibTabs button").forEach(b => b.classList.toggle("on", b.dataset.v === ibView));
+  const empty = {needs: "Nobody needs a person right now. AskOwl is handling everything.", mine: "Nothing is assigned to you.",
+    live: "Nobody is on your website right now.", done: "Nothing finished in the last 30 days yet."}[ibView];
+  $("ibList").innerHTML = items.length ? items.map(c => {
+    const [cls, label] = c.status === "done" ? ["step-none", "Done"] : STEP[c.next];
+    const who = c.handler ? (c.handler.id === session.get().user.id ? "You" : esc(c.handler.name)) : "Unassigned";
+    return `<button class="ib-item ${c.ref === ibRef ? "on" : ""}" data-ref="${esc(c.ref)}">
+      <div class="top"><b>${c.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(c.name)}${langTag(c)}</b>
+        <span class="small muted">${c.status === "done" ? when(c.last_at) : waited(c.since)}</span></div>
+      <div class="q">${esc(c.question || "Chatting with AskOwl")}${c.questions > 1 ? ` <span class="muted">+${c.questions - 1} more</span>` : ""}</div>
+      <div class="foot"><span class="step ${cls}">${label}</span><span class="small muted">${esc(channelName(c.channel))} · ${who}</span></div>
+    </button>`;
+  }).join("") : `<div class="empty muted">${empty}</div>`;
+  if (ibRef && !items.some(c => c.ref === ibRef) && ibView !== "done" && ibView !== "live") { /* keep it open: it may have just been done */ }
 };
-$("replyForm").text.addEventListener("keydown", e => {
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("replyForm").requestSubmit(); }
+
+function ibOpen(ref) {
+  ibRef = ref; ibSig = ""; ibMsgCount = 0;
+  document.querySelectorAll(".ib-item").forEach(b => b.classList.toggle("on", b.dataset.ref === ref));
+  $("ibEmpty").classList.add("hidden"); $("ibOpen").classList.remove("hidden");
+  $("ibOpen").innerHTML = `<div class="muted small" style="padding:20px">Loading…</div>`;
+  ibRefresh(true).then(() => { if (matchMedia("(max-width: 900px)").matches) $("ibPane").scrollIntoView({behavior: "smooth", block: "start"}); });
+}
+
+const ibTyping = () => { const a = document.activeElement; return a && a.closest("#ibOpen") && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) && (a.value || a.tagName === "SELECT"); };
+
+async function ibRefresh(force = false) {
+  clearTimeout(ibTimer);
+  if (!ibRef || current !== "inbox") return;
+  try {
+    const d = await api(`/api/inbox/${encodeURIComponent(ibRef)}`);
+    ibData = d;
+    const sig = JSON.stringify([d.status, d.handler?.id, d.online, d.chat_status, d.next, d.tickets.length,
+      d.tickets.map(t => t.events.length).join(",")]);
+    if (force || (sig !== ibSig && !ibTyping())) { ibRender(d); ibSig = sig; }
+    else if (d.chat && d.chat.messages.length !== ibMsgCount) ibTranscript(d);
+  } catch (ex) {
+    if (ex.status === 404) { ibRef = null; $("ibOpen").classList.add("hidden"); $("ibEmpty").classList.remove("hidden"); return; }
+  }
+  ibTimer = setTimeout(ibRefresh, document.hidden ? 15000 : 2500);
+}
+
+function ibTranscript(d) {
+  const t = $("ibTranscript"); if (!t || !d.chat) return;
+  const atBottom = t.scrollHeight - t.scrollTop - t.clientHeight < 80;
+  t.innerHTML = d.chat.messages.map(bubble).join("");
+  if (atBottom || d.chat.messages.length > ibMsgCount) t.scrollTop = t.scrollHeight;
+  ibMsgCount = d.chat.messages.length;
+}
+
+function ibHandlerSelect(d) {
+  if (d.status === "done" || !d.tickets.length) return "";
+  const cur = d.handler?.id ?? "";
+  return `<label class="ib-handler"><span class="small muted">Handled by</span><select data-ibassign aria-label="Handled by">
+    <option value="">Nobody yet</option>${teamMembers.map(m => `<option value="${m.id}" ${m.id === cur ? "selected" : ""}>${m.id === session.get().user.id ? "Me (" + esc(m.name) + ")" : esc(m.name)}</option>`).join("")}</select></label>`;
+}
+
+// The one thing to do next for this customer.
+function ibNext(d) {
+  const me = session.get().user.id;
+  const first = d.named ? esc(d.name.split(" ")[0]) : d.channel === "voice" ? "the caller" : "this customer";
+  const First = first.charAt(0).toUpperCase() + first.slice(1);
+  if (d.status === "done") return `<div class="ib-next done-card"><b>Done.</b> <span class="muted">If they get in touch again, it comes back here.</span></div>`;
+  const chat = d.chat, inChat = chat && chat.status === "human";
+  if (inChat && chat.agent?.id === me) {
+    return `<div class="ib-next live-card"><div class="ib-next-head"><b>You're in the chat</b><span class="small muted">${d.online ? "They're on the website now." : "They left the page. They'll see your messages if they come back."} AskOwl stays quiet while you're here.</span></div>
+      <form id="ibLive" class="ib-compose" novalidate><textarea name="text" rows="2" maxlength="2000" placeholder="Write a message (Enter to send, Shift+Enter for a new line)"></textarea><button class="primary">Send</button></form>
+      <div class="row"><button class="ghost" data-ib="release">Hand back to AskOwl</button><button class="ghost" data-ib="done">Finish and mark done</button></div></div>`;
+  }
+  if (inChat) return `<div class="ib-next"><b>${esc(chat.agent?.name || "Someone")} is talking with ${first} now.</b> <span class="muted">Only one person can be in a chat, so nobody answers twice.</span></div>`;
+  if (d.next === "join") {
+    return `<div class="ib-next join-card"><div class="ib-next-head"><b><span class="online-dot"></span>${First} is on your website right now</b><span class="small muted">Join to talk live. AskOwl goes quiet while you're in the chat.</span></div>
+      <div class="row"><button class="primary" data-ib="join">Join the chat</button>${d.email ? `<button class="ghost" data-ib="showemail">Reply by email instead</button>` : ""}</div>
+      ${d.email ? ibEmailForm(d, true) : ""}</div>`;
+  }
+  if (d.next === "email") return `<div class="ib-next">${ibEmailForm(d)}</div>`;
+  if (d.next === "call") {
+    return `<div class="ib-next ib-call"><div class="ib-next-head"><b>Call ${first} back</b><span class="small muted">${d.channel === "voice" ? "They called and asked for a person." : "They left a phone number."}</span></div>
+      <div class="row"><a class="call-btn" href="tel:${esc(d.phone)}">Call ${esc(d.phone_display || d.phone)}</a></div>
+      <form id="ibCalled" class="ib-called" novalidate><input name="outcome" maxlength="500" placeholder="After the call: what happened? (optional) e.g. Booked for Tuesday"><button class="primary">Mark called back</button></form></div>`;
+  }
+  return `<div class="ib-next"><b>There's no way to reach ${first}.</b> <span class="muted">They didn't leave an email or phone number. If they come back to the chat, it shows up here.</span>
+    <div class="row"><button class="ghost" data-ib="done">Mark done</button></div></div>`;
+}
+
+function ibEmailForm(d, hidden = false) {
+  if (!d.email_on) return `<div class="${hidden ? "hidden ib-email" : ""}"><b>Email ${esc(d.email)}</b><p class="small muted">Email isn't set up on this server yet, so you can't reply from here. Write to them at ${contactLink(d.email)}.</p></div>`;
+  return `<form id="ibEmail" class="ib-email ${hidden ? "hidden" : ""}" novalidate>
+    <div class="ib-next-head"><b>Reply by email to ${esc(d.email)}</b><span class="small muted">Sent from your business name. If they write back, it comes to your own inbox.</span></div>
+    <textarea name="body" rows="5" maxlength="5000" placeholder="Write your answer…"></textarea>
+    <div class="row"><button class="primary" value="close">Send and mark done</button><button class="ghost" value="send">Send</button></div></form>`;
+}
+
+function ibRender(d) {
+  const me = session.get().user.id;
+  const head = `<div class="ib-head">
+      <div><h2>${d.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(d.name)}${langTag(d)}</h2>
+        <div class="small muted">${[channelName(d.channel), d.email, d.phone_display, d.after_hours ? "Came in after hours" : ""].filter(Boolean).map(esc).join(" · ")}</div></div>
+      <div class="ib-head-actions">${ibHandlerSelect(d)}${d.status === "done" ? `<button class="ghost" data-ib="reopen">Reopen</button>` : d.tickets.length ? `<button class="ghost" data-ib="done">Mark done</button>` : ""}</div>
+    </div>`;
+  const answers = d.tickets.flatMap(t => t.intake || []);
+  const convo = d.chat
+    ? `<div class="transcript" id="ibTranscript" aria-live="polite"></div>`
+    : d.tickets.map(t => `<div class="ib-q"><div class="bubble visitor"><span class="by">${d.channel === "voice" ? "Caller" : "Customer"}</span>${esc(t.question)}</div>
+        ${t.question_en ? `<p class="small muted">In English: ${esc(t.question_en)}</p>` : ""}<div class="bubble ai"><span class="by">AskOwl (AI)</span>${esc(t.answer)}</div></div>`).join("")
+      + (d.call_id ? `<p class="small"><button class="link" data-opencall="${esc(d.call_id)}">Open the call transcript</button></p>` : "");
+  const events = d.tickets.flatMap(t => t.events).sort((a, b) => new Date(a.at) - new Date(b.at));
+  const history = events.length ? `<ul class="events">${events.map(e =>
+    `<li><span class="small muted">${when(e.at)}</span> · ${(EVENT_TEXT[e.kind] || (() => esc(e.kind)))(e)}${e.body && e.kind !== "assigned" ? `<div class="reply">${esc(e.body)}</div>` : ""}</li>`).join("")}</ul>` : "";
+  $("ibOpen").innerHTML = head + ibNext(d) + `
+    <section class="ib-section"><h3>Conversation</h3>${convo}</section>
+    ${answers.length ? `<section class="ib-section"><h3>Their answers</h3><dl class="answers">${answers.map(x => `<dt>${esc(x.q)}</dt><dd>${esc(x.a)}</dd>`).join("")}</dl></section>` : ""}
+    ${d.tickets.length ? `<section class="ib-section"><h3>Notes and history <span class="small muted">(only your team sees these)</span></h3>${history}
+      <form id="ibNote" class="ib-note" novalidate><input name="body" maxlength="2000" placeholder="Add a note for your team"><button class="ghost">Add note</button></form></section>` : ""}`;
+  ibMsgCount = 0;
+  if (d.chat) ibTranscript(d);
+  ibWire(d, me);
+}
+
+function ibWire(d) {
+  const after = async (p, msg) => {
+    try { await p; if (msg) toast(msg); ibSig = ""; await Promise.all([ibRefresh(true), loaders.inbox()]); refreshBadge(); }
+    catch (ex) { toast(ex.message); }
+  };
+  const live = $("ibLive");
+  if (live) {
+    live.onsubmit = async e => {
+      e.preventDefault();
+      const box = live.text, text = box.value.trim(); if (!text) return;
+      box.disabled = true;
+      try { await api(`/api/chats/${d.chat_id}/reply`, {method: "POST", json: {text}}); box.value = ""; await ibRefresh(); }
+      catch (ex) { toast(ex.message); }
+      box.disabled = false; box.focus();
+    };
+    live.text.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); live.requestSubmit(); } });
+    setTimeout(() => live.text.focus(), 50);
+  }
+  const em = $("ibEmail");
+  if (em) em.onsubmit = e => {
+    e.preventDefault();
+    const body = em.body.value.trim(), close = e.submitter?.value === "close";
+    if (!body) return toast("Write your reply first");
+    em.querySelectorAll("button").forEach(b => b.disabled = true);
+    after(api(`/api/inbox/${encodeURIComponent(d.ref)}/email`, {method: "POST", json: {body, close}}),
+      close ? "Reply sent and marked done" : "Reply sent").finally(() => em.querySelectorAll("button").forEach(b => b.disabled = false));
+  };
+  const called = $("ibCalled");
+  if (called) called.onsubmit = e => {
+    e.preventDefault();
+    after(api(`/api/inbox/${encodeURIComponent(d.ref)}/called`, {method: "POST", json: {outcome: called.outcome.value.trim()}}), "Marked as called back");
+  };
+  const note = $("ibNote");
+  if (note) note.onsubmit = e => {
+    e.preventDefault();
+    const body = note.body.value.trim(); if (!body) return toast("Write a note first");
+    after(api(`/api/inbox/${encodeURIComponent(d.ref)}/notes`, {method: "POST", json: {body}}), "Note added");
+  };
+  const sel = $("ibOpen").querySelector("[data-ibassign]");
+  if (sel) sel.onchange = () => after(api(`/api/inbox/${encodeURIComponent(d.ref)}/assign`, {method: "POST",
+    json: {user_id: sel.value ? Number(sel.value) : null}}), sel.value ? `Now handled by ${sel.selectedOptions[0].textContent}` : "Unassigned");
+  $("ibOpen").querySelectorAll("[data-ib]").forEach(b => b.onclick = async () => {
+    const act = b.dataset.ib, ref = encodeURIComponent(d.ref);
+    if (act === "showemail") { $("ibEmail")?.classList.remove("hidden"); b.remove(); return $("ibEmail")?.body.focus(); }
+    if (act === "join") return after(api(`/api/chats/${d.chat_id}/join`, {method: "POST"}), "You joined the chat");
+    if (act === "release") return after(api(`/api/chats/${d.chat_id}/release`, {method: "POST"}), "AskOwl is answering again");
+    if (act === "reopen") return after(api(`/api/inbox/${ref}/reopen`, {method: "POST"}), "Reopened");
+    if (act === "done") {
+      const inChat = d.chat && d.chat.status === "human";
+      let notify = false;
+      if (!inChat && d.email && d.email_on) notify = confirm(`Also email ${d.email} that their question is taken care of?`);
+      else if (inChat && !confirm("Finish? The chat ends for the customer and this is marked done.")) return;
+      return after(api(`/api/inbox/${ref}/done`, {method: "POST", json: {notify_customer: notify}}), notify ? "Done, and the customer was emailed" : "Marked done");
+    }
+  });
+}
+
+$("ibList").addEventListener("click", e => { const b = e.target.closest("[data-ref]"); if (b) ibOpen(b.dataset.ref); });
+$("ibTabs").addEventListener("click", e => {
+  const b = e.target.closest("[data-v]"); if (!b) return;
+  ibView = b.dataset.v; loaders.inbox();
 });
+// Make sure the team list is ready for "Handled by".
+const _ibLoad = loaders.inbox;
+loaders.inbox = async () => { if (!teamMembers.length) teamMembers = await api("/api/members").catch(() => []); return _ibLoad(); };
 
 // ---------------- Questions before a handoff (Settings) ----------------
 const INTAKE_KINDS = {text: "Short answer", long: "Longer answer", choice: "Pick one option", phone: "Phone number", email: "Email"};
@@ -1791,7 +1910,7 @@ $("callTranscript").addEventListener("click", e => {
 // From a ticket: open the call or chat it came from.
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-opencall],[data-openchat]"); if (!b) return;
-  if (b.dataset.openchat) { go("chats"); setTimeout(() => showChat(+b.dataset.openchat), 300); return; }
+  if (b.dataset.openchat) { go("inbox"); setTimeout(() => ibOpen(`chat:${b.dataset.openchat}`), 300); return; }
   const found = await api(`/api/calls?call_id=${encodeURIComponent(b.dataset.opencall)}`).catch(() => []);
   if (!found.length) return toast("That call's record isn't available.");
   go("calls"); setTimeout(() => showCall(found[0].id), 300);
@@ -1803,7 +1922,7 @@ document.addEventListener("click", async e => {
 // If you're typing on that screen, it waits and shows "New updates" instead of losing your text.
 let liveTimer = null, livePrev = null, liveFails = 0, pendingRefresh = false;
 const LIVE_VIEWS = {tickets: ["ticket", "event"], overview: ["ticket", "event", "appointment"], appointments: ["appointment"],
-  insights: ["ticket"], knowledge: ["kb"], chats: ["chat"], calls: ["ticket"]};
+  insights: ["ticket"], knowledge: ["kb"], inbox: ["ticket", "event", "chat"], calls: ["ticket"]};
 
 function stopLive() { clearTimeout(liveTimer); liveTimer = null; livePrev = null; }
 function startLive() { stopLive(); liveTick(); }
@@ -1814,7 +1933,7 @@ function scheduleLive() {
 }
 
 function typingInView() {
-  if (current === "chats") return false;  // the chat list refresh never touches the reply box
+  if (current === "inbox") return false;  // the list refresh never touches the open conversation
   const a = document.activeElement;
   return a && a.closest(".view:not(.hidden)") && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== "checkbox";
 }
@@ -1837,11 +1956,11 @@ async function liveTick() {
       if (p.kb_version !== livePrev.kb_version) changed.add("kb");
       if (p.last_chat_message !== livePrev.last_chat_message || p.waiting_chats !== livePrev.waiting_chats) changed.add("chat");
       if (p.latest_waiting_chat && p.latest_waiting_chat !== livePrev.latest_waiting_chat && p.waiting_chats > livePrev.waiting_chats) {
-        alertUser("A customer wants to chat with a person", "Open Live chats to join the conversation.", "chats");
+        alertUser("A customer wants to chat with a person", "Open the Inbox to join the chat.", "inbox");
       }
       const h = p.latest_handoff, b = p.latest_booking;
       if (h && h.id > (livePrev.latest_handoff?.id || 0) && h.id > livePrev.last_ticket) {
-        alertUser("A customer needs a person", `“${h.question}”`, "tickets");
+        alertUser("A customer needs a person", `“${h.question}”`, "inbox");
       }
       if (b && b.id > livePrev.last_appointment) {
         alertUser("New booking", `${b.service} for ${b.customer_name}, ${when(b.start)}`, "appointments");
@@ -1854,11 +1973,11 @@ async function liveTick() {
       }
     }
     livePrev = p;
-    $("chatBadge").textContent = p.waiting_chats;
-    $("chatBadge").classList.toggle("hidden", !p.waiting_chats);
-    const total = p.open_handoffs + p.waiting_chats;
+    $("inboxBadge").textContent = p.inbox_open;
+    $("inboxBadge").classList.toggle("hidden", !p.inbox_open);
+    const total = p.inbox_open;
     $("mobileBadge").textContent = total; $("mobileBadge").classList.toggle("hidden", !total);
-    document.title = (p.open_handoffs ? `(${p.open_handoffs}) ` : "") + `${session.get().org.name} – AskOwl AI`;
+    document.title = (p.inbox_open ? `(${p.inbox_open}) ` : "") + `${session.get().org.name} – AskOwl AI`;
   } catch (ex) {
     if (ex.status === 401) return stopLive();
     if (++liveFails >= 2) $("liveDot").classList.add("off");

@@ -275,3 +275,16 @@ class IntakeQuestionIn(BaseModel):
 
 class IntakeIn(BaseModel):
     questions: list[IntakeQuestionIn] = Field(default_factory=list, max_length=6)
+
+
+class InboxAssignIn(BaseModel):
+    user_id: int | None = None
+
+
+class InboxDoneIn(BaseModel):
+    note: str = Field("", max_length=2000)
+    notify_customer: bool = False
+
+
+class InboxCalledIn(BaseModel):
+    outcome: str = Field("", max_length=500)

@@ -183,14 +183,14 @@ def notify(db: Session, org_id: int, user_ids: list[int] | None, title: str, bod
 def handoff(db: Session, ticket) -> None:
     ids = [u.id for u in db.scalars(select(User).where(User.org_id == ticket.org_id, User.notify_handoffs.is_(True)))]
     who = ticket.contact_name or ("A caller" if ticket.channel == "voice" else "A website visitor")
-    view = "chats" if ticket.chat_id else "tickets"
+    view = "inbox"
     notify(db, ticket.org_id, ids, f"{who} needs a person", ticket.question, view, f"ticket-{ticket.id}")
 
 
 def chat_message(db: Session, chat, text: str) -> None:
     if chat.status == "human" and chat.agent_id:
         who = chat.visitor_name or "Your website visitor"
-        notify(db, chat.org_id, [chat.agent_id], f"New message from {who}", text, "chats", f"chat-{chat.id}")
+        notify(db, chat.org_id, [chat.agent_id], f"New message from {who}", text, "inbox", f"chat-{chat.id}")
 
 
 def booking(db: Session, appt, when: str) -> None:

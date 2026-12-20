@@ -185,6 +185,8 @@ def reply(db: Session, actor: User, t: Ticket, body: str, close: bool = False) -
     if not body:
         raise TicketError("Write your reply first.")
     _email_customer(db, actor, t, body[:5000])
+    if t.status == "handoff" and not t.assigned_to_id:
+        assign(db, actor, t, actor.id)  # whoever replies takes the conversation
     _event(db, t, "reply", body[:5000], actor)
     if t.chat_id:
         from app.db.models import Chat

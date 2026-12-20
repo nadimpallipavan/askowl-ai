@@ -162,7 +162,24 @@ def join(db: Session, chat: Chat, user: User) -> Chat:
         return chat
     chat.status, chat.agent_id = "human", user.id
     _system(db, chat, f"{_who(user)} from the team joined the chat.")
+    _claim_tickets(db, chat, user)
     return chat
+
+
+def _open_tickets(db: Session, chat: Chat) -> list:
+    from app.db.models import Ticket
+
+    return db.scalars(select(Ticket).where(Ticket.chat_id == chat.id, Ticket.status == "handoff")).all()
+
+
+def _claim_tickets(db: Session, chat: Chat, user: User) -> None:
+    """Joining a chat takes its open questions, so the Inbox shows who is handling the customer."""
+    from app.services import tickets
+
+    db.flush()
+    for t in _open_tickets(db, chat):
+        if not t.assigned_to_id:
+            tickets.assign(db, user, t, user.id)
 
 
 def reply(db: Session, chat: Chat, user: User, text: str) -> dict:
@@ -187,6 +204,11 @@ def end(db: Session, chat: Chat, user: User) -> Chat:
         return chat
     chat.status, chat.agent_id = "closed", None
     _system(db, chat, "The chat has ended. Thanks for getting in touch!")
+    from app.services import tickets
+
+    db.flush()
+    for t in _open_tickets(db, chat):  # ending the chat finishes the questions it handed to the team
+        tickets.set_status(db, user, t, "closed", "Chat ended.")
     return chat
 
 

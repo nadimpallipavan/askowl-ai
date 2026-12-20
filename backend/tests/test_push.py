@@ -81,7 +81,7 @@ def test_who_gets_which_alert(client, sent):
     got = {c["endpoint"].rsplit("/", 1)[1]: c for c in sent["calls"]}
     assert set(got) == {"boss-phone", "sam-phone"}
     assert got["sam-phone"]["title"] == "A website visitor needs a person"
-    assert got["sam-phone"]["body"] == "Can I talk to a person please?" and got["sam-phone"]["url"] == "/app/#chats"
+    assert got["sam-phone"]["body"] == "Can I talk to a person please?" and got["sam-phone"]["url"] == "/app/#inbox"
 
     # Sam joins the chat: the visitor's next messages go to Sam only.
     sent["calls"].clear()

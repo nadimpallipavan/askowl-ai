@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.46.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.47.0">
 </head>
 <body>
 
@@ -131,10 +131,10 @@
     <nav id="nav">
       <a data-view="overview" class="on"><svg class="ico" aria-hidden="true"><use href="#i-overview"/></svg><span class="lbl">Overview</span></a>
       <div class="nav-group">Customers</div>
-      <a data-view="chats"><svg class="ico" aria-hidden="true"><use href="#i-chats"/></svg><span class="lbl">Live chats</span><span class="badge hidden" id="chatBadge"></span></a>
-      <a data-view="calls"><svg class="ico" aria-hidden="true"><use href="#i-calls"/></svg><span class="lbl">Calls</span></a>
-      <a data-view="tickets"><svg class="ico" aria-hidden="true"><use href="#i-tickets"/></svg><span class="lbl">Tickets</span><span class="badge hidden" id="openBadge"></span></a>
+      <a data-view="inbox"><svg class="ico" aria-hidden="true"><use href="#i-chats"/></svg><span class="lbl">Inbox</span><span class="badge hidden" id="inboxBadge"></span></a>
       <a data-view="appointments"><svg class="ico" aria-hidden="true"><use href="#i-appointments"/></svg><span class="lbl">Appointments</span></a>
+      <a data-view="calls"><svg class="ico" aria-hidden="true"><use href="#i-calls"/></svg><span class="lbl">Calls</span></a>
+      <a data-view="tickets"><svg class="ico" aria-hidden="true"><use href="#i-tickets"/></svg><span class="lbl">History</span></a>
       <div class="nav-group">Your assistant</div>
       <a data-view="knowledge"><svg class="ico" aria-hidden="true"><use href="#i-knowledge"/></svg><span class="lbl">Knowledge base</span></a>
       <a data-view="playground"><svg class="ico" aria-hidden="true"><use href="#i-playground"/></svg><span class="lbl">Try it</span></a>
@@ -179,7 +179,7 @@
       </div>
       <div class="overview-grid">
         <div class="card" id="activityCard">
-          <div class="card-head"><h2>Latest conversations</h2><a class="more" data-go="tickets">All tickets</a></div>
+          <div class="card-head"><h2>Latest conversations</h2><a class="more" data-go="tickets">See history</a></div>
           <ul class="activity" id="activity"></ul>
         </div>
       <div class="card" id="checklist">
@@ -300,24 +300,20 @@
     </div>
 
     <!-- Live chats -->
-    <div class="view hidden" data-view="chats">
-      <header class="page-head"><div><h1>Live chats</h1><p class="lede">Website chats from the last two days. AskOwl answers on its own; join any chat to reply yourself.</p></div></header>
-      <div class="inbox">
-        <div class="card chat-list" id="chatList"></div>
-        <div class="card chat-pane" id="chatPane">
-          <div class="empty muted" id="chatEmpty">Pick a conversation to read it, or wait for a customer to start one.</div>
-          <div class="hidden" id="chatOpen">
-            <div class="chat-head">
-              <div><b id="chatWho"></b> <span id="chatOnline"></span><div class="muted small" id="chatMeta"></div></div>
-              <div class="row chat-actions" id="chatActions"></div>
-            </div>
-            <div class="transcript" id="transcript" aria-live="polite"></div>
-            <form id="replyForm" class="reply-box hidden" novalidate>
-              <textarea name="text" rows="2" maxlength="2000" placeholder="Write a reply… (Enter to send, Shift+Enter for a new line)"></textarea>
-              <button class="primary">Send</button>
-            </form>
-            <div class="muted small" id="chatHint"></div>
-          </div>
+    <!-- Inbox: every customer who needs a person, with the next step for each -->
+    <div class="view hidden" data-view="inbox">
+      <header class="page-head"><div><h1>Inbox</h1><p class="lede">Customers who need a person. Each one shows the next step: join the chat, reply by email or call back.</p></div></header>
+      <div class="seg left" id="ibTabs" role="tablist">
+        <button data-v="needs" class="on">Needs a person <span class="count" id="ibNeeds"></span></button>
+        <button data-v="mine">Mine <span class="count" id="ibMine"></span></button>
+        <button data-v="live">On the website now</button>
+        <button data-v="done">Done</button>
+      </div>
+      <div class="inbox ib">
+        <div class="card ib-list" id="ibList"></div>
+        <div class="card ib-pane" id="ibPane">
+          <div class="empty muted" id="ibEmpty">Pick a customer to see the conversation and what to do next.</div>
+          <div class="hidden" id="ibOpen"></div>
         </div>
       </div>
     </div>
@@ -347,12 +343,12 @@
 
     <!-- Tickets -->
     <div class="view hidden" data-view="tickets">
-      <header class="page-head"><div><h1>Tickets</h1><p class="lede">Questions handed to your team, and everything the assistant answered.</p></div></header>
+      <header class="page-head"><div><h1>History</h1><p class="lede">Every question customers asked, including the ones AskOwl answered itself. Customers who need a person are in the Inbox.</p></div></header>
       <div class="seg left" id="ticketFilter">
-        <button data-status="handoff" class="on">Needs your team</button>
-        <button data-status="">All</button>
-        <button data-status="ai_resolved">Solved by AI</button>
-        <button data-status="closed">Closed</button>
+        <button data-status="" class="on">All</button>
+        <button data-status="ai_resolved">Answered by AI</button>
+        <button data-status="handoff">Passed to the team</button>
+        <button data-status="closed">Done</button>
       </div>
       <label class="inline ticket-assigned">Assigned to
         <select id="ticketAssigned"><option value="">Anyone</option><option value="me">Me</option><option value="none">Nobody yet</option></select></label>
@@ -870,7 +866,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.46.0"></script>
+<script src="/assets/js/app.js?v=0.47.0"></script>
 <script src="/assets/js/testcall.js?v=0.41.0"></script>
 </body>
 </html>
