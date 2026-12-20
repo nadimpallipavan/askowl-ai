@@ -609,7 +609,8 @@ let teamMembers = [], openTicket = null;
 
 const EVENT_TEXT = {
   note: e => `${esc(e.author)} added a note`,
-  assigned: e => e.body ? `${esc(e.author)} assigned it to ${esc(e.body)}` : `${esc(e.author)} unassigned it`,
+  assigned: e => !e.author ? (e.body ? `AskOwl gave it to ${esc(e.body)} (free at the time)` : "AskOwl unassigned it")
+    : e.body ? `${esc(e.author)} assigned it to ${esc(e.body)}` : `${esc(e.author)} unassigned it`,
   closed: e => `${esc(e.author)} marked it done`,
   reopened: e => `${esc(e.author)} reopened it`,
   contact: () => "The customer left contact details",
@@ -1605,7 +1606,47 @@ function bubble(m) {
   return `<div class="bubble ${m.sender}"><span class="by">${by}</span>${esc(m.text)}</div>`;
 }
 
+const TEAM_STATE = {available: ["ok", "Available"], busy: ["warn", "Busy"], away: ["gray", "Away"], offline: ["off", "Offline"]};
+let myStatus = "available";
+
+function drawMyStatus(status, mine, capacity) {
+  myStatus = status || myStatus;
+  document.querySelectorAll("#myStatus [data-st]").forEach(b => b.classList.toggle("on", b.dataset.st === myStatus));
+  $("myStatusHint").textContent = myStatus === "away" ? "New customers go to someone else."
+    : capacity ? `You're handling ${mine} of ${capacity}.` : "New customers can come to you.";
+}
+
+async function loadTeam() {
+  const t = await api("/api/inbox/team").catch(() => null); if (!t) return;
+  const me = t.people.find(p => p.id === session.get().user.id);
+  if (me) drawMyStatus(me.status, me.handling, t.capacity);
+  if (isAgent()) return;
+  $("capacity").value = String(t.capacity);
+  $("teamPeople").innerHTML = t.people.map(p => {
+    const [cls, label] = TEAM_STATE[p.state] || ["gray", p.state];
+    return `<div class="person ${p.state}"><span class="avatar">${esc(initials(p.name))}</span>
+      <div><b>${esc(p.name)}${p.id === session.get().user.id ? " (you)" : ""}</b>
+        <div class="small muted">${p.state === "offline" ? (p.last_seen_at ? "Last seen " + when(p.last_seen_at) : "Hasn't opened the dashboard yet")
+          : `Handling ${p.handling} of ${p.capacity}`} · ${p.replies_today} ${p.replies_today === 1 ? "reply" : "replies"} today</div></div>
+      <span class="state ${cls}">${label}</span></div>`;
+  }).join("");
+}
+
+$("myStatus").addEventListener("click", async e => {
+  const b = e.target.closest("[data-st]"); if (!b || b.dataset.st === myStatus) return;
+  try {
+    await api("/api/inbox/status", {method: "POST", json: {status: b.dataset.st}});
+    toast(b.dataset.st === "away" ? "You're away. New customers go to someone else." : "You're available. New customers can come to you.");
+    await loaders.inbox();
+  } catch (ex) { toast(ex.message); }
+});
+$("capacity").onchange = async e => {
+  try { await api("/api/inbox/capacity", {method: "PUT", json: {capacity: Number(e.target.value)}}); toast("Saved"); loadTeam(); }
+  catch (ex) { toast(ex.message); }
+};
+
 loaders.inbox = async () => {
+  loadTeam();
   const [items, counts] = await Promise.all([api(`/api/inbox?view=${ibView}`), api("/api/inbox/counts")]);
   $("ibNeeds").textContent = counts.open || ""; $("ibMine").textContent = counts.mine || "";
   document.querySelectorAll("#ibTabs button").forEach(b => b.classList.toggle("on", b.dataset.v === ibView));
@@ -1958,9 +1999,14 @@ async function liveTick() {
       if (p.latest_waiting_chat && p.latest_waiting_chat !== livePrev.latest_waiting_chat && p.waiting_chats > livePrev.waiting_chats) {
         alertUser("A customer wants to chat with a person", "Open the Inbox to join the chat.", "inbox");
       }
+      if (p.mine_latest && p.mine_latest > (livePrev.mine_latest || 0)) {
+        alertUser("A customer is yours", "AskOwl gave you a customer who needs a person. Open the Inbox.", "inbox");
+        changed.add("ticket");
+      }
+      if (p.inbox_open !== livePrev.inbox_open || p.inbox_mine !== livePrev.inbox_mine) changed.add("ticket");
       const h = p.latest_handoff, b = p.latest_booking;
-      if (h && h.id > (livePrev.latest_handoff?.id || 0) && h.id > livePrev.last_ticket) {
-        alertUser("A customer needs a person", `“${h.question}”`, "inbox");
+      if (h && h.id > (livePrev.latest_handoff?.id || 0) && h.id > livePrev.last_ticket && !h.assigned) {
+        alertUser("A customer is waiting for a person", `Nobody was free, so they're waiting: “${h.question}”`, "inbox");
       }
       if (b && b.id > livePrev.last_appointment) {
         alertUser("New booking", `${b.service} for ${b.customer_name}, ${when(b.start)}`, "appointments");

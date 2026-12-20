@@ -161,12 +161,21 @@ def pulse(cur: Current = Depends(current), db: Session = Depends(get_db)):
     importing = db.scalar(
         select(func.count(SiteImport.id)).where(SiteImport.org_id == org_id, SiteImport.status == "running")
     )
-    from app.services import inbox
+    from app.services import inbox, routing
 
+    routing.seen(db, cur.user)  # the dashboard is open: this person can take customers
+    routing.maybe_drain(db, cur.org, cur.user)
     box = inbox.counts(db, cur.org, cur.user)
+    mine_latest = db.scalar(
+        select(func.max(Ticket.id)).where(
+            Ticket.org_id == org_id, Ticket.status == "handoff", Ticket.assigned_to_id == cur.user.id
+        )
+    )
     return {
         "inbox_open": box["open"],
         "inbox_mine": box["mine"],
+        "mine_latest": mine_latest or 0,  # the newest customer given to me (the dashboard alerts on a change)
+        "my_status": cur.user.agent_status,
         "open_handoffs": open_handoffs or 0,
         "last_ticket": last_ticket,
         "last_event": last_event,
@@ -182,6 +191,7 @@ def pulse(cur: Current = Depends(current), db: Session = Depends(get_db)):
             "question": handoff.question[:200],
             "contact_name": handoff.contact_name,
             "channel": handoff.channel,
+            "assigned": bool(handoff.assigned_to_id),  # given to someone: the others aren't alerted
         }
         if handoff
         else None,

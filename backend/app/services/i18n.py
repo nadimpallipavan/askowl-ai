@@ -13,6 +13,9 @@ TEXT = {
     "en": {
         "handoff": "I'm not completely sure about that one, so I'll pass it to our team so the right person can help.",
         "human": "Of course. I'll let our team know you'd like to talk to a person.",
+        "routed": "{name} from our team will be with you in a moment.",
+        "queued": "Everyone on our team is helping other customers right now. Leave your email or phone number "
+        "below and we'll get back to you as soon as someone is free.",
         "call_offer_team": "I don't have that information. Would you like me to pass you to our team, "
         "or is there something else I can help with?",
         "call_offer_declined": "No problem. What else can I help you with?",
@@ -80,6 +83,9 @@ TEXT = {
         "handoff": "No estoy completamente seguro de eso, así que se lo paso a nuestro equipo para que la persona "
         "indicada le ayude.",
         "human": "Claro. Le aviso a nuestro equipo que desea hablar con una persona.",
+        "routed": "{name}, de nuestro equipo, le atenderá en un momento.",
+        "queued": "Todo nuestro equipo está ayudando a otros clientes en este momento. Deje su correo o teléfono "
+        "abajo y le responderemos en cuanto alguien esté disponible.",
         "call_offer_team": "No tengo esa información. ¿Quiere que lo comunique con nuestro equipo, "
         "o hay algo más en que pueda ayudarle?",
         "call_offer_declined": "Muy bien. ¿En qué más puedo ayudarle?",

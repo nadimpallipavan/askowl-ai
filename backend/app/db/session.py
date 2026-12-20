@@ -119,6 +119,10 @@ _ADDED_COLUMNS = [
     ("organizations", "widget_seen_at", "TIMESTAMP"),  # v0.41
     ("organizations", "widget_seen_host", "VARCHAR(255) NOT NULL DEFAULT ''"),  # v0.41
     ("organizations", "crm_tags", "VARCHAR(300) NOT NULL DEFAULT ''"),  # v0.42
+    ("organizations", "agent_capacity", "INTEGER NOT NULL DEFAULT 3"),  # v0.48
+    ("users", "agent_status", "VARCHAR(12) NOT NULL DEFAULT 'available'"),  # v0.48
+    ("users", "last_seen_at", "TIMESTAMP"),  # v0.48
+    ("users", "last_assigned_at", "TIMESTAMP"),  # v0.48
 ]
 
 

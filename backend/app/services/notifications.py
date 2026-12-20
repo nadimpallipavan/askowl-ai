@@ -43,13 +43,17 @@ def send_handoff_alert(ticket_id: int) -> int:
             if not t or t.status != "handoff":
                 return 0
             org = db.get(Organization, t.org_id)
-            people = db.scalars(select(User).where(User.org_id == t.org_id, User.notify_handoffs.is_(True))).all()
+            q = select(User).where(User.org_id == t.org_id, User.notify_handoffs.is_(True))
+            if t.assigned_to_id:  # given to someone: only they are told; a waiting customer: everyone is
+                q = q.where(User.id == t.assigned_to_id)
+            people = db.scalars(q).all()
             if not org or not people or not alerts_per_org.allow(str(org.id)):
                 return 0
             link = config.app_url("inbox")
             where = CHANNEL.get(t.channel, t.channel)
             who = f" from {t.caller}" if t.caller else ""
-            subject = f"[{org.name}] A customer needs a person: “{' '.join(t.question.split())[:70]}”"
+            what = "A customer is yours" if t.assigned_to_id else "A customer needs a person"
+            subject = f"[{org.name}] {what}: “{' '.join(t.question.split())[:70]}”"
             text = (
                 f"A question came in{who} through {where} that the assistant couldn't answer.\n\n"
                 f"Question: {t.question}\n\nTicket #{t.id}. Open the Inbox to reply, call back or add notes:\n"

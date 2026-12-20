@@ -43,6 +43,7 @@ class Organization(Base):
     widget_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # chat loaded on their site
     widget_seen_host: Mapped[str] = mapped_column(String(255), default="")  # ...on this website
     crm_tags: Mapped[str] = mapped_column(String(300), default="")  # HQ labels, comma-separated
+    agent_capacity: Mapped[int] = mapped_column(Integer, default=3)  # customers one person handles at a time
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
@@ -100,6 +101,9 @@ class User(Base):
     token_version: Mapped[int] = mapped_column(Integer, default=0)
     notify_handoffs: Mapped[bool] = mapped_column(Boolean, default=True)  # email me when a question needs a person
     google_sub: Mapped[str] = mapped_column(String(64), default="")  # Google account id, once they sign in with Google
+    agent_status: Mapped[str] = mapped_column(String(12), default="available")  # available | away (for routing)
+    last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # dashboard open
+    last_assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # last customer given
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     org: Mapped[Organization] = relationship(back_populates="users")

@@ -165,9 +165,15 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
         m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
     except chats.ChatError as e:
         raise HTTPException(400, str(e)) from e
+    routed_note = ""
     if answer.handoff and chat.status == "ai":
-        chat.status = "waiting"  # shows at the top of the team's Live chats
+        chat.status = "waiting"  # shows at the top of the team's Inbox
         db.commit()
+        if not office.is_closed(org):  # after hours the customer is told when the team is back instead
+            from app.services import routing
+
+            routed_note = routing.customer_note(org, getattr(ticket, "routed_to", None), lang)
+            chats.add(db, chat, "system", routed_note)
     out |= {
         "answer": answer.answer,
         "handoff": answer.handoff,
@@ -179,6 +185,8 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
         out["after_hours"] = office.team_back(org, lang)
     if answer.handoff:
         out["contact_key"] = tickets.contact_key(ticket.id)  # lets this visitor leave an email or phone
+    if routed_note:
+        out["routing"] = routed_note
     return out
 
 

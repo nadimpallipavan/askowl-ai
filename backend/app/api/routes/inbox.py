@@ -3,10 +3,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.api.deps import Current, current
+from app.api.deps import Current, admin, current
 from app.db.session import get_db
-from app.schemas import InboxAssignIn, InboxCalledIn, InboxDoneIn, NoteIn, ReplyIn
-from app.services import inbox, tickets
+from app.schemas import AgentStatusIn, CapacityIn, InboxAssignIn, InboxCalledIn, InboxDoneIn, NoteIn, ReplyIn
+from app.services import inbox, routing, tickets
 
 router = APIRouter(prefix="/api/inbox", tags=["inbox"])
 
@@ -23,6 +23,28 @@ def list_inbox(
 @router.get("/counts")
 def inbox_counts(cur: Current = Depends(current), db: Session = Depends(get_db)):
     return inbox.counts(db, cur.org, cur.user)
+
+
+@router.get("/team")
+def team(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """Who is available, busy, away or offline, how many customers each has, and replies today."""
+    return {"capacity": max(1, cur.org.agent_capacity or 3), "people": routing.team(db, cur.org)}
+
+
+@router.post("/status")
+def my_status(body: AgentStatusIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """Available: new customers can be given to me. Away: they go to someone else (or wait)."""
+    routing.set_status(db, cur.org, cur.user, body.status)
+    return {"status": cur.user.agent_status}
+
+
+@router.put("/capacity")
+def capacity(body: CapacityIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """How many customers one person handles at a time before new ones go to someone else."""
+    cur.org.agent_capacity = body.capacity
+    db.commit()
+    routing.drain(db, cur.org)
+    return {"capacity": cur.org.agent_capacity}
 
 
 def _run(fn, db: Session, cur: Current, ref: str, *args) -> dict:

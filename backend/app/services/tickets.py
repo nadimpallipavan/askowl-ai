@@ -44,10 +44,15 @@ def create(
     db.add(t)
     db.commit()
     db.refresh(t)
+    t.routed_to = None
+    if t.status == "handoff" and channel in ("web", "voice", "api"):
+        from app.services import routing
+
+        t.routed_to = routing.route(db, org, t)  # give the customer to someone free, or queue them
     if t.status == "handoff" and channel in ("web", "voice"):
         from app.services import notifications
 
-        notifications.dispatch(t.id)  # email the team in the background
+        notifications.dispatch(t.id)  # email the assigned person (or the whole team) in the background
         _webhook(db, t, "handoff.created", "created")
         from app.services import push
 
@@ -120,7 +125,8 @@ def get(db: Session, org: Organization, ticket_id: int) -> Ticket:
     return t
 
 
-def assign(db: Session, actor: User, t: Ticket, user_id: int | None) -> Ticket:
+def assign(db: Session, actor: User | None, t: Ticket, user_id: int | None) -> Ticket:
+    """actor None means AskOwl did it (automatic routing)."""
     member = None
     if user_id is not None:
         member = db.get(User, user_id)

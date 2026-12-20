@@ -280,6 +280,9 @@ def done(db: Session, org: Organization, actor: User, ref: str, note: str = "", 
     elif chat and chat.status == "waiting":
         chat.status = "ai"  # nobody needs to join any more; AskOwl keeps answering if they ask again
     db.commit()
+    from app.services import routing
+
+    routing.drain(db, org)  # someone just freed up: give them the next waiting customer
 
 
 def reopen(db: Session, org: Organization, actor: User, ref: str) -> None:

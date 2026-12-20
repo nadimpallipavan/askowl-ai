@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.47.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.48.0">
 </head>
 <body>
 
@@ -302,7 +302,16 @@
     <!-- Live chats -->
     <!-- Inbox: every customer who needs a person, with the next step for each -->
     <div class="view hidden" data-view="inbox">
-      <header class="page-head"><div><h1>Inbox</h1><p class="lede">Customers who need a person. Each one shows the next step: join the chat, reply by email or call back.</p></div></header>
+      <header class="page-head"><div><h1>Inbox</h1><p class="lede">Customers who need a person. AskOwl gives each one to someone free, and shows the next step: join the chat, reply by email or call back.</p></div>
+        <div class="my-status" id="myStatus" role="group" aria-label="Your status">
+          <span class="small muted" id="myStatusHint"></span>
+          <div class="seg"><button data-st="available">Available</button><button data-st="away">Away</button></div>
+        </div></header>
+      <section class="card team-now admin-only" id="teamNow" aria-label="Your team right now">
+        <div class="team-head"><h2>Your team right now</h2>
+          <label class="small muted">Each person handles up to <select id="capacity" aria-label="Customers per person"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="10">10</option></select> customers at a time</label></div>
+        <div class="team-people" id="teamPeople"></div>
+      </section>
       <div class="seg left" id="ibTabs" role="tablist">
         <button data-v="needs" class="on">Needs a person <span class="count" id="ibNeeds"></span></button>
         <button data-v="mine">Mine <span class="count" id="ibMine"></span></button>
@@ -866,7 +875,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.47.0"></script>
+<script src="/assets/js/app.js?v=0.48.0"></script>
 <script src="/assets/js/testcall.js?v=0.41.0"></script>
 </body>
 </html>

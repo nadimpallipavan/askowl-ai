@@ -181,10 +181,20 @@ def notify(db: Session, org_id: int, user_ids: list[int] | None, title: str, bod
 
 
 def handoff(db: Session, ticket) -> None:
-    ids = [u.id for u in db.scalars(select(User).where(User.org_id == ticket.org_id, User.notify_handoffs.is_(True)))]
     who = ticket.contact_name or ("A caller" if ticket.channel == "voice" else "A website visitor")
-    view = "inbox"
-    notify(db, ticket.org_id, ids, f"{who} needs a person", ticket.question, view, f"ticket-{ticket.id}")
+    if ticket.assigned_to_id:  # routed to someone: only they get the notification
+        notify(
+            db,
+            ticket.org_id,
+            [ticket.assigned_to_id],
+            f"{who} is yours",
+            ticket.question,
+            "inbox",
+            f"ticket-{ticket.id}",
+        )
+        return
+    ids = [u.id for u in db.scalars(select(User).where(User.org_id == ticket.org_id, User.notify_handoffs.is_(True)))]
+    notify(db, ticket.org_id, ids, f"{who} needs a person", ticket.question, "inbox", f"ticket-{ticket.id}")
 
 
 def chat_message(db: Session, chat, text: str) -> None:

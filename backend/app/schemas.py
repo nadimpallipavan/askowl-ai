@@ -288,3 +288,11 @@ class InboxDoneIn(BaseModel):
 
 class InboxCalledIn(BaseModel):
     outcome: str = Field("", max_length=500)
+
+
+class AgentStatusIn(BaseModel):
+    status: str = Field(..., pattern=r"^(available|away)$")
+
+
+class CapacityIn(BaseModel):
+    capacity: int = Field(..., ge=1, le=20)

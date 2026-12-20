@@ -65,3 +65,7 @@ When AskOwl passes a question to your team, website visitors can leave their ema
 ## Where does my team handle customers who need a person?
 
 In the Inbox. Every customer AskOwl passed to your team appears there once, with the next step already worked out: join the chat if they're on your website right now, reply by email if they left an email, or call back if they left a phone number. Whoever joins, replies or calls takes the conversation, so two people never answer the same customer, and "Mine" shows what's yours. Mark it done when it's finished. Everything AskOwl answered on its own is in History.
+
+## Does AskOwl give customers to my team automatically?
+
+Yes. When a customer asks for a person, AskOwl gives them to someone on your team who is Available, has the dashboard open, and isn't already handling too many customers (3 at a time by default; the owner can change it in the Inbox). The person handling the fewest customers gets the next one, and they get a notification straight away. The customer sees who is coming, for example "Sam from our team will be with you in a moment." If nobody is free, the customer is asked to leave their email or phone number and waits in the queue; the moment someone frees up, the longest-waiting customer goes to them automatically. Each person can switch between Available and Away at the top of the Inbox, and the owner sees who is available, busy, away or offline, how many customers each is handling, and their replies today.

@@ -608,3 +608,29 @@ tbody tr:hover td { background:#f9f9fb }
   #ibTabs { display:flex; flex-wrap:wrap; width:100% }
   #ibTabs button { flex:1 1 auto }
 }
+
+/* Inbox: my status, and the team right now (owners and admins) */
+.page-head .my-status { display:grid; justify-items:end; gap:4px }
+.my-status .seg { margin:0 }
+.my-status [data-st="available"].on { color:#067647 }
+.my-status [data-st="away"].on { color:var(--muted) }
+.team-now { margin:4px 0 14px; padding:14px 16px }
+.team-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px }
+.team-head h2 { font-size:15px; margin:0 }
+.team-head select { width:auto; padding:4px 8px; margin:0 4px }
+.team-people { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:8px }
+.person { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:#fff }
+.person > div { flex:1; min-width:0 }
+.person b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px }
+.person .avatar { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:var(--mint); color:var(--brand); font-weight:700; font-size:12px; flex:none; position:relative }
+.person.available .avatar::after, .person.busy .avatar::after { content:""; position:absolute; right:-1px; bottom:-1px; width:10px; height:10px; border-radius:50%; border:2px solid #fff; background:#16a34a }
+.person.busy .avatar::after { background:#f79009 }
+.person.offline { opacity:.65 }
+.state { font-size:12px; font-weight:600; padding:2px 9px; border-radius:999px; white-space:nowrap }
+.state.ok { background:#ecfdf3; color:#067647 }
+.state.warn { background:#fff4e5; color:#93370d }
+.state.gray { background:#f2f2f5; color:var(--muted) }
+.state.off { background:#f2f2f5; color:#9a99a8 }
+@media (max-width: 900px) { .page-head .my-status { justify-items:start } }
+.team-head label { flex-direction:row; align-items:center; gap:6px; white-space:nowrap; margin:0; flex-wrap:wrap }
+.team-head select#capacity { width:auto !important; min-width:0; max-width:72px; margin:0 }
