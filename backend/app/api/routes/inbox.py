@@ -117,6 +117,17 @@ def add_note(ref: str, body: NoteIn, cur: Current = Depends(current), db: Sessio
     return _run(inbox.note, db, cur, ref, body.body)
 
 
+@router.post("/{ref}/suggest")
+def suggest(ref: str, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """A draft reply from the business's documents, for the team to check and send."""
+    try:
+        return inbox.suggest(db, cur.org, ref)
+    except LookupError as e:
+        raise HTTPException(404, "Conversation not found.") from e
+    except inbox.InboxError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 @router.post("/{ref}/called")
 def called_back(ref: str, body: InboxCalledIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
     return _run(inbox.called_back, db, cur, ref, body.outcome)

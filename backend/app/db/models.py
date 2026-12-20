@@ -282,6 +282,26 @@ class Chat(Base):
     visitor_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)  # last time the widget checked in
     lang: Mapped[str] = mapped_column(String(5), default="en")
     late_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # customer message we warned about
+    agent_typing_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    visitor_typing_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)  # 1 good, -1 bad, after the chat ended
+    rating_comment: Mapped[str] = mapped_column(String(500), default="")
+    rated_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    rated_agent_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # who the rating is about
+    last_agent_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the last person who was in it
+
+
+class SavedReply(Base):
+    """A ready answer the team inserts by typing "/" and its shortcut, e.g. /hours."""
+
+    __tablename__ = "saved_replies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    shortcut: Mapped[str] = mapped_column(String(30))
+    title: Mapped[str] = mapped_column(String(80), default="")
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
 class ChatMessage(Base):

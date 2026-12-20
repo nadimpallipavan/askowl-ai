@@ -310,3 +310,78 @@ def send_owner_alert(org_id: int, user_ids: list[int], title: str, body: str) ->
     except Exception:  # noqa: BLE001 - background job: log, never crash
         log.exception("late alert for org %s failed", org_id)
     return sent
+
+
+# ---------------- The chat transcript, emailed to the customer after a person helped them ----------------
+TRANSCRIPT_TEXT = {
+    "en": {
+        "subject": "Your chat with {org}",
+        "heading": "Your chat with {org}",
+        "you": "You",
+        "footer": "You're getting this because you left this email address in the chat on {org}'s website.",
+    },
+    "es": {
+        "subject": "Su chat con {org}",
+        "heading": "Su chat con {org}",
+        "you": "Usted",
+        "footer": "Recibe este correo porque dejó esta dirección en el chat del sitio web de {org}.",
+    },
+}
+
+
+def dispatch_transcript(chat_id: int) -> None:
+    if not email.enabled():
+        return
+    try:
+        _pool.submit(send_transcript, chat_id)
+    except RuntimeError:
+        pass
+
+
+def send_transcript(chat_id: int) -> int:
+    from app.db.models import Chat, ChatMessage
+
+    try:
+        with session.SessionLocal() as db:
+            chat = db.get(Chat, chat_id)
+            org = db.get(Organization, chat.org_id) if chat else None
+            if not chat or not org:
+                return 0
+            address = chat.visitor_contact if is_email(chat.visitor_contact) else ""
+            if not address:
+                t = db.scalars(
+                    select(Ticket).where(Ticket.chat_id == chat.id, Ticket.contact != "").order_by(Ticket.id.desc())
+                ).first()
+                address = t.contact if t and is_email(t.contact) else ""
+            if not address:
+                return 0
+            words = TRANSCRIPT_TEXT.get(chat.lang or "en", TRANSCRIPT_TEXT["en"])
+            rows = db.scalars(
+                select(ChatMessage)
+                .where(ChatMessage.chat_id == chat.id, ChatMessage.sender.in_(("visitor", "ai", "agent")))
+                .order_by(ChatMessage.id)
+            ).all()
+            names = {
+                u.id: (u.name or u.email.split("@")[0]) for u in db.scalars(select(User).where(User.org_id == org.id))
+            }
+
+            def who(m) -> str:
+                if m.sender == "visitor":
+                    return words["you"]
+                return names.get(m.author_id, org.name) if m.sender == "agent" else f"{org.name} (AI)"
+
+            text = "\n\n".join(f"{who(m)}: {m.text}" for m in rows)
+            lines = [f"<b>{escape(who(m))}</b><br>{escape(m.text).replace(chr(10), '<br>')}" for m in rows]
+            footer = words["footer"].format(org=org.name)
+            html = email.button_message(
+                heading=words["heading"].format(org=org.name), lines=lines, button="", link="", footer=footer
+            )
+            email.send(
+                address, words["subject"].format(org=org.name), f"{text}\n\n{footer}\n", html, from_name=org.name
+            )
+            return 1
+    except email.EmailError as e:
+        log.warning("chat transcript %s failed: %s", chat_id, e)
+    except Exception:  # noqa: BLE001 - background job: log, never crash
+        log.exception("chat transcript %s failed", chat_id)
+    return 0

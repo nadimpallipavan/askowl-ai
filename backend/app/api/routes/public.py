@@ -10,7 +10,7 @@ from app.core import config
 from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
-from app.schemas import AskRequest, BookIn, ContactIn
+from app.schemas import AskRequest, BookIn, ContactIn, RatingIn
 from app.services import booking, chats, i18n, install, intake, language, office, plans, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
@@ -188,6 +188,34 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
     if routed_note:
         out["routing"] = routed_note
     return out
+
+
+def _visitor_chat(db: Session, slug: str, chat_id: int, request: Request):
+    if not poll_limit.allow(client_ip(request)):
+        raise HTTPException(429, "Too many requests.")
+    org = _org(db, slug)
+    try:
+        return chats.visitor_chat(db, org, chat_id, request.headers.get("x-chat-key", ""))
+    except LookupError as e:
+        raise HTTPException(404, "Chat not found.") from e
+
+
+@router.post("/{slug}/chats/{chat_id}/typing", status_code=204)
+def visitor_typing(slug: str, chat_id: int, request: Request, db: Session = Depends(get_db)):
+    """The customer is typing: the person in the chat sees "Customer is typing…"."""
+    chats.visitor_typing(db, _visitor_chat(db, slug, chat_id, request))
+
+
+@router.post("/{slug}/chats/{chat_id}/rate")
+def rate_chat(slug: str, chat_id: int, body: RatingIn, request: Request, db: Session = Depends(get_db)):
+    """Thumbs up or down after a chat with a person."""
+    if body.rating == 0:
+        raise HTTPException(422, "Choose good or bad.")
+    try:
+        chats.rate(db, _visitor_chat(db, slug, chat_id, request), body.rating, body.comment)
+    except chats.ChatError as e:
+        raise HTTPException(400, str(e)) from e
+    return {"ok": True}
 
 
 @router.get("/{slug}/chats/{chat_id}")

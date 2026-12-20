@@ -302,3 +302,14 @@ class ReplyRulesIn(BaseModel):
     live_minutes: int = Field(..., ge=1, le=120)  # customer on the website
     later_minutes: int = Field(..., ge=5, le=1440)  # customer left an email or phone number
     action: str = Field(..., pattern=r"^(move|alert)$")
+
+
+class SavedReplyIn(BaseModel):
+    shortcut: str = Field(..., min_length=1, max_length=40)
+    title: str = Field("", max_length=80)
+    body: str = Field(..., min_length=1, max_length=2000)
+
+
+class RatingIn(BaseModel):
+    rating: int = Field(..., ge=-1, le=1)
+    comment: str = Field("", max_length=500)

@@ -73,3 +73,7 @@ Yes. When a customer asks for a person, AskOwl gives them to someone on your tea
 ## How do I know if my team isn't answering customers?
 
 AskOwl checks every minute. You set how fast your team must reply (5 minutes by default while the customer is on your website, 1 hour when they left an email or phone number). If someone was given a customer and hasn't joined, written or called in time, or a customer's message in a chat has no answer, the conversation turns red in the Inbox and you get a phone notification and email. By default AskOwl also gives the customer to someone else who is free, tells the customer who is coming now, and sets the person who missed it to Away; you can change this to "only alert me". The Team panel shows how many customers each person has waiting too long and how fast they answer on average.
+
+## What tools does my team get for live chat?
+
+Saved replies: type / and a shortcut (like /hours) in any reply box to insert a ready answer; {name} becomes the customer's first name, and owners can add and edit them. Suggest a reply: one click drafts an answer from your own documents for your team to check and send. Typing indicators: customers see when your team member is typing, and your team sees when the customer is typing. After a chat with a person, the customer can rate it good or bad with a comment, and the Inbox shows each person's happy-customer percentage. If the customer left an email, they get the chat transcript by email when it ends. Each person can turn on a sound for new customers.

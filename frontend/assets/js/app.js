@@ -1635,6 +1635,7 @@ async function loadTeam() {
         <div class="small muted">${p.state === "offline" ? (p.last_seen_at ? "Last seen " + when(p.last_seen_at) : "Hasn't opened the dashboard yet")
           : `Handling ${p.handling} of ${p.capacity}`}</div>
         <div class="small muted">${p.replies_today} ${p.replies_today === 1 ? "reply" : "replies"} today${p.first_reply_seconds != null ? ` · answers in ${secs(p.first_reply_seconds)} on average` : ""}</div>
+        ${p.ratings ? `<div class="small ${p.happy_percent >= 80 ? "happy" : p.happy_percent >= 50 ? "muted" : "unhappy"}">${p.happy_percent}% happy customers (${p.ratings} rating${p.ratings > 1 ? "s" : ""}, 30 days)</div>` : ""}
         ${p.late_now ? `<div class="late-note">${p.late_now} customer${p.late_now > 1 ? "s" : ""} waiting too long</div>` : ""}</div>
       <span class="state ${cls}">${label}</span></div>`;
   }).join("");
@@ -1700,6 +1701,7 @@ async function ibRefresh(force = false) {
       d.tickets.map(t => t.events.length).join(",")]);
     if (force || (sig !== ibSig && !ibTyping())) { ibRender(d); ibSig = sig; }
     else if (d.chat && d.chat.messages.length !== ibMsgCount) ibTranscript(d);
+    if ($("ibTyping")) $("ibTyping").textContent = d.chat?.visitor_typing ? `${d.named ? d.name.split(" ")[0] : "The customer"} is typing…` : "";
   } catch (ex) {
     if (ex.status === 404) { ibRef = null; $("ibOpen").classList.add("hidden"); $("ibEmpty").classList.remove("hidden"); return; }
   }
@@ -1730,7 +1732,7 @@ function ibNext(d) {
   const chat = d.chat, inChat = chat && chat.status === "human";
   if (inChat && chat.agent?.id === me) {
     return `<div class="ib-next live-card"><div class="ib-next-head"><b>You're in the chat</b><span class="small muted">${d.online ? "They're on the website now." : "They left the page. They'll see your messages if they come back."} AskOwl stays quiet while you're here.</span></div>
-      <form id="ibLive" class="ib-compose" novalidate><textarea name="text" rows="2" maxlength="2000" placeholder="Write a message (Enter to send, Shift+Enter for a new line)"></textarea><button class="primary">Send</button></form>
+      <form id="ibLive" class="ib-compose" novalidate><div class="composer"><textarea name="text" rows="2" maxlength="2000" placeholder="Write a message (Enter to send, Shift+Enter for a new line, / for saved replies)"></textarea>${composerTools()}</div><button class="primary">Send</button></form>
       <div class="row"><button class="ghost" data-ib="release">Hand back to AskOwl</button><button class="ghost" data-ib="done">Finish and mark done</button></div></div>`;
   }
   if (inChat) return `<div class="ib-next"><b>${esc(chat.agent?.name || "Someone")} is talking with ${first} now.</b> <span class="muted">Only one person can be in a chat, so nobody answers twice.</span></div>`;
@@ -1753,7 +1755,7 @@ function ibEmailForm(d, hidden = false) {
   if (!d.email_on) return `<div class="${hidden ? "hidden ib-email" : ""}"><b>Email ${esc(d.email)}</b><p class="small muted">Email isn't set up on this server yet, so you can't reply from here. Write to them at ${contactLink(d.email)}.</p></div>`;
   return `<form id="ibEmail" class="ib-email ${hidden ? "hidden" : ""}" novalidate>
     <div class="ib-next-head"><b>Reply by email to ${esc(d.email)}</b><span class="small muted">Sent from your business name. If they write back, it comes to your own inbox.</span></div>
-    <textarea name="body" rows="5" maxlength="5000" placeholder="Write your answer…"></textarea>
+    <div class="composer"><textarea name="body" rows="5" maxlength="5000" placeholder="Write your answer… (/ for saved replies)"></textarea>${composerTools()}</div>
     <div class="row"><button class="primary" value="close">Send and mark done</button><button class="ghost" value="send">Send</button></div></form>`;
 }
 
@@ -1761,12 +1763,13 @@ function ibRender(d) {
   const me = session.get().user.id;
   const head = `<div class="ib-head">
       <div><h2>${d.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(d.name)}${langTag(d)}</h2>
-        <div class="small muted">${[channelName(d.channel), d.email, d.phone_display, d.after_hours ? "Came in after hours" : ""].filter(Boolean).map(esc).join(" · ")}</div></div>
+        <div class="small muted">${[channelName(d.channel), d.email, d.phone_display, d.after_hours ? "Came in after hours" : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        ${d.chat?.rating ? `<div class="rated ${d.chat.rating.value > 0 ? "good" : "bad"}">${d.chat.rating.value > 0 ? "👍 Rated the chat good" : "👎 Rated the chat bad"}${d.chat.rating.comment ? `: “${esc(d.chat.rating.comment)}”` : ""}</div>` : ""}</div>
       <div class="ib-head-actions">${ibHandlerSelect(d)}${d.status === "done" ? `<button class="ghost" data-ib="reopen">Reopen</button>` : d.tickets.length ? `<button class="ghost" data-ib="done">Mark done</button>` : ""}</div>
     </div>`;
   const answers = d.tickets.flatMap(t => t.intake || []);
   const convo = d.chat
-    ? `<div class="transcript" id="ibTranscript" aria-live="polite"></div>`
+    ? `<div class="transcript" id="ibTranscript" aria-live="polite"></div><div class="typing-line" id="ibTyping"></div>`
     : d.tickets.map(t => `<div class="ib-q"><div class="bubble visitor"><span class="by">${d.channel === "voice" ? "Caller" : "Customer"}</span>${esc(t.question)}</div>
         ${t.question_en ? `<p class="small muted">In English: ${esc(t.question_en)}</p>` : ""}<div class="bubble ai"><span class="by">AskOwl (AI)</span>${esc(t.answer)}</div></div>`).join("")
       + (d.call_id ? `<p class="small"><button class="link" data-opencall="${esc(d.call_id)}">Open the call transcript</button></p>` : "");
@@ -1788,6 +1791,7 @@ function ibRender(d) {
 }
 
 function ibWire(d) {
+  document.querySelectorAll("#ibOpen .composer").forEach(c => wireComposer(c, d));
   const after = async (p, msg) => {
     try { await p; if (msg) toast(msg); ibSig = ""; await Promise.all([ibRefresh(true), loaders.inbox()]); refreshBadge(); }
     catch (ex) { toast(ex.message); }
@@ -1802,7 +1806,15 @@ function ibWire(d) {
       catch (ex) { toast(ex.message); }
       box.disabled = false; box.focus();
     };
-    live.text.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); live.requestSubmit(); } });
+    live.text.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey && !live.querySelector(".sr-pick:not(.hidden)")) { e.preventDefault(); live.requestSubmit(); }
+    });
+    let lastPing = 0;
+    live.text.addEventListener("input", () => {
+      if (Date.now() - lastPing < 3000) return;
+      lastPing = Date.now();
+      api(`/api/chats/${d.chat_id}/typing`, {method: "POST"}).catch(() => {});
+    });
     setTimeout(() => live.text.focus(), 50);
   }
   const em = $("ibEmail");
@@ -1842,6 +1854,147 @@ function ibWire(d) {
       return after(api(`/api/inbox/${ref}/done`, {method: "POST", json: {notify_customer: notify}}), notify ? "Done, and the customer was emailed" : "Marked done");
     }
   });
+}
+
+// ---- Reply box tools: saved replies ("/" or the menu) and an AI-suggested draft ----
+let savedReplies = null;
+async function loadSaved(force = false) {
+  if (!savedReplies || force) savedReplies = await api("/api/saved-replies").catch(() => []);
+  return savedReplies;
+}
+
+function composerTools() {
+  return `<div class="composer-tools">
+    <button type="button" class="tool" data-tool="saved">Saved replies</button>
+    <button type="button" class="tool" data-tool="suggest">✨ Suggest a reply</button>
+    <span class="tool-note small muted"></span></div>
+    <div class="sr-pick hidden" role="listbox" aria-label="Saved replies"></div>`;
+}
+
+function fillName(body, d) {
+  const first = d.named ? d.name.split(" ")[0] : "";
+  return first ? body.replaceAll("{name}", first) : body.replace(/,\s*\{name\}/g, "").replace(/\s*\{name\}/g, "");
+}
+
+function wireComposer(box, d) {
+  const ta = box.querySelector("textarea"), pick = box.querySelector(".sr-pick"), note = box.querySelector(".tool-note");
+  let items = [], at = 0;
+  const close = () => { pick.classList.add("hidden"); pick.innerHTML = ""; };
+  const insert = r => {
+    const text = fillName(r.body, d);
+    ta.value = ta.value.replace(/(^|\s)\/[\w-]*$/, "$1").trimEnd();
+    ta.value = (ta.value ? ta.value + " " : "") + text;
+    close(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.dispatchEvent(new Event("input"));
+  };
+  const show = async query => {
+    const all = await loadSaved();
+    items = all.filter(r => !query || r.shortcut.startsWith(query) || r.title.toLowerCase().includes(query));
+    at = 0;
+    pick.innerHTML = items.length ? items.map((r, i) => `<button type="button" role="option" class="sr-item ${i === at ? "on" : ""}" data-i="${i}">
+        <b>/${esc(r.shortcut)}</b> <span>${esc(r.title || "")}</span><div class="small muted">${esc(fillName(r.body, d).slice(0, 110))}</div></button>`).join("")
+      : `<div class="small muted sr-empty">No saved reply starts with “/${esc(query)}”.</div>`;
+    pick.insertAdjacentHTML("beforeend", `<button type="button" class="link sr-manage">Manage saved replies</button>`);
+    pick.classList.remove("hidden");
+  };
+  const move = step => {
+    if (!items.length) return;
+    at = (at + step + items.length) % items.length;
+    pick.querySelectorAll(".sr-item").forEach((b, i) => b.classList.toggle("on", i === at));
+  };
+  ta.addEventListener("input", () => {
+    const m = ta.value.match(/(?:^|\s)\/([\w-]*)$/);
+    if (m) show(m[1].toLowerCase()); else if (!pick.classList.contains("hidden") && !pick.dataset.menu) close();
+  });
+  ta.addEventListener("keydown", e => {
+    if (pick.classList.contains("hidden")) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if ((e.key === "Enter" || e.key === "Tab") && items[at]) { e.preventDefault(); e.stopImmediatePropagation(); insert(items[at]); }
+    else if (e.key === "Escape") { e.preventDefault(); close(); }
+  });
+  pick.addEventListener("click", e => {
+    const b = e.target.closest(".sr-item"); if (b) return insert(items[+b.dataset.i]);
+    if (e.target.closest(".sr-manage")) { close(); openSavedDialog(); }
+  });
+  box.querySelector('[data-tool="saved"]').onclick = async () => {
+    if (!pick.classList.contains("hidden")) return close();
+    pick.dataset.menu = "1"; await show(""); delete pick.dataset.menu;
+  };
+  box.querySelector('[data-tool="suggest"]').onclick = async e => {
+    const b = e.currentTarget; b.disabled = true; note.textContent = "Writing a draft…";
+    try {
+      const r = await api(`/api/inbox/${encodeURIComponent(d.ref)}/suggest`, {method: "POST"});
+      if (r.text) { ta.value = r.text; ta.focus(); ta.dispatchEvent(new Event("input")); }
+      note.textContent = r.note + (r.sources?.length ? ` Source: ${r.sources[0]}` : "");
+    } catch (ex) { note.textContent = ex.message; }
+    b.disabled = false;
+  };
+}
+
+// ---- Managing saved replies (owners and admins edit; everyone can see them) ----
+async function openSavedDialog() {
+  const dlg = $("srDialog");
+  await drawSaved(true);
+  if (!dlg.open) dlg.showModal();
+}
+async function drawSaved(force) {
+  const list = await loadSaved(force);
+  $("srList").innerHTML = list.length ? list.map(r => `<li><div><b>/${esc(r.shortcut)}</b> <span class="muted">${esc(r.title)}</span><div class="small">${esc(r.body)}</div></div>
+      ${isAgent() ? "" : `<div class="row"><button type="button" class="link" data-sredit="${r.id}">Edit</button><button type="button" class="link danger-link" data-srdel="${r.id}">Delete</button></div>`}</li>`).join("")
+    : `<li class="muted small">No saved replies yet.</li>`;
+}
+$("srDialog").addEventListener("click", async e => {
+  const dlg = $("srDialog"), f = $("srForm");
+  if (e.target === dlg || e.target.closest("[data-srclose]")) return dlg.close();
+  if (e.target.closest("[data-srreset]")) return f.reset();
+  const ed = e.target.closest("[data-sredit]");
+  if (ed) {
+    const r = savedReplies.find(x => x.id === +ed.dataset.sredit);
+    f.id.value = r.id; f.shortcut.value = r.shortcut; f.title.value = r.title; f.body.value = r.body; return f.body.focus();
+  }
+  const del = e.target.closest("[data-srdel]");
+  if (del && confirm("Delete this saved reply?")) {
+    try { await api(`/api/saved-replies/${del.dataset.srdel}`, {method: "DELETE"}); await drawSaved(true); toast("Deleted"); }
+    catch (ex) { toast(ex.message); }
+  }
+});
+$("srForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, json = {shortcut: f.shortcut.value.trim(), title: f.title.value.trim(), body: f.body.value.trim()};
+  if (!json.shortcut || !json.body) return toast("Add a shortcut and the reply");
+  try {
+    await api(f.id.value ? `/api/saved-replies/${f.id.value}` : "/api/saved-replies", {method: f.id.value ? "PUT" : "POST", json});
+    f.reset(); await drawSaved(true); toast("Saved");
+  } catch (ex) { toast(ex.message); }
+};
+
+// ---- Sound when a customer is given to you or is waiting (each person can turn it off) ----
+const soundOn = () => { try { return localStorage.getItem("askowl_sound") !== "off"; } catch { return true; } };
+function drawSound() {
+  const on = soundOn();
+  $("soundBtn").textContent = on ? "🔔 Sound on" : "🔕 Sound off";
+  $("soundBtn").setAttribute("aria-pressed", String(on));
+}
+$("soundBtn").onclick = () => {
+  try { localStorage.setItem("askowl_sound", soundOn() ? "off" : "on"); } catch {}
+  drawSound(); if (soundOn()) chime();
+};
+drawSound();
+let audioCtx = null;
+function chime() {
+  if (!soundOn()) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime;
+    [[880, 0], [1320, 0.14]].forEach(([f, at]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(0.18, t + at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.35);
+      o.connect(g).connect(audioCtx.destination); o.start(t + at); o.stop(t + at + 0.4);
+    });
+  } catch {}
 }
 
 $("ibList").addEventListener("click", e => { const b = e.target.closest("[data-ref]"); if (b) ibOpen(b.dataset.ref); });
@@ -2055,6 +2208,8 @@ async function liveTick() {
 
 function alertUser(title, body, view) {
   toast(`${title}: ${body}`);
+  chime();
+  if (document.hidden) flashTitle(title);
   try {
     // With push on, this device already gets a notification from the server; don't show two.
     if (!localStorage.getItem("askowl_push") && "Notification" in window && Notification.permission === "granted" && document.hidden) {
@@ -2062,6 +2217,15 @@ function alertUser(title, body, view) {
       n.onclick = () => { window.focus(); go(view); n.close(); };
     }
   } catch {}
+}
+
+let flashTimer = null;
+function flashTitle(text) {
+  clearInterval(flashTimer);
+  const base = document.title; let on = false;
+  flashTimer = setInterval(() => { document.title = (on = !on) ? `🔔 ${text}` : base; }, 1200);
+  const stop = () => { if (!document.hidden) { clearInterval(flashTimer); document.title = base; document.removeEventListener("visibilitychange", stop); } };
+  document.addEventListener("visibilitychange", stop);
 }
 
 // ---------------- Phone app: install, push notifications ----------------

@@ -362,3 +362,34 @@ def called_back(db: Session, org: Organization, actor: User, ref: str, outcome: 
     rows, _chat = _load(db, org, ref)
     claim(db, actor, rows)
     done(db, org, actor, ref, ("Called back. " + outcome.strip()).strip())
+
+
+def suggest(db: Session, org: Organization, ref: str) -> dict:
+    """A draft answer for the team, written from the business's own documents. Nothing is sent."""
+    from app.services import llm, rag
+
+    rows, chat = _load(db, org, ref)
+    question, history, lang = "", None, "en"
+    if chat:
+        from app.db.models import ChatMessage
+
+        last = db.scalars(
+            select(ChatMessage)
+            .where(ChatMessage.chat_id == chat.id, ChatMessage.sender == "visitor")
+            .order_by(ChatMessage.id.desc())
+            .limit(1)
+        ).first()
+        question, history, lang = (last.text if last else ""), chats.history(db, chat), chat.lang or "en"
+    if not question and rows:
+        question, lang = rows[-1].question, rows[-1].lang or "en"
+    if not question.strip():
+        raise InboxError("There's no customer question to answer yet.")
+    with llm.for_business(org, db):
+        a = rag.answer(db, org, question, lang, channel="chat", history=history)
+    if a.handoff:
+        return {"text": "", "note": "Your documents don't answer this one, so write your own reply.", "sources": []}
+    return {
+        "text": a.answer,
+        "note": "Drafted from your documents. Check it, then send.",
+        "sources": [s.get("source", "") for s in (a.sources or [])][:3],
+    }

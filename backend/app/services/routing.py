@@ -11,7 +11,7 @@ the longest-waiting customer is given to them, and they get a notification.
 """
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -237,12 +237,23 @@ def team(db: Session, org: Organization) -> list[dict]:
         if item["late"] and item["handler"]:
             late_now[item["handler"]["id"]] = late_now.get(item["handler"]["id"], 0) + 1
     first_reply = response_stats(db, org, start)
+    rated: dict[int, list[int]] = {}
+    for uid, value in db.execute(
+        select(Chat.rated_agent_id, Chat.rating).where(
+            Chat.org_id == org.id, Chat.rating.isnot(None), Chat.rated_at >= _now() - timedelta(days=30)
+        )
+    ):
+        rated.setdefault(uid, []).append(value)
     return [
         {
             "id": u.id,
             "name": u.name or u.email,
             "late_now": late_now.get(u.id, 0),
             "first_reply_seconds": first_reply.get(u.id),  # average today, None if nothing yet
+            "ratings": len(rated.get(u.id, [])),  # customer ratings in the last 30 days
+            "happy_percent": round(100 * sum(1 for v in rated[u.id] if v > 0) / len(rated[u.id]))
+            if rated.get(u.id)
+            else None,
             "role": u.role,
             "status": u.agent_status,
             "online": online(u),

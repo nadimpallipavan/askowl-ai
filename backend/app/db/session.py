@@ -130,6 +130,13 @@ _ADDED_COLUMNS = [
     ("tickets", "first_reply_at", "TIMESTAMP"),  # v0.49
     ("tickets", "late_at", "TIMESTAMP"),  # v0.49
     ("chats", "late_msg_id", "INTEGER"),  # v0.49
+    ("chats", "agent_typing_at", "TIMESTAMP"),  # v0.50
+    ("chats", "visitor_typing_at", "TIMESTAMP"),  # v0.50
+    ("chats", "rating", "INTEGER"),  # v0.50
+    ("chats", "rating_comment", "VARCHAR(500) NOT NULL DEFAULT ''"),  # v0.50
+    ("chats", "rated_at", "TIMESTAMP"),  # v0.50
+    ("chats", "rated_agent_id", "INTEGER"),  # v0.50
+    ("chats", "last_agent_id", "INTEGER"),  # v0.50
 ]
 
 

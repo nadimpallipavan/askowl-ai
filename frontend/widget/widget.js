@@ -28,6 +28,8 @@
       needContact: "Please enter an email or phone number.", needName: "Please enter your name.", answer: "Please answer: ",
       failed: "Sorry, that didn't work.", offline: "Sorry, I can't connect right now.", offlineAsk: "Sorry, I can't connect right now. Please try again.",
       wrong: "Sorry, something went wrong.", thanks: "Thanks{name}! We'll contact you at {contact}. Reference #{id}",
+      typing: "{name} is typing…", rateQ: "How was your chat with {name}?", good: "Good", bad: "Bad",
+      rateMore: "Anything to add? (optional)", rateSend: "Send", rateThanks: "Thanks for your feedback!",
       followUp: "A team member will follow up. Reference #{id}", canJoin: "If someone from the team is available, they can join this chat.",
       back: "Back", loading: "Loading…", noBooking: "Online booking isn't available right now.", what: "What would you like to book?",
       finding: "Finding free times…", free: "{n} free", later: "Later dates", pickDay: "{service}: pick a day", noTimes: ". No free times this week.",
@@ -44,6 +46,8 @@
       needContact: "Escriba un correo o un número de teléfono.", needName: "Escriba su nombre.", answer: "Por favor responda: ",
       failed: "Lo sentimos, no funcionó.", offline: "Lo sentimos, no me puedo conectar ahora.", offlineAsk: "Lo sentimos, no me puedo conectar ahora. Inténtelo de nuevo.",
       wrong: "Lo sentimos, algo salió mal.", thanks: "¡Gracias{name}! Le contactaremos en {contact}. Referencia #{id}",
+      typing: "{name} está escribiendo…", rateQ: "¿Qué tal su chat con {name}?", good: "Bien", bad: "Mal",
+      rateMore: "¿Algo más? (opcional)", rateSend: "Enviar", rateThanks: "¡Gracias por su opinión!",
       followUp: "Alguien del equipo le dará seguimiento. Referencia #{id}", canJoin: "Si alguien del equipo está disponible, puede unirse a este chat.",
       back: "Atrás", loading: "Cargando…", noBooking: "Las citas en línea no están disponibles ahora.", what: "¿Qué le gustaría reservar?",
       finding: "Buscando horarios libres…", free: "{n} libres", later: "Más fechas", pickDay: "{service}: elija un día", noTimes: ". No hay horarios libres esta semana.",
@@ -100,6 +104,13 @@
     '.unread.on{display:block}' +
     '.status{font-size:12px;font-weight:400;opacity:.9;display:block}' +
     '.bookbtn{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto;margin-right:8px}' +
+    '.typing{font-size:12px;color:#6b6b76;align-self:flex-start;font-style:italic}' +
+    '.rate{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:#1b1b1f}' +
+    '.rate p{margin:0}.rate .row{display:flex;gap:8px}' +
+    '.rate .r{flex:1;border:1px solid #d9d9e0;background:#fff;border-radius:8px;padding:8px;font-size:14px;cursor:pointer;color:#1b1b1f}' +
+    '.rate .r.on{border-color:currentColor;font-weight:600}' +
+    '.rate textarea{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;resize:vertical;min-height:48px}' +
+    '.rate .go{border:0;border-radius:8px;padding:9px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}' +
     '.langbtn{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;cursor:pointer;margin-right:6px}' +
     '.bookbtn+.langbtn{margin-left:0}.head>span+.langbtn{margin-left:auto}' +
     '</style>' +
@@ -163,6 +174,52 @@
     if (m.sender === "agent" && !panel.classList.contains("open")) $(".unread").classList.add("on");
   }
 
+  // "Sam is typing…" while the person in the chat writes.
+  var typingEl = null;
+  function showTyping(name) {
+    if (!name) { if (typingEl) { typingEl.remove(); typingEl = null; } return; }
+    if (!typingEl) { typingEl = document.createElement("div"); typingEl.className = "typing"; }
+    typingEl.textContent = T("typing", { name: name });
+    msgs.appendChild(typingEl);  // always last
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+
+  // Tell the person in the chat that the customer is typing (at most every 3 seconds).
+  var lastTypingPing = 0;
+  input.addEventListener("input", function () {
+    if (!chat || chatStatus !== "human" || Date.now() - lastTypingPing < 3000) return;
+    lastTypingPing = Date.now();
+    fetch(base() + "/chats/" + chat.id + "/typing", { method: "POST", headers: { "X-Chat-Key": chat.key } }).catch(function () {});
+  });
+
+  // After a person from the team helped: "How was your chat with Sam?" Good / Bad, with an optional comment.
+  var rated = {};
+  function askRating(id, key, name) {
+    if (rated[id]) return;
+    rated[id] = 1;
+    var card = el("div", "rate"), pick = 0;
+    card.appendChild(el("p", null, T("rateQ", { name: name })));
+    var row = el("div", "row"), good = el("button", "r", "👍 " + T("good")), bad = el("button", "r", "👎 " + T("bad"));
+    good.type = bad.type = "button";
+    var more = document.createElement("textarea"); more.maxLength = 500; more.placeholder = T("rateMore"); more.hidden = true;
+    var go = el("button", "go", T("rateSend")); go.type = "button"; go.style.background = color; go.hidden = true;
+    function choose(v) {
+      pick = v; good.classList.toggle("on", v > 0); bad.classList.toggle("on", v < 0);
+      more.hidden = go.hidden = false; more.focus();
+    }
+    good.onclick = function () { choose(1); }; bad.onclick = function () { choose(-1); };
+    go.onclick = function () {
+      go.disabled = true;
+      fetch(base() + "/chats/" + id + "/rate", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Chat-Key": key },
+        body: JSON.stringify({ rating: pick, comment: more.value.trim() }),
+      }).catch(function () {}).then(function () { card.replaceWith(el("div", "note", T("rateThanks"))); });
+    };
+    row.appendChild(good); row.appendChild(bad);
+    card.appendChild(row); card.appendChild(more); card.appendChild(go);
+    msgs.appendChild(card); msgs.scrollTop = msgs.scrollHeight;
+  }
+
   function poll(history) {
     if (!chat) return;
     fetch(base() + "/chats/" + chat.id + "?after=" + (history ? 0 : chat.last) + (history ? "&history=1" : ""), { headers: { "X-Chat-Key": chat.key } })
@@ -170,8 +227,10 @@
       .then(function (s) {
         if (!s) return;
         s.messages.forEach(render);
+        showTyping(s.agent_typing ? s.agent : "");
+        if (s.status === "closed" && s.can_rate) askRating(chat.id, chat.key, agentName || T("theTeam"));
         setStatus(s.status, s.agent);
-        if (s.status === "closed") { chat = null; saveChat(); setStatus("ai"); }
+        if (s.status === "closed") { chat = null; saveChat(); setStatus("ai"); showTyping(""); }
       })
       .catch(function () {})
       .then(schedule);

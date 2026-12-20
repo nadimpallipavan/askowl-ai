@@ -127,13 +127,48 @@ def messages(db: Session, chat: Chat, after: int = 0, for_visitor: bool = False)
     return out
 
 
+TYPING_SECONDS = 6  # "is typing…" shows for this long after the last keystroke ping
+
+
+def _recent(d: datetime | None, seconds: int = TYPING_SECONDS) -> bool:
+    return bool(d and (_now() - _aware(d)).total_seconds() < seconds)
+
+
 def visitor_state(db: Session, chat: Chat, after: int, with_own: bool = False) -> dict:
     agent = _names(db, {chat.agent_id}).get(chat.agent_id, "") if chat.agent_id else ""
     return {
         "status": chat.status,
         "agent": agent if chat.status == "human" else "",
+        "agent_typing": chat.status == "human" and _recent(chat.agent_typing_at),
+        # After a person from the team helped, the customer can rate the chat once.
+        "can_rate": chat.status == "closed" and bool(chat.last_agent_id) and chat.rating is None,
         "messages": messages(db, chat, after, for_visitor=not with_own),
     }
+
+
+def visitor_typing(db: Session, chat: Chat) -> None:
+    if chat.status == "human" and not _recent(chat.visitor_typing_at, 2):
+        chat.visitor_typing_at = _now()
+        db.commit()
+
+
+def agent_typing(db: Session, chat: Chat, user: User) -> None:
+    if chat.status != "human" or chat.agent_id != user.id:
+        raise ChatError("Join the chat first.")
+    if not _recent(chat.agent_typing_at, 2):
+        chat.agent_typing_at = _now()
+        db.commit()
+
+
+def rate(db: Session, chat: Chat, rating: int, comment: str = "") -> None:
+    """The customer's thumbs up or down after a chat with a person. Once per chat."""
+    if chat.status != "closed" or not chat.last_agent_id:
+        raise ChatError("You can rate the chat once it has ended.")
+    if chat.rating is not None:
+        raise ChatError("Thanks, you already rated this chat.")
+    chat.rating, chat.rating_comment = (1 if rating > 0 else -1), " ".join((comment or "").split())[:500]
+    chat.rated_at, chat.rated_agent_id = _now(), chat.last_agent_id
+    db.commit()
 
 
 # ---------------- Team side ----------------
@@ -160,7 +195,7 @@ def join(db: Session, chat: Chat, user: User) -> Chat:
         raise ChatError(f"{other} is already in this chat.")
     if chat.status == "human" and chat.agent_id == user.id:
         return chat
-    chat.status, chat.agent_id = "human", user.id
+    chat.status, chat.agent_id, chat.last_agent_id = "human", user.id, user.id
     _system(db, chat, f"{_who(user)} from the team joined the chat.")
     _claim_tickets(db, chat, user)
     return chat
@@ -230,6 +265,11 @@ def end(db: Session, chat: Chat, user: User) -> Chat:
     db.flush()
     for t in _open_tickets(db, chat):  # ending the chat finishes the questions it handed to the team
         tickets.set_status(db, user, t, "closed", "Chat ended.")
+    db.commit()
+    if chat.last_agent_id:  # a person helped: email the customer the conversation, if we have their address
+        from app.services import notifications
+
+        notifications.dispatch_transcript(chat.id)
     return chat
 
 
@@ -261,6 +301,8 @@ def to_dict(db: Session, chat: Chat, names: dict[int, str] | None = None) -> dic
         "last_message": {"sender": last.sender, "text": last.text[:160]} if last else None,
         "created_at": chat.created_at.isoformat(),
         "last_message_at": chat.last_message_at.isoformat(),
+        "visitor_typing": chat.status == "human" and _recent(chat.visitor_typing_at),
+        "rating": {"value": chat.rating, "comment": chat.rating_comment} if chat.rating is not None else None,
     }
 
 

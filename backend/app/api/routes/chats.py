@@ -56,6 +56,16 @@ def reply(chat_id: int, body: ChatReplyIn, cur: Current = Depends(current), db: 
         raise HTTPException(400, str(e)) from e
 
 
+@router.post("/{chat_id}/typing", status_code=204)
+def typing(chat_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """The person in the chat is typing: the customer sees "Sam is typing…"."""
+    chat = _chat(db, cur, chat_id)
+    try:
+        chats.agent_typing(db, chat, cur.user)
+    except chats.ChatError as e:
+        raise HTTPException(400, str(e)) from e
+
+
 @router.post("/{chat_id}/release")
 def release(chat_id: int, cur: Current = Depends(current), db: Session = Depends(get_db)):
     return _act(chats.release, db, cur, chat_id)

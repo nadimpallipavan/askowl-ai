@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.49.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.50.0">
 </head>
 <body>
 
@@ -305,7 +305,8 @@
       <header class="page-head"><div><h1>Inbox</h1><p class="lede">Customers who need a person. AskOwl gives each one to someone free, and shows the next step: join the chat, reply by email or call back.</p></div>
         <div class="my-status" id="myStatus" role="group" aria-label="Your status">
           <span class="small muted" id="myStatusHint"></span>
-          <div class="seg"><button data-st="available">Available</button><button data-st="away">Away</button></div>
+          <div class="row"><button class="ghost sound-btn" id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+            <div class="seg"><button data-st="available">Available</button><button data-st="away">Away</button></div></div>
         </div></header>
       <section class="card team-now admin-only" id="teamNow" aria-label="Your team right now">
         <div class="team-head"><h2>Your team right now</h2>
@@ -333,6 +334,17 @@
           <div class="hidden" id="ibOpen"></div>
         </div>
       </div>
+      <dialog id="srDialog" class="sr-dialog" aria-labelledby="srTitle">
+        <div class="sr-head"><h2 id="srTitle">Saved replies</h2><button class="x" type="button" data-srclose aria-label="Close">×</button></div>
+        <p class="small muted">Type <b>/</b> and the shortcut in any reply box to insert one. <b>{name}</b> becomes the customer's first name.</p>
+        <ul class="sr-list" id="srList"></ul>
+        <form id="srForm" class="sr-form admin-only" novalidate>
+          <input type="hidden" name="id">
+          <div class="sr-row"><label>Shortcut<input name="shortcut" maxlength="30" placeholder="hours"></label><label>Title<input name="title" maxlength="80" placeholder="Opening hours"></label></div>
+          <label>Reply<textarea name="body" rows="3" maxlength="2000" placeholder="Hi {name}, we're open 9 to 5, Monday to Saturday."></textarea></label>
+          <div class="row"><button class="primary">Save reply</button><button class="ghost" type="button" data-srreset>Clear</button></div>
+        </form>
+      </dialog>
     </div>
 
     <!-- Calls -->
@@ -883,7 +895,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.49.0"></script>
+<script src="/assets/js/app.js?v=0.50.0"></script>
 <script src="/assets/js/testcall.js?v=0.41.0"></script>
 </body>
 </html>
