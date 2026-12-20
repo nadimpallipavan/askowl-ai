@@ -1606,6 +1606,8 @@ function bubble(m) {
   return `<div class="bubble ${m.sender}"><span class="by">${by}</span>${esc(m.text)}</div>`;
 }
 
+const LATE_LABEL = {no_reply: "No reply yet", customer_waiting: "Customer waiting", nobody_free: "Nobody free"};
+const secs = s => s == null ? "" : s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 const TEAM_STATE = {available: ["ok", "Available"], busy: ["warn", "Busy"], away: ["gray", "Away"], offline: ["off", "Offline"]};
 let myStatus = "available";
 
@@ -1622,12 +1624,18 @@ async function loadTeam() {
   if (me) drawMyStatus(me.status, me.handling, t.capacity);
   if (isAgent()) return;
   $("capacity").value = String(t.capacity);
+  const f = $("teamRules");
+  if (document.activeElement?.closest("#teamRules") == null) {
+    f.live_minutes.value = String(t.rules.live_minutes); f.later_minutes.value = String(t.rules.later_minutes); f.action.value = t.rules.action;
+  }
   $("teamPeople").innerHTML = t.people.map(p => {
     const [cls, label] = TEAM_STATE[p.state] || ["gray", p.state];
     return `<div class="person ${p.state}"><span class="avatar">${esc(initials(p.name))}</span>
       <div><b>${esc(p.name)}${p.id === session.get().user.id ? " (you)" : ""}</b>
         <div class="small muted">${p.state === "offline" ? (p.last_seen_at ? "Last seen " + when(p.last_seen_at) : "Hasn't opened the dashboard yet")
-          : `Handling ${p.handling} of ${p.capacity}`} · ${p.replies_today} ${p.replies_today === 1 ? "reply" : "replies"} today</div></div>
+          : `Handling ${p.handling} of ${p.capacity}`}</div>
+        <div class="small muted">${p.replies_today} ${p.replies_today === 1 ? "reply" : "replies"} today${p.first_reply_seconds != null ? ` · answers in ${secs(p.first_reply_seconds)} on average` : ""}</div>
+        ${p.late_now ? `<div class="late-note">${p.late_now} customer${p.late_now > 1 ? "s" : ""} waiting too long</div>` : ""}</div>
       <span class="state ${cls}">${label}</span></div>`;
   }).join("");
 }
@@ -1640,6 +1648,13 @@ $("myStatus").addEventListener("click", async e => {
     await loaders.inbox();
   } catch (ex) { toast(ex.message); }
 });
+$("teamRules").onchange = async () => {
+  const f = $("teamRules");
+  try {
+    await api("/api/inbox/rules", {method: "PUT", json: {live_minutes: Number(f.live_minutes.value), later_minutes: Number(f.later_minutes.value), action: f.action.value}});
+    toast("Saved"); loaders.inbox();
+  } catch (ex) { toast(ex.message); }
+};
 $("capacity").onchange = async e => {
   try { await api("/api/inbox/capacity", {method: "PUT", json: {capacity: Number(e.target.value)}}); toast("Saved"); loadTeam(); }
   catch (ex) { toast(ex.message); }
@@ -1659,7 +1674,7 @@ loaders.inbox = async () => {
       <div class="top"><b>${c.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(c.name)}${langTag(c)}</b>
         <span class="small muted">${c.status === "done" ? when(c.last_at) : waited(c.since)}</span></div>
       <div class="q">${esc(c.question || "Chatting with AskOwl")}${c.questions > 1 ? ` <span class="muted">+${c.questions - 1} more</span>` : ""}</div>
-      <div class="foot"><span class="step ${cls}">${label}</span><span class="small muted">${esc(channelName(c.channel))} · ${who}</span></div>
+      <div class="foot">${c.late ? `<span class="step step-late">${LATE_LABEL[c.late.kind]} · ${c.late.minutes} min</span>` : ""}<span class="step ${cls}">${label}</span><span class="small muted">${esc(channelName(c.channel))} · ${who}</span></div>
     </button>`;
   }).join("") : `<div class="empty muted">${empty}</div>`;
   if (ibRef && !items.some(c => c.ref === ibRef) && ibView !== "done" && ibView !== "live") { /* keep it open: it may have just been done */ }
@@ -1681,7 +1696,7 @@ async function ibRefresh(force = false) {
   try {
     const d = await api(`/api/inbox/${encodeURIComponent(ibRef)}`);
     ibData = d;
-    const sig = JSON.stringify([d.status, d.handler?.id, d.online, d.chat_status, d.next, d.tickets.length,
+    const sig = JSON.stringify([d.status, d.handler?.id, d.online, d.chat_status, d.next, d.tickets.length, d.late?.kind,
       d.tickets.map(t => t.events.length).join(",")]);
     if (force || (sig !== ibSig && !ibTyping())) { ibRender(d); ibSig = sig; }
     else if (d.chat && d.chat.messages.length !== ibMsgCount) ibTranscript(d);
@@ -1758,7 +1773,11 @@ function ibRender(d) {
   const events = d.tickets.flatMap(t => t.events).sort((a, b) => new Date(a.at) - new Date(b.at));
   const history = events.length ? `<ul class="events">${events.map(e =>
     `<li><span class="small muted">${when(e.at)}</span> · ${(EVENT_TEXT[e.kind] || (() => esc(e.kind)))(e)}${e.body && e.kind !== "assigned" ? `<div class="reply">${esc(e.body)}</div>` : ""}</li>`).join("")}</ul>` : "";
-  $("ibOpen").innerHTML = head + ibNext(d) + `
+  const lateBox = d.late ? `<div class="ib-late"><b>${LATE_LABEL[d.late.kind]} for ${d.late.minutes} minutes.</b> ${d.late.kind === "nobody_free"
+      ? "Nobody on the team was free. Take it yourself or set someone to Available."
+      : d.late.kind === "customer_waiting" ? `The customer's last message has no answer from ${esc(d.handler?.name || "the team")}.`
+      : `${esc(d.handler?.name || "The person handling it")} hasn't joined, written or called yet.`}</div>` : "";
+  $("ibOpen").innerHTML = head + lateBox + ibNext(d) + `
     <section class="ib-section"><h3>Conversation</h3>${convo}</section>
     ${answers.length ? `<section class="ib-section"><h3>Their answers</h3><dl class="answers">${answers.map(x => `<dt>${esc(x.q)}</dt><dd>${esc(x.a)}</dd>`).join("")}</dl></section>` : ""}
     ${d.tickets.length ? `<section class="ib-section"><h3>Notes and history <span class="small muted">(only your team sees these)</span></h3>${history}
@@ -2003,7 +2022,10 @@ async function liveTick() {
         alertUser("A customer is yours", "AskOwl gave you a customer who needs a person. Open the Inbox.", "inbox");
         changed.add("ticket");
       }
-      if (p.inbox_open !== livePrev.inbox_open || p.inbox_mine !== livePrev.inbox_mine) changed.add("ticket");
+      if (p.inbox_open !== livePrev.inbox_open || p.inbox_mine !== livePrev.inbox_mine || p.inbox_late !== livePrev.inbox_late) changed.add("ticket");
+      if (!isAgent() && p.inbox_late > (livePrev.inbox_late || 0)) {
+        alertUser("A customer is waiting too long", "Someone hasn't replied in time. Open the Inbox to see who.", "inbox");
+      }
       const h = p.latest_handoff, b = p.latest_booking;
       if (h && h.id > (livePrev.latest_handoff?.id || 0) && h.id > livePrev.last_ticket && !h.assigned) {
         alertUser("A customer is waiting for a person", `Nobody was free, so they're waiting: “${h.question}”`, "inbox");

@@ -5,7 +5,16 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Current, admin, current
 from app.db.session import get_db
-from app.schemas import AgentStatusIn, CapacityIn, InboxAssignIn, InboxCalledIn, InboxDoneIn, NoteIn, ReplyIn
+from app.schemas import (
+    AgentStatusIn,
+    CapacityIn,
+    InboxAssignIn,
+    InboxCalledIn,
+    InboxDoneIn,
+    NoteIn,
+    ReplyIn,
+    ReplyRulesIn,
+)
 from app.services import inbox, routing, tickets
 
 router = APIRouter(prefix="/api/inbox", tags=["inbox"])
@@ -28,7 +37,25 @@ def inbox_counts(cur: Current = Depends(current), db: Session = Depends(get_db))
 @router.get("/team")
 def team(cur: Current = Depends(current), db: Session = Depends(get_db)):
     """Who is available, busy, away or offline, how many customers each has, and replies today."""
-    return {"capacity": max(1, cur.org.agent_capacity or 3), "people": routing.team(db, cur.org)}
+    o = cur.org
+    return {
+        "capacity": max(1, o.agent_capacity or 3),
+        "rules": {
+            "live_minutes": o.reply_minutes_live,
+            "later_minutes": o.reply_minutes_later,
+            "action": o.late_action,
+        },
+        "people": routing.team(db, o),
+    }
+
+
+@router.put("/rules")
+def reply_rules(body: ReplyRulesIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """How fast the team must reply, and what AskOwl does when nobody does."""
+    o = cur.org
+    o.reply_minutes_live, o.reply_minutes_later, o.late_action = body.live_minutes, body.later_minutes, body.action
+    db.commit()
+    return {"live_minutes": o.reply_minutes_live, "later_minutes": o.reply_minutes_later, "action": o.late_action}
 
 
 @router.post("/status")

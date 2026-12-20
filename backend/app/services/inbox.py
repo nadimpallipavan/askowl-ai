@@ -51,7 +51,44 @@ def _phone(s: str) -> str:
     return digits if len(digits.replace("+", "")) >= 7 else ""
 
 
-def _item(ref: str, rows: list[Ticket], chat: Chat | None, names: dict[int, str]) -> dict:
+def lateness(org: Organization | None, rows: list[Ticket], chat: Chat | None, last, online: bool, is_open: bool):
+    """Is the team late with this customer? Returns {"kind", "minutes", "since"} or None.
+      customer_waiting  someone is in the chat but the customer's last message has no answer
+      no_reply          it was given to someone who hasn't joined, written, emailed or called
+      nobody_free       nobody could take it and the customer is still waiting
+    The deadline is shorter while the customer is on the website than after they left."""
+    if not org or not is_open:
+        return None
+    limit = (org.reply_minutes_live if online else org.reply_minutes_later) or 5
+    now = _now()
+
+    def mins(d) -> float:
+        return (now - _aware(d)).total_seconds() / 60
+
+    open_rows = [t for t in rows if t.status == "handoff"]
+    if chat and chat.status == "human":
+        if last is not None and last.sender == "visitor" and mins(last.created_at) > limit:
+            return {"kind": "customer_waiting", "minutes": int(mins(last.created_at)), "since": _aware(last.created_at)}
+        return None
+    if not open_rows:
+        return None
+    assigned = [t for t in open_rows if t.assigned_to_id]
+    if assigned:
+        if any(t.first_reply_at for t in assigned):
+            return None
+        start = min(_aware(t.assigned_at or t.created_at) for t in assigned)
+        if mins(start) > limit:
+            return {"kind": "no_reply", "minutes": int(mins(start)), "since": start}
+        return None
+    start = min(_aware(t.created_at) for t in open_rows)
+    if mins(start) > limit:
+        return {"kind": "nobody_free", "minutes": int(mins(start)), "since": start}
+    return None
+
+
+def _item(
+    ref: str, rows: list[Ticket], chat: Chat | None, names: dict[int, str], org: Organization | None = None, last=None
+) -> dict:
     rows = sorted(rows, key=lambda t: t.id)
     open_rows = [t for t in rows if t.status == "handoff"]
     latest = rows[-1] if rows else None
@@ -92,8 +129,10 @@ def _item(ref: str, rows: list[Ticket], chat: Chat | None, names: dict[int, str]
             if channel == "voice" and caller
             else (email or (f"Website visitor #{chat.id}" if chat else f"Customer #{latest.id}"))
         )
+    late = lateness(org, rows, chat, last, online, is_open)
     return {
         "ref": ref,
+        "late": {"kind": late["kind"], "minutes": late["minutes"]} if late else None,
         "chat_id": chat.id if chat else None,
         "ticket_id": latest.id if latest else None,
         "ticket_ids": [t.id for t in open_rows],
@@ -142,7 +181,8 @@ def _group(db: Session, org: Organization, rows: list[Ticket], extra_chats: list
     out = []
     for ref, items in groups.items():
         chat = chat_map.get(int(ref.split(":")[1])) if ref.startswith("chat:") else None
-        out.append(_item(ref, items, chat, names))
+        last = chats.last_message(db, chat) if chat and chat.status == "human" else None
+        out.append(_item(ref, items, chat, names, org, last))
     return out
 
 
@@ -165,7 +205,7 @@ def _active_chats(db: Session, org: Organization, online_only: bool = False) -> 
     return db.scalars(q.limit(200)).all()
 
 
-def list_for(db: Session, org: Organization, user: User, view: str = "needs") -> list[dict]:
+def list_for(db: Session, org: Organization, user: User | None, view: str = "needs") -> list[dict]:
     if view not in VIEWS:
         view = "needs"
     if view == "done":
@@ -197,15 +237,19 @@ def list_for(db: Session, org: Organization, user: User, view: str = "needs") ->
 
     items = [i for i in _group(db, org, _open_rows(db, org), _active_chats(db, org)) if i["status"] == "open"]
     if view == "mine":
-        items = [i for i in items if i["handler"] and i["handler"]["id"] == user.id]
-    # Customers on the website right now first (they're waiting live), then whoever has waited longest.
-    return sorted(items, key=lambda i: (not i["online"], i["since"]))
+        items = [i for i in items if user and i["handler"] and i["handler"]["id"] == user.id]
+    # Late ones first, then customers on the website right now, then whoever has waited longest.
+    return sorted(items, key=lambda i: (not i["late"], not i["online"], i["since"]))
 
 
 def counts(db: Session, org: Organization, user: User) -> dict:
-    """Small numbers for the menu badge: open conversations and how many are mine."""
+    """Small numbers for the menu badge: open conversations, mine, and how many are late."""
     items = list_for(db, org, user, "needs")
-    return {"open": len(items), "mine": sum(1 for i in items if i["handler"] and i["handler"]["id"] == user.id)}
+    return {
+        "open": len(items),
+        "mine": sum(1 for i in items if i["handler"] and i["handler"]["id"] == user.id),
+        "late": sum(1 for i in items if i["late"]),
+    }
 
 
 # ---------------- One conversation ----------------
@@ -234,7 +278,8 @@ def detail(db: Session, org: Organization, ref: str) -> dict:
 
     rows, chat = _load(db, org, ref)
     names = _names(db, {t.assigned_to_id for t in rows} | ({chat.agent_id} if chat else set()))
-    item = _item(ref, rows, chat, names)
+    last = chats.last_message(db, chat) if chat and chat.status == "human" else None
+    item = _item(ref, rows, chat, names, org, last)
     return item | {
         "tickets": [tickets.detail(db, t) for t in rows],
         "chat": chats.to_dict(db, chat) | {"messages": chats.messages(db, chat)} if chat else None,

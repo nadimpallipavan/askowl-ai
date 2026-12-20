@@ -230,10 +230,19 @@ def team(db: Session, org: Organization) -> list[dict]:
             )
         ):
             replies[uid] = replies.get(uid, 0) + 1
+    from app.services import inbox
+
+    late_now: dict[int, int] = {}
+    for item in inbox.list_for(db, org, None, "needs"):
+        if item["late"] and item["handler"]:
+            late_now[item["handler"]["id"]] = late_now.get(item["handler"]["id"], 0) + 1
+    first_reply = response_stats(db, org, start)
     return [
         {
             "id": u.id,
             "name": u.name or u.email,
+            "late_now": late_now.get(u.id, 0),
+            "first_reply_seconds": first_reply.get(u.id),  # average today, None if nothing yet
             "role": u.role,
             "status": u.agent_status,
             "online": online(u),
@@ -245,3 +254,161 @@ def team(db: Session, org: Organization) -> list[dict]:
         }
         for u in people
     ]
+
+
+# ---------------- Late replies: the owner always finds out, and the customer gets someone else ----------------
+LATE_TEXT = {
+    "no_reply": "{who} didn't reply to a customer within {limit} minutes",
+    "customer_waiting": "A customer has waited {minutes} minutes for {who}'s answer in the chat",
+    "nobody_free": "A customer has waited {minutes} minutes and nobody on the team was free",
+}
+owner_alerts_per_org = None  # created on first use (needs the rate limiter)
+
+
+def _bosses(db: Session, org: Organization) -> list[User]:
+    return db.scalars(select(User).where(User.org_id == org.id, User.role.in_(("owner", "admin")))).all()
+
+
+def _claim_tickets_late(db: Session, rows: list[Ticket]) -> bool:
+    """Mark these tickets as handled-for-lateness, once, even with two server workers running this."""
+    from sqlalchemy import update
+
+    ids = [t.id for t in rows if t.late_at is None]
+    if not ids:
+        return False
+    got = db.execute(update(Ticket).where(Ticket.id.in_(ids), Ticket.late_at.is_(None)).values(late_at=_now()))
+    db.commit()
+    return got.rowcount == len(ids)
+
+
+def _claim_chat_late(db: Session, chat: Chat, msg_id: int) -> bool:
+    from sqlalchemy import or_, update
+
+    got = db.execute(
+        update(Chat)
+        .where(Chat.id == chat.id, or_(Chat.late_msg_id.is_(None), Chat.late_msg_id != msg_id))
+        .values(late_msg_id=msg_id)
+    )
+    db.commit()
+    return got.rowcount == 1
+
+
+def _alert_bosses(db: Session, org: Organization, title: str, body: str, also: list[int] | None = None) -> None:
+    """Phone notification and email to the owner and admins (and anyone in also)."""
+    from app.core.ratelimit import Limiter
+    from app.services import notifications, push
+
+    global owner_alerts_per_org
+    if owner_alerts_per_org is None:
+        owner_alerts_per_org = Limiter(30, 60 * 60)
+    bosses = _bosses(db, org)
+    ids = sorted({u.id for u in bosses} | set(also or []))
+    push.notify(db, org.id, ids, title, body, "inbox", f"late-{org.id}")
+    if owner_alerts_per_org.allow(str(org.id)):
+        notifications.dispatch_owner_alert(org.id, [u.id for u in bosses if u.notify_handoffs], title, body)
+
+
+def _move(db: Session, org: Organization, rows: list[Ticket], chat: Chat | None, late_person: User) -> User | None:
+    """Give the customer to someone else who is free, and set the person who missed it to Away."""
+    from app.services import chats as chat_service
+    from app.services import tickets as ticket_service
+
+    load = loads(db, org)
+    load[late_person.id] = 10**6  # never pick them again for this one
+    other = _pick(db, org, load)
+    late_person.agent_status = "away"  # they're clearly not at the desk; they switch back when ready
+    db.commit()
+    if not other:
+        return None
+    for t in rows:
+        if t.status == "handoff":
+            ticket_service.assign(db, None, t, other.id)
+            ticket_service._event(
+                db, t, "note", f"Moved from {late_person.name or late_person.email}: no reply in time.", None
+            )
+    other.last_assigned_at = _now()
+    db.commit()
+    if chat and chat.status != "closed":
+        chat_service.add(db, chat, "system", customer_note(org, other, chat.lang or "en"))
+    notify_assigned(db, org, rows[-1], other, waited=True)
+    return other
+
+
+def check_late(db: Session) -> int:
+    """Every minute: find customers the team is late with, and act once per late moment. Returns actions taken."""
+    from app.services import inbox, push
+
+    org_ids = set(
+        db.scalars(select(Ticket.org_id).where(Ticket.status == "handoff", Ticket.channel.in_(ROUTED_CHANNELS))).all()
+    ) | set(db.scalars(select(Chat.org_id).where(Chat.status == "human")).all())
+    actions = 0
+    for org_id in sorted(org_ids):
+        org = db.get(Organization, org_id)
+        if not org:
+            continue
+        for item in inbox.list_for(db, org, None, "needs"):
+            late = item["late"]
+            if not late:
+                continue
+            rows, chat = inbox._load(db, org, item["ref"])
+            open_rows = [t for t in rows if t.status == "handoff"]
+            handler = db.get(User, item["handler"]["id"]) if item["handler"] else None
+            who = (handler.name or handler.email) if handler else "your team"
+            limit = org.reply_minutes_live if item["online"] else org.reply_minutes_later
+            text = LATE_TEXT[late["kind"]].format(who=who, limit=limit, minutes=late["minutes"])
+            body = f"{item['name']}: “{(item['question'] or '')[:140]}”"
+
+            if late["kind"] == "customer_waiting":
+                last = chat_service_last(db, chat)
+                if not last or not _claim_chat_late(db, chat, last.id):
+                    continue
+                if handler:  # remind the person in the chat first
+                    push.notify(db, org.id, [handler.id], "Your customer is waiting", body, "inbox", f"chat-{chat.id}")
+                _alert_bosses(db, org, text, body)
+                actions += 1
+                continue
+
+            if not _claim_tickets_late(db, open_rows):
+                continue
+            if late["kind"] == "no_reply" and handler and org.late_action == "move":
+                other = _move(db, org, open_rows, chat, handler)
+                push.notify(
+                    db,
+                    org.id,
+                    [handler.id],
+                    "You missed a customer",
+                    "They went to someone else and you're set to Away. Switch back to Available when you're ready.",
+                    "inbox",
+                    f"missed-{item['ref']}",
+                )
+                text += (
+                    f", so AskOwl gave them to {other.name or other.email}"
+                    if other
+                    else (". Nobody else was free, so they're still waiting")
+                )
+            _alert_bosses(db, org, text, body)
+            actions += 1
+    return actions
+
+
+def chat_service_last(db: Session, chat: Chat | None):
+    from app.services import chats as chat_service
+
+    return chat_service.last_message(db, chat) if chat else None
+
+
+def response_stats(db: Session, org: Organization, start: datetime) -> dict[int, int]:
+    """Average seconds from being given a customer to first responding, per person, since start."""
+    rows = db.execute(
+        select(Ticket.assigned_to_id, Ticket.assigned_at, Ticket.first_reply_at).where(
+            Ticket.org_id == org.id,
+            Ticket.assigned_to_id.isnot(None),
+            Ticket.assigned_at >= start,
+            Ticket.first_reply_at.isnot(None),
+        )
+    ).all()
+    total: dict[int, list[float]] = {}
+    for uid, a, f in rows:
+        secs = max(0.0, (_aware(f) - _aware(a)).total_seconds())
+        total.setdefault(uid, []).append(secs)
+    return {uid: int(sum(v) / len(v)) for uid, v in total.items()}

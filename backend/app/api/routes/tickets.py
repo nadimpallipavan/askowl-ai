@@ -174,6 +174,7 @@ def pulse(cur: Current = Depends(current), db: Session = Depends(get_db)):
     return {
         "inbox_open": box["open"],
         "inbox_mine": box["mine"],
+        "inbox_late": box["late"],
         "mine_latest": mine_latest or 0,  # the newest customer given to me (the dashboard alerts on a change)
         "my_status": cur.user.agent_status,
         "open_handoffs": open_handoffs or 0,

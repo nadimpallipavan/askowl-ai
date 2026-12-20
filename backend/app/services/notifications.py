@@ -269,3 +269,44 @@ def send_customer_reply(org: Organization, t: Ticket, agent: User, body: str, so
         footer=_ct(t, "reply_footer", org),
     )
     email.send(t.contact.strip(), subject, text, html, reply_to=agent.email, from_name=org.name)
+
+
+# ---------------- Alerts to the owner: a customer is waiting too long ----------------
+def dispatch_owner_alert(org_id: int, user_ids: list[int], title: str, body: str) -> None:
+    """Queue an email to the owner and admins. Never raises."""
+    if not email.enabled() or not user_ids:
+        return
+    try:
+        _pool.submit(send_owner_alert, org_id, user_ids, title, body)
+    except RuntimeError:
+        pass
+
+
+def send_owner_alert(org_id: int, user_ids: list[int], title: str, body: str) -> int:
+    sent = 0
+    try:
+        with session.SessionLocal() as db:
+            org = db.get(Organization, org_id)
+            people = db.scalars(select(User).where(User.id.in_(user_ids), User.org_id == org_id)).all()
+            if not org:
+                return 0
+            link = config.app_url("inbox")
+            subject = f"[{org.name}] {title}"
+            text = f"{title}.\n\n{body}\n\nOpen the Inbox to see who is handling it:\n{link}\n"
+            html = email.button_message(
+                heading=f"{org.name}: a customer is waiting",
+                lines=[escape(title) + ".", f"<i>{escape(body)}</i>"],
+                button="Open the Inbox",
+                link=link,
+                footer=f"You get these emails because you're an owner or admin and alerts are on in My account on "
+                f"{config.BRAND_NAME}.",
+            )
+            for person in people:
+                try:
+                    email.send(person.email, subject, text, html)
+                    sent += 1
+                except email.EmailError as e:
+                    log.warning("late alert to user %s failed: %s", person.id, e)
+    except Exception:  # noqa: BLE001 - background job: log, never crash
+        log.exception("late alert for org %s failed", org_id)
+    return sent

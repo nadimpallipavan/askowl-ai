@@ -296,3 +296,9 @@ class AgentStatusIn(BaseModel):
 
 class CapacityIn(BaseModel):
     capacity: int = Field(..., ge=1, le=20)
+
+
+class ReplyRulesIn(BaseModel):
+    live_minutes: int = Field(..., ge=1, le=120)  # customer on the website
+    later_minutes: int = Field(..., ge=5, le=1440)  # customer left an email or phone number
+    action: str = Field(..., pattern=r"^(move|alert)$")

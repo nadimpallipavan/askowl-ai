@@ -48,8 +48,10 @@ async def lifespan(_: FastAPI):
     if spanish:
         translate.warm_up()  # a business answers in Spanish: load the translators too
     hourly = asyncio.create_task(_hourly())
+    minutely = asyncio.create_task(_every_minute())
     yield
     hourly.cancel()
+    minutely.cancel()
 
 
 async def _hourly() -> None:
@@ -72,6 +74,24 @@ async def _hourly() -> None:
         except Exception:  # never let a chore stop the loop
             log.exception("hourly chores failed")
         await asyncio.sleep(3600)
+
+
+async def _every_minute() -> None:
+    """Customers waiting too long for the team: move them to someone free and tell the owner (routing.check_late).
+    Both server workers run this; each late moment is claimed in the database, so it's handled once."""
+    from app.services import routing
+
+    def run() -> None:
+        with SessionLocal() as db:
+            routing.check_late(db)
+
+    await asyncio.sleep(60)
+    while True:
+        try:
+            await asyncio.to_thread(run)
+        except Exception:  # never let a chore stop the loop
+            log.exception("late-reply check failed")
+        await asyncio.sleep(60)
 
 
 class FrontendFiles(StaticFiles):

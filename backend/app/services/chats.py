@@ -172,6 +172,24 @@ def _open_tickets(db: Session, chat: Chat) -> list:
     return db.scalars(select(Ticket).where(Ticket.chat_id == chat.id, Ticket.status == "handoff")).all()
 
 
+def _responded(db: Session, chat: Chat) -> None:
+    from app.services import tickets
+
+    for t in _open_tickets(db, chat):
+        tickets.responded(t)
+    db.commit()
+
+
+def last_message(db: Session, chat: Chat) -> ChatMessage | None:
+    """The newest message from the customer or the team (not AskOwl's system notes)."""
+    return db.scalars(
+        select(ChatMessage)
+        .where(ChatMessage.chat_id == chat.id, ChatMessage.sender.in_(("visitor", "agent", "ai")))
+        .order_by(ChatMessage.id.desc())
+        .limit(1)
+    ).first()
+
+
 def _claim_tickets(db: Session, chat: Chat, user: User) -> None:
     """Joining a chat takes its open questions, so the Inbox shows who is handling the customer."""
     from app.services import tickets
@@ -180,6 +198,8 @@ def _claim_tickets(db: Session, chat: Chat, user: User) -> None:
     for t in _open_tickets(db, chat):
         if not t.assigned_to_id:
             tickets.assign(db, user, t, user.id)
+        tickets.responded(t)  # the customer sees "Sam joined the chat"
+    db.commit()
 
 
 def reply(db: Session, chat: Chat, user: User, text: str) -> dict:
@@ -188,6 +208,7 @@ def reply(db: Session, chat: Chat, user: User, text: str) -> dict:
     if not text.strip():
         raise ChatError("Type a message first.")
     m = add(db, chat, "agent", text, author=user)
+    _responded(db, chat)
     return messages(db, chat, m.id - 1)[0]
 
 

@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.48.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.49.0">
 </head>
 <body>
 
@@ -311,6 +311,14 @@
         <div class="team-head"><h2>Your team right now</h2>
           <label class="small muted">Each person handles up to <select id="capacity" aria-label="Customers per person"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="10">10</option></select> customers at a time</label></div>
         <div class="team-people" id="teamPeople"></div>
+        <form class="team-rules" id="teamRules" novalidate>
+          <span>Reply within</span>
+          <select name="live_minutes" aria-label="Reply deadline while the customer is on the website"><option value="2">2 min</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option><option value="15">15 min</option></select>
+          <span>when the customer is on the website, and within</span>
+          <select name="later_minutes" aria-label="Reply deadline when the customer left an email or phone number"><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">4 hours</option><option value="1440">1 day</option></select>
+          <span>when they left an email or phone number. If nobody replies in time:</span>
+          <select name="action" aria-label="What happens when nobody replies in time"><option value="move">give the customer to someone free, and alert me</option><option value="alert">only alert me</option></select>
+        </form>
       </section>
       <div class="seg left" id="ibTabs" role="tablist">
         <button data-v="needs" class="on">Needs a person <span class="count" id="ibNeeds"></span></button>
@@ -875,7 +883,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.48.0"></script>
+<script src="/assets/js/app.js?v=0.49.0"></script>
 <script src="/assets/js/testcall.js?v=0.41.0"></script>
 </body>
 </html>

@@ -145,7 +145,7 @@ def test_assign_and_bad_refs(client, quiet):
     ref = f"chat:{r['chat_id']}"
     d = client.post(f"/api/inbox/{ref}/assign", json={"user_id": sam["user"]["id"]}, headers=h).json()
     assert d["handler"]["name"] == "Sam"
-    assert client.get("/api/inbox/counts", headers=sam["headers"]).json() == {"open": 1, "mine": 1}
+    assert client.get("/api/inbox/counts", headers=sam["headers"]).json() == {"open": 1, "mine": 1, "late": 0}
     for bad in ("chat:abc", "nope:1", "ticket:999999"):
         assert client.get(f"/api/inbox/{bad}", headers=h).status_code == 404
     assert client.get("/api/inbox?view=everything", headers=h).status_code == 422

@@ -123,6 +123,13 @@ _ADDED_COLUMNS = [
     ("users", "agent_status", "VARCHAR(12) NOT NULL DEFAULT 'available'"),  # v0.48
     ("users", "last_seen_at", "TIMESTAMP"),  # v0.48
     ("users", "last_assigned_at", "TIMESTAMP"),  # v0.48
+    ("organizations", "reply_minutes_live", "INTEGER NOT NULL DEFAULT 5"),  # v0.49
+    ("organizations", "reply_minutes_later", "INTEGER NOT NULL DEFAULT 60"),  # v0.49
+    ("organizations", "late_action", "VARCHAR(8) NOT NULL DEFAULT 'move'"),  # v0.49
+    ("tickets", "assigned_at", "TIMESTAMP"),  # v0.49
+    ("tickets", "first_reply_at", "TIMESTAMP"),  # v0.49
+    ("tickets", "late_at", "TIMESTAMP"),  # v0.49
+    ("chats", "late_msg_id", "INTEGER"),  # v0.49
 ]
 
 

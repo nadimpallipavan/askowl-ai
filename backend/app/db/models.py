@@ -44,6 +44,9 @@ class Organization(Base):
     widget_seen_host: Mapped[str] = mapped_column(String(255), default="")  # ...on this website
     crm_tags: Mapped[str] = mapped_column(String(300), default="")  # HQ labels, comma-separated
     agent_capacity: Mapped[int] = mapped_column(Integer, default=3)  # customers one person handles at a time
+    reply_minutes_live: Mapped[int] = mapped_column(Integer, default=5)  # reply deadline, customer on the website
+    reply_minutes_later: Mapped[int] = mapped_column(Integer, default=60)  # deadline when they left (email, call)
+    late_action: Mapped[str] = mapped_column(String(8), default="move")  # move | alert, when the deadline passes
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
@@ -198,6 +201,9 @@ class Ticket(Base):
     question_en: Mapped[str] = mapped_column(Text, default="")  # English version for the team (Spanish questions)
     answer_en: Mapped[str] = mapped_column(Text, default="")  # the English answer before translation
     after_hours: Mapped[bool] = mapped_column(Boolean, default=False)  # came in while the business was closed
+    assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # given to its person
+    first_reply_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # team first responded
+    late_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # deadline missed, handled
 
 
 class Service(Base):
@@ -275,6 +281,7 @@ class Chat(Base):
     last_message_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
     visitor_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)  # last time the widget checked in
     lang: Mapped[str] = mapped_column(String(5), default="en")
+    late_msg_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # customer message we warned about
 
 
 class ChatMessage(Base):

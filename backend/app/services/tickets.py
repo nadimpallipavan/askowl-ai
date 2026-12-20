@@ -8,6 +8,7 @@ import hashlib
 import hmac
 import json
 import re
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -135,10 +136,18 @@ def assign(db: Session, actor: User | None, t: Ticket, user_id: int | None) -> T
     if t.assigned_to_id == (member.id if member else None):
         return t
     t.assigned_to_id = member.id if member else None
+    t.assigned_at = datetime.now(UTC) if member else None  # a new person gets a fresh reply deadline
+    t.late_at = None
     _event(db, t, "assigned", (member.name or member.email) if member else "", actor)
     db.commit()
     _webhook(db, t, "handoff.updated", "assigned", actor)
     return t
+
+
+def responded(t: Ticket) -> None:
+    """The team answered this customer (joined the chat, wrote, emailed or called): the deadline is met."""
+    if t.first_reply_at is None:
+        t.first_reply_at = datetime.now(UTC)
 
 
 def add_note(db: Session, actor: User, t: Ticket, body: str) -> Ticket:
@@ -191,6 +200,7 @@ def reply(db: Session, actor: User, t: Ticket, body: str, close: bool = False) -
     if not body:
         raise TicketError("Write your reply first.")
     _email_customer(db, actor, t, body[:5000])
+    responded(t)
     if t.status == "handoff" and not t.assigned_to_id:
         assign(db, actor, t, actor.id)  # whoever replies takes the conversation
     _event(db, t, "reply", body[:5000], actor)
