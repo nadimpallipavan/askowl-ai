@@ -11,7 +11,7 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn
-from app.services import booking, chats, i18n, intake, language, office, plans, rag, tickets
+from app.services import booking, chats, i18n, install, intake, language, office, plans, rag, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -56,8 +56,9 @@ def calendar_feed(token: str, db: Session = Depends(get_db)):
 
 
 @router.get("/{slug}/config")
-def widget_config(slug: str, lang: str | None = None, db: Session = Depends(get_db)):
+def widget_config(request: Request, slug: str, lang: str | None = None, db: Session = Depends(get_db)):
     org = _org(db, slug)
+    install.seen(db, org, request.headers.get("origin", ""), request.headers.get("referer", ""))
     lang = _lang(org, lang)
     return {
         "name": org.name,

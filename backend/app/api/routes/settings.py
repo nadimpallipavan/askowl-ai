@@ -7,7 +7,7 @@ from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
 from app.schemas import IntakeIn, LanguagesIn, OfficeHoursIn, SettingsUpdate
-from app.services import booking, embeddings, i18n, intake, llm, office, semantic, translate, voice, voices
+from app.services import booking, embeddings, i18n, install, intake, llm, office, semantic, translate, voice, voices
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -32,6 +32,7 @@ def _settings(org) -> dict:
         "voice_minutes_limit": org.voice_minutes_limit or 0,
         "voice_max_call_minutes": org.voice_max_call_minutes or 0,
         "widget_snippet": f'<script src="{base}/widget/widget.js" data-business="{org.slug}" defer></script>',
+        **install.status(org),
         "widget_test_page": f"{base}/widget/demo.html?business={org.slug}",
         "ai_mode": config.LLM_PROVIDER if llm.is_enabled() else "offline (reads back best document section)",
         "search_mode": {

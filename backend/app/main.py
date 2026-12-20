@@ -34,10 +34,14 @@ async def lifespan(_: FastAPI):
 
     from app.db import session as db_session
     from app.db.models import Organization
-    from app.services import semantic, site_import, translate
+    from app.services import semantic, site_faq, site_import, translate
 
     with db_session.SessionLocal() as db:
         site_import.expire_stale(db)  # imports cut off by a restart
+        try:
+            site_faq.sync(db)  # AskOwl's own FAQ for the homepage chatbot (DEMO_BUSINESS)
+        except Exception:  # noqa: BLE001 - never stop the app over the FAQ
+            logging.getLogger(__name__).exception("Could not update the AskOwl FAQ")
         spanish = db.scalar(select(Organization.id).where(Organization.languages.like("%es%")).limit(1))
 
     semantic.warm_up()  # load the meaning-search models in the background

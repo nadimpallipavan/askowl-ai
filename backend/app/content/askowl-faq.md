@@ -1,0 +1,47 @@
+# What is AskOwl?
+AskOwl is an AI receptionist for businesses. It answers your phone calls and your website chat day and night, using your own information: your documents, FAQ and website pages. When it isn't sure about something, it doesn't guess. It passes the customer to your team with their details, so nobody is left without an answer.
+
+# Who is AskOwl for?
+AskOwl works for any business that gets the same questions again and again: clinics and dental offices, salons, repair shops, restaurants, property managers, internet and TV providers, local services and online stores.
+
+# How does AskOwl answer questions?
+AskOwl reads the documents and website pages you add. When a customer asks something, it finds the right part of your information and writes a short, natural answer from it. Prices, times and other numbers are checked against your documents before they are said, so AskOwl never makes up a price or a policy. Small talk and everyday questions are answered naturally too.
+
+# Can AskOwl answer my phone calls?
+Yes. AskOwl can answer your business phone line. Callers talk to it like a person. It answers their questions, can transfer the call to your team or take a message, asks your own questions before a handoff (such as name or account number), and blocks spam and robocalls. You can choose the assistant's voice: American, British, Indian or Australian, female or male. Every call has a transcript and a short summary.
+
+# How does the website chat work?
+You add AskOwl's chat bubble to your website by pasting one line of code. Visitors get instant answers, can book appointments, and can leave their details for your team. Someone from your team can join any chat live.
+
+# How do I add the chat to my website?
+After you sign up, open Website & phone in your dashboard and copy your chat code. It is one line. Paste it into your website: there are step-by-step guides for WordPress, Wix, Squarespace, Shopify, Webflow and plain HTML sites, and you can email the steps to your web developer with one click. Your dashboard shows Live as soon as the chat appears on your site.
+
+# Which languages does AskOwl speak?
+AskOwl speaks English and Spanish. On the phone, callers can press 2 or say "español" to switch. In chat, it switches automatically when a visitor writes in Spanish.
+
+# Can customers book appointments?
+Yes. Customers can book appointments in the chat. AskOwl shows your available times and syncs with your calendar.
+
+# Plans and prices
+AskOwl has three plans: Starter at $19 a month, Growth at $49 a month and Pro at $99 a month. Paying yearly costs 10 months' price for 12 months. Every plan starts with a 14-day free trial.
+
+# Starter plan
+The Starter plan costs $19 a month, or $190 a year. It includes website chat, a local phone number, 100 phone minutes a month, 3,000 natural AI replies a month, online booking and calendar sync, English and Spanish, spam call protection, office hours, and 3 team members.
+
+# Growth plan
+The Growth plan costs $49 a month, or $490 a year. It includes everything in Starter, plus 500 phone minutes a month, 15,000 natural AI replies a month, Slack, Zapier and webhook connections, the developer API, and unlimited team members.
+
+# Pro plan
+The Pro plan costs $99 a month, or $990 a year. It includes everything in Growth, plus 1,200 phone minutes a month, 50,000 natural AI replies a month, up to 3 local phone numbers, invoice checks against your contracts, a research assistant, and setup help from a real person.
+
+# Is there a free trial?
+Yes. Every new business gets a 14-day free trial. No card is needed to start. You can cancel any time.
+
+# How do I get started?
+Setup takes a few minutes. Sign up with your email or Google, add your documents or import your website, then test your assistant on the Try it page, by typing or with a test phone call. When you're happy, add the chat to your website and connect your phone number.
+
+# Is my data private?
+Each business's information and conversations are kept separate and private. AskOwl only uses your information to answer your own customers.
+
+# How do I contact the AskOwl team?
+You can ask anything in this chat, or leave your email and our team will get back to you.

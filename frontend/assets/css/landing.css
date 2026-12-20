@@ -135,7 +135,8 @@ p { margin: 0; }
 .feats p { color: var(--ink-2); font-size: 15.5px; }
 
 /* How it works */
-.how { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; counter-reset: step; }
+.how { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; counter-reset: step; }
+.how-cta { margin: 36px 0 0; }
 .how li { counter-increment: step; border-top: 2px solid var(--forest); padding-top: 22px; }
 .how li::before { content: counter(step); display: block; font: 720 15px var(--head); color: var(--brass); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
 .how h3 { font-size: 20px; margin-bottom: 8px; }
@@ -237,7 +238,7 @@ tbody th { font-weight: 600; }
   .hero { padding-top: 48px; }
   .call-head > div span { display: block; }
   .proof { padding-top: 0; }
-  .jobs, .plans, .how { grid-template-columns: 1fr; }
+  .jobs, .plans, .how, .install { grid-template-columns: 1fr; }
   .feats, .who-grid { grid-template-columns: 1fr 1fr; }
   .price-top { flex-direction: column; align-items: flex-start; }
   .plan .for { min-height: 0; }
@@ -253,3 +254,19 @@ tbody th { font-weight: 600; }
   .log { min-height: 0; }
   .top-actions .btn.quiet { display: none; }
 }
+
+/* Add it to your website */
+.install { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+.lede-s { color: var(--ink-2); font-size: 18px; margin: 14px 0 20px; max-width: 34em; }
+.builders { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.builders li { background: var(--paper); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.small-note { color: var(--ink-2); font-size: 15px; max-width: 34em; margin: 0; }
+.code-card { margin: 0; background: var(--forest); color: #e9f1ec; border-radius: var(--r-l); padding: 22px 24px; }
+.code-card figcaption { font: 600 13px var(--body); color: #b9d2c3; margin-bottom: 10px; }
+.code-card pre { margin: 0; white-space: pre; overflow-x: auto; font: 14px/1.6 ui-monospace, "SF Mono", Menlo, monospace; }
+.code-card .hl { color: #f6ead2; background: rgba(200, 144, 46, .28); border-radius: 4px; padding: 0 3px; }
+.code-card p { margin: 14px 0 0; font-size: 14px; color: #b9d2c3; }
+.code-card p code { color: #e9f1ec; }
+@media (max-width: 1060px) and (min-width: 761px) { .how { grid-template-columns: repeat(2, 1fr); } }
+.install > * { min-width: 0; }
+@media (max-width: 980px) { .install { grid-template-columns: 1fr; gap: 28px; } }

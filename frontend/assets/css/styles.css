@@ -507,3 +507,18 @@ tbody tr:hover td { background:#fafbf9 }
 .call-help ol { margin:6px 0 8px; padding-left:20px }
 .call-help li { margin:3px 0 }
 .call-help .ghost { color:#5a3a06; border-color:#e2c08a; background:#fff }
+
+/* Website & phone: guided chat install (v0.41) */
+.live-pill { font-size:12.5px; font-weight:600; padding:4px 10px; border-radius:999px; background:var(--bg); color:var(--muted); border:1px solid var(--line); white-space:nowrap }
+.live-pill.on { background:#e5efe9; color:#143d2e; border-color:#b9d2c3 }
+.live-pill.on::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:#2f8a5b; margin-right:6px; vertical-align:1px }
+.install-steps { margin:16px 0 0; padding-left:22px; display:grid; gap:18px }
+.install-steps > li::marker { font-weight:700; color:var(--ink) }
+.install-steps pre { margin:10px 0 }
+.install-steps .row { flex-wrap:wrap; gap:8px }
+.platforms { display:grid; gap:6px; margin-top:10px; max-width:720px }
+.platforms details { border:1px solid var(--line); border-radius:10px; padding:2px 14px; background:#fff }
+.platforms details[open] { padding-bottom:10px }
+.platforms summary { margin:0; padding:10px 0; font-weight:600 }
+.platforms ol { margin:0; padding-left:20px; line-height:1.6 } .platforms li { margin:4px 0 }
+#checklist .steps li b { font-weight:600 }

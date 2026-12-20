@@ -40,6 +40,8 @@ class Organization(Base):
     greeting: Mapped[str | None] = mapped_column(Text, default=None)
     handoff_number: Mapped[str | None] = mapped_column(String(32), default=None)
     widget_color: Mapped[str] = mapped_column(String(16), default="#4f46e5")
+    widget_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # chat loaded on their site
+    widget_seen_host: Mapped[str] = mapped_column(String(255), default="")  # ...on this website
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx

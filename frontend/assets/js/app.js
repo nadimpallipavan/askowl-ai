@@ -321,9 +321,12 @@ loaders.overview = async () => {
   }
   $("st-docs").classList.toggle("done", docs.length > 0);
   $("st-try").classList.toggle("done", t.total > 0);
-  $("st-test").classList.toggle("done", !!e && cases.length > 0);
-  $("st-live").classList.toggle("done", recent.some(x => x.channel === "web" || x.channel === "voice"));
-  const allDone = ["st-docs", "st-try", "st-test", "st-live"].every(id => $(id).classList.contains("done"));
+  const ins = st.install || {};
+  $("st-web").classList.toggle("done", !!ins.widget_host || recent.some(x => x.channel === "web"));
+  $("st-phone").classList.toggle("done", !!ins.phone);
+  // Ready once it knows the business, has been checked, and is live on the website or the phone.
+  const live = $("st-web").classList.contains("done") || $("st-phone").classList.contains("done");
+  const allDone = $("st-docs").classList.contains("done") && $("st-try").classList.contains("done") && live;
   $("checklist").classList.toggle("hidden", allDone);
   document.querySelector(".overview-grid").classList.toggle("single", allDone);
   const latest = [...recent].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 8);
@@ -763,9 +766,35 @@ function howFound(a) {
 
 
 // ---------------- Install ----------------
+// Is the chat on their website yet? The widget reports the site it loads on (see services/install.py).
+function showInstall(s) {
+  const pill = $("installStatus"), hint = $("installHint");
+  if (s.widget_host) {
+    pill.className = "live-pill on";
+    pill.textContent = "Live";
+    hint.innerHTML = `Your chat is on <b>${esc(s.widget_host)}</b>, last seen ${esc(ago(s.widget_seen_at))}. Customers can ask questions there now.`;
+  } else {
+    pill.className = "live-pill";
+    pill.textContent = "Not on your website yet";
+    hint.textContent = "Three steps, about five minutes. You don't need to be technical.";
+  }
+  const body = [
+    `Hi, could you add our AskOwl chat to our website?`,
+    ``,
+    `Paste this one line just above </body> on every page (or in the site's footer / custom code settings):`,
+    ``,
+    s.widget_snippet,
+    ``,
+    `A chat bubble then appears in the bottom-right corner. Nothing else is needed.`,
+    `Thank you!`,
+  ].join("\n");
+  $("emailDev").href = `mailto:?subject=${encodeURIComponent("Please add our chat to the website")}&body=${encodeURIComponent(body)}`;
+}
+
 loaders.install = async () => {
   const [s, u] = await Promise.all([api("/api/settings"), api("/api/voice/usage")]);
   $("snippet").textContent = s.widget_snippet;
+  showInstall(s);
   $("webhook").textContent = s.voice_webhook_url;
   $("statusUrl").textContent = s.voice_status_url;
   $("widgetTest").href = s.widget_test_page;

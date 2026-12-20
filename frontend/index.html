@@ -12,7 +12,7 @@
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/landing.css?v=0.32.0">
+  <link rel="stylesheet" href="/assets/css/landing.css?v=0.41.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -23,6 +23,7 @@
     <nav class="top-nav" aria-label="Main">
       <a href="#product">Product</a>
       <a href="#how">How it works</a>
+      <a href="#website">Add to your site</a>
       <a href="#pricing">Pricing</a>
       <a href="/developers/">Developers</a>
     </nav>
@@ -145,10 +146,34 @@
     <div class="wrap">
       <h2>Live this afternoon. No technical skills needed.</h2>
       <ol class="how">
+        <li><h3>Create your account</h3><p>Sign up with your email or Google. Your 14-day free trial starts straight away, with no card needed.</p></li>
         <li><h3>Teach it your business</h3><p>Type your website address and AskOwl reads your pages. Add price lists or policies as files if you like.</p></li>
-        <li><h3>Check the answers</h3><p>Ask the questions your customers ask. Fix anything with a one-line answer and save the important ones as tests.</p></li>
-        <li><h3>Turn it on</h3><p>Paste one line into your website for the chat, switch on booking, and pick a local number (or forward yours) so calls are answered too.</p></li>
+        <li><h3>Check the answers</h3><p>Ask the questions your customers ask, by typing or with a test phone call in your browser.</p></li>
+        <li><h3>Go live</h3><p>Paste one line into your website for the chat, and pick a local number (or forward yours) so calls are answered too.</p></li>
       </ol>
+      <p class="how-cta"><a class="btn lamp big" href="/app/#signup">Start your free trial</a></p>
+    </div>
+  </section>
+
+  <!-- Adding the chat to a website: what customers will actually do -->
+  <section class="band linen" id="website">
+    <div class="wrap install">
+      <div class="install-copy">
+        <h2>Add it to your website with one line.</h2>
+        <p class="lede-s">After you sign up, AskOwl gives you a line of code made for your business. Paste it once and a chat bubble appears on every page, answering from your own information.</p>
+        <ul class="builders" aria-label="Works with">
+          <li>WordPress</li><li>Wix</li><li>Squarespace</li><li>Shopify</li><li>Webflow</li><li>Any HTML site</li>
+        </ul>
+        <p class="small-note">Step-by-step help for each one is in your dashboard, and you can email the steps to your web developer with one click. Your dashboard shows <b>Live</b> as soon as the chat appears on your site.</p>
+      </div>
+      <figure class="code-card" aria-label="Example chat code">
+        <figcaption>Your chat code</figcaption>
+        <pre><code>&lt;script
+  src="https://srv2272263.hstgr.cloud/widget/widget.js"
+  data-business="<span class="hl">your-business</span>"
+  defer&gt;&lt;/script&gt;</code></pre>
+        <p>Paste above <code>&lt;/body&gt;</code>, or in your site builder's custom code settings.</p>
+      </figure>
     </div>
   </section>
 
@@ -374,6 +399,6 @@
   </div>
 </footer>
 
-<script src="/assets/js/landing.js?v=0.32.0" defer></script>
+<script src="/assets/js/landing.js?v=0.41.0" defer></script>
 </body>
 </html>

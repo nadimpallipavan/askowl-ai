@@ -8,7 +8,7 @@ from app.api.deps import Current, current
 from app.db.models import Appointment, Chat, ChatMessage, SiteImport, Ticket, TicketEvent
 from app.db.session import get_db
 from app.schemas import AssignIn, CloseQuestionIn, NoteIn, TicketUpdate
-from app.services import evals, tickets
+from app.services import evals, install, tickets
 
 router = APIRouter(prefix="/api", tags=["tickets"])
 
@@ -96,6 +96,7 @@ def stats(cur: Current = Depends(current), db: Session = Depends(get_db)):
     return {
         "tickets": tickets.stats(db, cur.org),
         "eval": {k: v for k, v in latest.items() if k != "rows"} if latest else None,
+        "install": install.status(cur.org) | {"phone": install.phone_connected(db, cur.org)},
     }
 
 

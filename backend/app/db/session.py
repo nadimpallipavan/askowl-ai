@@ -116,6 +116,8 @@ _ADDED_COLUMNS = [
     ("organizations", "voice_style", "VARCHAR(20) NOT NULL DEFAULT ''"),  # v0.35
     ("organizations", "voice_realtime", "BOOLEAN NOT NULL DEFAULT FALSE"),  # v0.37
     ("voice_calls", "offer_ticket", "INTEGER NOT NULL DEFAULT 0"),  # v0.38
+    ("organizations", "widget_seen_at", "TIMESTAMP"),  # v0.41
+    ("organizations", "widget_seen_host", "VARCHAR(255) NOT NULL DEFAULT ''"),  # v0.41
 ]
 
 
