@@ -40,6 +40,18 @@ Yes. Every new business gets a 14-day free trial. No card is needed to start. Yo
 # How do I get started?
 Setup takes a few minutes. Sign up with your email or Google, add your documents or import your website, then test your assistant on the Try it page, by typing or with a test phone call. When you're happy, add the chat to your website and connect your phone number.
 
+# How do I log in or sign in to my account?
+To log in (login or sign in) to your AskOwl account, click Log in at the top of the AskOwl website, then use your email and password, or Google if that's how you signed up. New here? Click Start free trial to create your account.
+
+# I forgot my password
+On the log in page, click Forgot password? and enter your email. We'll send you a link to choose a new password.
+
+# How do I change my plan or cancel?
+Log in and open Billing. Choose a plan to upgrade or downgrade, or click Manage billing to change your card, see invoices or cancel. You can cancel any time, and your plan keeps working until the end of the period you paid for.
+
+# How do I add my team?
+Log in and open Team, then click Invite someone. Owners and admins can manage settings, and agents can answer chats and tickets.
+
 # Is my data private?
 Each business's information and conversations are kept separate and private. AskOwl only uses your information to answer your own customers.
 
