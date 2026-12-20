@@ -1,5 +1,5 @@
-/* Developer guide: a sticky contents list and readable reference sections. Uses landing.css tokens. */
-.docs { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 48px; padding-bottom: 96px; }
+/* Developer guide: a sticky contents list and readable reference sections. Uses home.css tokens. */
+.docs { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding-top: 88px; padding-bottom: 96px; }
 .toc { position: sticky; top: 92px; align-self: start; display: grid; gap: 4px; font-size: 14.5px; max-height: calc(100vh - 110px); overflow: auto; }
 .toc-title { font: 650 13px var(--head); color: var(--ink); margin: 18px 0 4px; }
 .toc-title:first-child { margin-top: 0; }
@@ -14,10 +14,10 @@
 .doc p { margin: 12px 0; }
 .doc b { color: var(--ink); }
 .doc code { font: 500 14px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--linen); border: 1px solid var(--line); padding: 1px 6px; border-radius: 6px; color: var(--ink); }
-.doc pre { margin: 14px 0; background: #10231b; color: #e4efe8; border-radius: var(--r-m); padding: 18px 20px; overflow-x: auto; }
+.doc pre { margin: 14px 0; background: var(--night); color: var(--snow); border-radius: var(--r-m); padding: 18px 20px; overflow-x: auto; }
 .doc pre code { background: none; border: 0; padding: 0; color: inherit; font-size: 13.5px; line-height: 1.6; }
 .doc pre.out { background: var(--linen); color: var(--ink); border: 1px solid var(--line); }
-.host { color: #f0cf8e; }
+.host { color: var(--accent); }
 .out .host, .doc p .host { color: inherit; }
 .ways { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 18px; }
 .ways div { border: 1px solid var(--line); border-radius: var(--r-m); padding: 20px; display: flex; flex-direction: column; }
@@ -30,12 +30,12 @@
 .code { margin: 14px 0; }
 .tabs { display: flex; gap: 4px; margin-bottom: -6px; }
 .tabs button { border: 1px solid var(--line); border-bottom: 0; background: var(--linen); color: var(--ink-2); font: 600 13.5px var(--body); padding: 7px 14px; border-radius: 10px 10px 0 0; cursor: pointer; }
-.tabs button.on { background: #10231b; color: #fff; border-color: #10231b; }
+.tabs button.on { background: var(--night); color: var(--snow); border-color: var(--night); }
 .code pre { border-top-left-radius: 0; margin-top: 6px; }
 .ep { display: flex; align-items: center; gap: 10px; margin-top: 26px; }
 .ep code { font-size: 15px; background: none; border: 0; padding: 0; font-weight: 600; }
 .m { font: 700 12px var(--body); letter-spacing: .02em; padding: 4px 8px; border-radius: 6px; color: #fff; min-width: 58px; text-align: center; }
-.m.get { background: #2f6b4f; } .m.post { background: var(--forest); } .m.del { background: #9b3a2a; }
+.m.get { background: #2f7a64; } .m.post { background: var(--forest); } .m.del { background: #9b3a2a; }
 .ref { margin: 14px 0; font-size: 14.5px; }
 .ref td, .ref th { padding: 10px 12px; }
 .ref td:first-child { white-space: nowrap; }

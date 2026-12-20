@@ -23,11 +23,11 @@ function lineChart(points, key) {
   const fmt = v => key === "mrr" ? money(Math.round(v)) : Math.round(v);
   const grid = [0, 0.5, 1].map(f => {
     const v = max * f;
-    return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e8ece7"/><text class="axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
+    return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#e8e8ee"/><text class="axis" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`;
   }).join("");
   const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p[key]).toFixed(1)}`).join(" ");
   const area = `${path} L${x(points.length - 1).toFixed(1)} ${y(0)} L${x(0).toFixed(1)} ${y(0)} Z`;
-  const color = key === "mrr" ? "#c8902e" : "#143d2e";
+  const color = key === "mrr" ? "#c98a2e" : "#2c3285";
   const dots = points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[key])}" r="${points.length < 20 ? 3.5 : 0}" fill="${color}"><title>${day(p.day + "T12:00:00")}: ${fmt(p[key])}</title></circle>`).join("");
   const step = Math.max(1, Math.ceil(points.length / 6));
   const labels = points.map((p, i) => (i % step === 0 || i === points.length - 1) && !(i !== points.length - 1 && points.length - 1 - i < step / 2)
@@ -39,7 +39,7 @@ function barChart(series) {
   const W = 640, H = 120, L = 6, B = 22, n = series.length, bw = (W - L) / n;
   const max = Math.max(1, ...series.map(d => d.count));
   const y = v => (H - B) - (v / max) * (H - B - 12);
-  const bars = series.map((d, i) => `<rect x="${L + i * bw + bw * .2}" y="${y(d.count)}" width="${bw * .6}" height="${(H - B) - y(d.count)}" rx="2" fill="${d.count ? "#143d2e" : "#e8ece7"}"><title>${d.date}: ${plural(d.count, "sign-up")}</title></rect>`).join("");
+  const bars = series.map((d, i) => `<rect x="${L + i * bw + bw * .2}" y="${y(d.count)}" width="${bw * .6}" height="${(H - B) - y(d.count)}" rx="2" fill="${d.count ? "#2c3285" : "#e8e8ee"}"><title>${d.date}: ${plural(d.count, "sign-up")}</title></rect>`).join("");
   const labels = [0, Math.floor(n / 2), n - 1].map(i => `<text class="axis" x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="${i === n - 1 ? "end" : i === 0 ? "start" : "middle"}">${day(series[i].date + "T12:00:00")}</text>`).join("");
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Sign-ups per day, last 30 days">${bars}${labels}</svg>`;
 }

@@ -42,20 +42,7 @@
     seen.observe(log);
   }
 
-  // The side rail beside phone, chat and booking follows the section being read.
-  var rail = document.querySelector(".rail");
-  if (rail && "IntersectionObserver" in window) {
-    var links = rail.querySelectorAll("a");
-    var spy = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id); });
-      });
-    }, { rootMargin: "-45% 0px -45% 0px" });
-    document.querySelectorAll(".step").forEach(function (s) { spy.observe(s); });
-  }
-
-  // The dot field: a sphere of points that ripples like a voice on a call.
+  // The answer rings: rings of dots around a lit centre, rippling outward like a voice on a call.
   function field(canvas, opts) {
     var ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -73,14 +60,15 @@
       var narrow = w < 760;
       R = opts.size(w, h, narrow);
       cx = opts.x(w, narrow); cy = opts.y(h, narrow);
-      var n = narrow ? 1400 : 3000;
       narrowDot = narrow;
+      // Rings of dots around a lit centre: a phone ringing out, and an owl's eye.
       pts = [];
-      var g = Math.PI * (3 - Math.sqrt(5));
-      for (var i = 0; i < n; i++) {
-        var y = 1 - (i / (n - 1)) * 2, r = Math.sqrt(1 - y * y), th = g * i;
-        var j = 1 + (Math.random() - 0.5) * 0.05;
-        pts.push([Math.cos(th) * r * j, y * j, Math.sin(th) * r * j, Math.random()]);
+      var rings = narrow ? 13 : 18, gap = narrow ? 8 : 7.5;
+      for (var i = 0; i < rings; i++) {
+        var rr = 0.1 + 0.9 * i / (rings - 1);
+        var n = Math.max(10, Math.round(2 * Math.PI * rr * R / gap));
+        var off = Math.random() * Math.PI * 2;
+        for (var k = 0; k < n; k++) pts.push([i / (rings - 1), off + k / n * Math.PI * 2, Math.random(), i % 2 ? 1 : -1]);
       }
     }
     function voice(t) {
@@ -91,26 +79,28 @@
     function draw(now) {
       var t = (now - t0) / 1000;
       ctx.clearRect(0, 0, w, h);
-      var rot = t * 0.12, cr = Math.cos(rot), sr = Math.sin(rot), tilt = 0.32, ct = Math.cos(tilt), st = Math.sin(tilt);
-      var amp = voice(t) * opts.amp;
+      var v = voice(t);
+      // The lamp in the middle.
+      var lamp = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.16);
+      lamp.addColorStop(0, "rgba(" + accentRgb + "," + (0.55 + 0.35 * v) * opts.alpha * (narrowDot ? 0.5 : 1) + ")");
+      lamp.addColorStop(1, "rgba(" + accentRgb + ",0)");
+      ctx.fillStyle = lamp;
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.16, 0, Math.PI * 2); ctx.fill();
       for (var i = 0; i < pts.length; i++) {
-        var p = pts[i];
-        var x = p[0] * cr - p[2] * sr, z = p[0] * sr + p[2] * cr, y = p[1];
-        var y2 = y * ct - z * st, z2 = y * st + z * ct;
-        // A ripple travels from the bottom pole to the top, like sound leaving a speaker.
-        var wave = Math.sin(y * 7 - t * 2.6 + p[3] * 0.5);
-        var d = 1 + amp * wave * (0.55 + 0.45 * Math.cos(y * 1.6));
-        var depth = (z2 + 1.6) / 2.6;
-        var sx = cx + x * R * d, sy = cy + y2 * R * d;
-        var v = amp / opts.amp;                       // 0.25 to 1: how loud the voice is now
-        var band = Math.max(0, wave);
-        band = band * band * band;                    // narrow bright bands
-        var glow = 0.55 + 1.1 * band * v;
-        var a = (0.12 + 0.88 * depth * depth) * glow * (narrowDot ? opts.alpha * 0.6 : opts.alpha);
-        var size = (0.8 + 1.6 * depth) * (0.85 + 0.5 * band * v) * (narrowDot ? 0.85 : 1);
-        if (band * v > 0.38 && p[3] > 0.55) ctx.fillStyle = "rgba(" + accentRgb + "," + Math.min(1, a * 1.5) + ")";
-        else ctx.fillStyle = "rgba(" + dotRgb + "," + Math.min(1, a * 1.25) + ")";
-        ctx.fillRect(sx, sy, size, size);
+        var p = pts[i], f = p[0];
+        // A pulse leaves the centre and travels outward, louder while the voice is loud.
+        var pulse = Math.max(0, Math.sin(f * 9 - t * 2.4));
+        pulse = pulse * pulse * pulse * v;
+        var ang = p[1] + p[3] * t * (0.03 + 0.05 * (1 - f));
+        // The voice drawn as a waveform wrapped around each ring.
+        var r = R * (0.1 + 0.9 * f) * (0.96 + 0.04 * f) + R * opts.amp * 0.35 * pulse * Math.sin(ang * 7 + t * 3.1);
+        var sx = cx + Math.cos(ang) * r, sy = cy + Math.sin(ang) * r;
+        var base = (1 - f * 0.72);
+        var a = base * (0.42 + 0.85 * pulse) * (narrowDot ? opts.alpha * 0.6 : opts.alpha);
+        var size = (narrowDot ? 1.2 : 1.35) + 1.4 * pulse;
+        if (pulse > 0.42 && p[2] > 0.35) ctx.fillStyle = "rgba(" + accentRgb + "," + Math.min(1, a * 1.4) + ")";
+        else ctx.fillStyle = "rgba(" + dotRgb + "," + Math.min(1, a) + ")";
+        ctx.fillRect(sx - size / 2, sy - size / 2, size, size);
       }
       if (running) requestAnimationFrame(draw);
     }
@@ -136,9 +126,9 @@
   var hero = document.getElementById("field");
   if (hero && "IntersectionObserver" in window) {
     field(hero, {
-      size: function (w, h, n) { return n ? Math.min(w * 0.7, 320) : Math.min(h * 0.42, w * 0.25, 380); },
-      x: function (w, n) { return n ? w * 0.78 : w * 0.76; },
-      y: function (h, n) { return n ? h * 0.16 : h * 0.5; },
+      size: function (w, h, n) { return n ? Math.min(w * 0.75, 330) : Math.min(h * 0.46, w * 0.27, 400); },
+      x: function (w, n) { return n ? w * 0.92 : w * 0.76; },
+      y: function (h, n) { return n ? h * 0.06 : h * 0.5; },
       amp: 0.12, alpha: 1
     });
   }
