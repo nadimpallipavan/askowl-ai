@@ -503,7 +503,7 @@ def respond(
     if answer.handoff:
         return _handoff(db, org, call, ticket.id, said, lang)
     _log(db, call, "assistant", said, ticket.id)
-    if answer.mode == "smalltalk":  # the reply already asks how it can help
+    if answer.mode.startswith("smalltalk"):  # the reply already asks how it can help
         return _twiml(_gather(org, said, lang))
     _log(db, call, "assistant", i18n.t(lang, "call_more"))
     return _twiml(_say(org, said, lang) + _gather(org, i18n.t(lang, "call_more"), lang))
@@ -644,7 +644,7 @@ def relay_turn(db: Session, org: Organization, call_id: str, speech: str, digits
         return _relay_end(call, "intake" if intake.questions(org, "phone") else "handoff", ticket=ticket.id, lang=lang)
     if answer.handoff:
         return None
-    if answer.mode == "smalltalk":  # the reply already asks how it can help
+    if answer.mode.startswith("smalltalk"):  # the reply already asks how it can help
         return None
     _log(db, call, "assistant", i18n.t(lang, "call_more"))
     emit(i18n.t(lang, "call_more"), lang)

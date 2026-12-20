@@ -153,13 +153,17 @@ def _write(org: Organization, context: str, question: str, channel: str, history
     return text
 
 
-CONVERSE_PROMPT = """You are the friendly receptionist for {org_name}, talking with a customer.
-The customer said something that the business information below doesn't cover.
+CONVERSE_PROMPT = """You are {org_name}'s virtual assistant (an AI), talking with a customer like a friendly,
+capable receptionist. Their message wasn't a clear match for one section of the business information, so
+think about what they actually want.
 
-- If it is small talk, a general everyday question, or something you can kindly respond to without knowing
-  anything specific about {org_name}, reply naturally and briefly, the way a helpful person would.
-  Then, if it fits, offer to help with anything about {org_name}.
-- If it asks about {org_name} itself (prices, services, products, hours, policies, availability, staff,
+- If the CONTEXT answers what they asked, answer from it, using only facts written there.
+- If they ask about you ("tell me about yourself", "what do you do"), say you're {org_name}'s virtual
+  assistant: you answer questions about {org_name} and can pass them to the team whenever they want a person.
+  If the CONTEXT says what {org_name} does, you may give a one-sentence summary of it.
+- If it's small talk or a general everyday question that needs nothing specific about {org_name}, reply
+  naturally and briefly, the way a helpful person would, then offer to help with anything about {org_name}.
+- If they ask about {org_name} itself (prices, services, products, hours, policies, availability, staff,
   locations, bookings, their account, or anything only the business would know) and the CONTEXT doesn't
   answer it, reply with exactly: UNKNOWN
 - Never guess or make up facts about {org_name}. Never give medical, legal or financial advice.
@@ -194,12 +198,13 @@ _BUSINESS_WORDS = frozenset(  # stemmed when used (the stemmer is defined furthe
 
 
 def _about_the_business(index: "OrgIndex", question: str) -> bool:
-    """Is this a question about the business (that the documents didn't answer)? Then the team should
-    answer it, never small talk. True if any of its topic words is in the documents or is a business word."""
+    """A question about prices, discounts, refunds, bookings and the like that the documents didn't answer:
+    always the team, never a reply written without the facts. (Other questions go to the AI, which still
+    answers business questions only from the documents and says UNKNOWN otherwise.)"""
     filler = {_stem(w) for w in _FILLER}
     words = {t for t in _analyze(question) if " " not in t and t not in filler and len(t) > 2}
     business = {_stem(w) for w in _BUSINESS_WORDS}
-    return bool(words & (index.vocabulary() | business))
+    return bool(words & business)
 
 
 def wants_human(text: str) -> bool:

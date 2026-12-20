@@ -24,8 +24,9 @@ _RULES = {
         (
             "how_are_you",
             rf"^\W*(?:how are (?:you|u|ya)(?: doing)?|how'?s it going|how are things|how do you do"
-            rf"|how have you been|how'?s (?:your|ur) day(?: going)?|(?:are )?you doing (?:ok|okay|well|good))"
-            rf"(?: today)?{_END}",
+            rf"|how have you been|how(?:'?s| is) (?:your|ur) day(?: going)?|(?:are )?you doing (?:ok|okay|well|good)"
+            rf"|what'?s up|wassup|sup|how(?:'?s| is) everything)(?: today)?"
+            rf"(?:[,.!]?\s*(?:i )?hope (?:you'?re|you are|your day is) (?:doing )?(?:well|good|great|fine))?{_END}",
         ),
         (
             "how_are_you",
@@ -44,6 +45,11 @@ _RULES = {
             "who",
             rf"^\W*(?:who (?:are|is) (?:you|this)|what(?:'?s| is) your name|who am i (?:talking|speaking)"
             rf" (?:to|with)|who'?s (?:this|speaking)|what should i call you){_END}",
+        ),
+        (
+            "who",
+            rf"^\W*(?:(?:can you |could you |please )*(?:tell me|say something) (?:a (?:little|bit) )?"
+            rf"about (?:yourself|you)|introduce yourself|what are you){_END}",
         ),
         (
             "help",

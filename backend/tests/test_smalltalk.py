@@ -73,7 +73,7 @@ def test_everyday_questions_are_answered_like_a_person_with_ai(client, monkeypat
         asked.append(system)
         if system.startswith("Rewrite"):
             return user.rsplit("LAST MESSAGE: ", 1)[-1]
-        if "isn't covered" in system or "doesn't cover" in system:
+        if "virtual assistant (an AI)" in system:
             return "Ha, I wish I could check the weather for you! Is there anything about Brainy TV I can help with?"
         return None
 
@@ -85,7 +85,7 @@ def test_everyday_questions_are_answered_like_a_person_with_ai(client, monkeypat
 
     asked.clear()  # about the business but not in the documents: the team, never a guess
     a = client.post("/api/ask", json={"question": "Is there a discount on HBO for students?"}, headers=h).json()
-    assert a["handoff"] and not any("doesn't cover" in s for s in asked)
+    assert a["handoff"] and not any("virtual assistant (an AI)" in s for s in asked)
 
 
 def test_an_everyday_reply_with_a_made_up_number_is_not_used(client, monkeypatch):
@@ -96,3 +96,29 @@ def test_an_everyday_reply_with_a_made_up_number_is_not_used(client, monkeypatch
     h = _tv(client)
     a = client.post("/api/ask", json={"question": "Is it going to rain tomorrow?"}, headers=h).json()
     assert a["handoff"] and "72" not in a["answer"]
+
+
+def test_long_personal_question_goes_to_the_ai_even_with_document_words(client, monkeypatch):
+    """The user's real call: "...let me know what you do ... tell me about yourself" was passed to the team
+    because everyday words also appeared in the documents."""
+    from app.services import llm
+
+    monkeypatch.setattr(llm, "is_enabled", lambda: True)
+
+    def fake(system, user, max_tokens=400):
+        if system.startswith("Rewrite"):
+            return user.rsplit("LAST MESSAGE: ", 1)[-1]
+        if "virtual assistant (an AI)" in system:
+            return "I'm Brainy TV's virtual assistant. I can answer your questions about our TV plans. What's first?"
+        return None
+
+    monkeypatch.setattr(llm, "generate", fake)
+    boss = signup(client, "Brainy TV", f"boss-{uuid.uuid4().hex[:8]}@brainytv.com")
+    faq = b"# About us\nWe answer questions you have about TV plans and know our customers well.\n"
+    client.post("/api/documents", files={"files": ("faq.md", faq, "text/markdown")}, headers=boss["headers"])
+    q = (
+        "Yeah I have many questions let me know what you do and I wanna know about you before going to my "
+        "questions can you please tell me about yourself"
+    )
+    a = client.post("/api/ask", json={"question": q}, headers=boss["headers"]).json()
+    assert not a["handoff"] and a["answer"].startswith("I'm Brainy TV's virtual assistant")
