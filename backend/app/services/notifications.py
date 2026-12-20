@@ -385,3 +385,93 @@ def send_transcript(chat_id: int) -> int:
     except Exception:  # noqa: BLE001 - background job: log, never crash
         log.exception("chat transcript %s failed", chat_id)
     return 0
+
+
+# ---------------- The morning summary for the owner ----------------
+def _fmt_secs(s) -> str:
+    if s is None:
+        return "no replies yet"
+    return f"{s} seconds" if s < 60 else f"{s // 60} min {s % 60:02d} s"
+
+
+def summary_message(org: Organization, r: dict) -> tuple[str, str, str]:
+    """Subject, text and HTML for yesterday's summary."""
+    from datetime import date
+
+    day = date.fromisoformat(r["from"]).strftime("%A, %B %-d")
+    subject = f"[{org.name}] Yesterday: {r['questions']} questions, {r['answered_by_ai']} answered by AskOwl"
+    rows = [
+        (
+            "Questions",
+            f"{r['questions']} ({r['answered_by_ai']} answered by AskOwl, {r['passed_to_team']} passed to your team)",
+        ),
+        ("Website chats", str(r["chats"])),
+        ("Phone calls", f"{r['calls']} ({r['call_minutes']} min)"),
+        ("Bookings", f"{r['bookings']} new" + (f", {r['cancelled']} cancelled" if r["cancelled"] else "")),
+        ("Team's first reply", _fmt_secs(r["first_reply_seconds"])),
+        ("Late replies", str(r["late"])),
+        ("Customer ratings", f"{r['happy_percent']}% happy ({r['ratings']})" if r["ratings"] else "none yet"),
+    ]
+    top = r["top_team_questions"][:3]
+    text = f"{org.name} on {day}\n\n" + "\n".join(f"{k}: {v}" for k, v in rows)
+    if top:
+        text += "\n\nAsked your team most (add these to your documents so AskOwl can answer):\n" + "\n".join(
+            f"- {a['question']} ({a['count']})" for a in top
+        )
+    link = config.app_url("reports")
+    text += f"\n\nSee the full report: {link}\n"
+    lines = [f"<b>{escape(k)}</b>: {escape(v)}" for k, v in rows]
+    if top:
+        lines.append(
+            "<b>Asked your team most</b> (add these to your documents so AskOwl can answer):<br>"
+            + "<br>".join(f"• {escape(a['question'])} ({a['count']})" for a in top)
+        )
+    html = email.button_message(
+        heading=f"{org.name}: yesterday, {day}",
+        lines=lines,
+        button="Open reports",
+        link=link,
+        footer="You get this summary each morning as an owner or admin. Turn it off in Reports.",
+    )
+    return subject, text, html
+
+
+def send_daily_summaries(db) -> int:
+    """Each business, once a day after 8 am its time: email yesterday's numbers to owners and admins
+    (only if something happened). Two workers may run this; the day is claimed in the database first."""
+    from datetime import datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.services import reports
+
+    sent = 0
+    if not email.enabled():
+        return 0
+    for org in db.scalars(select(Organization).where(Organization.daily_summary.is_(True))).all():
+        now = datetime.now(reports.zone(org))
+        today = now.date().isoformat()
+        if now.hour < 8 or org.summary_sent_on == today:
+            continue
+        got = db.execute(
+            update(Organization)
+            .where(Organization.id == org.id, Organization.summary_sent_on != today)
+            .values(summary_sent_on=today)
+        )
+        db.commit()
+        if got.rowcount != 1:
+            continue
+        r = reports.build(db, org, days=1, end_local_date=now.date() - timedelta(days=1))
+        if not (r["questions"] or r["calls"] or r["bookings"] or r["chats"]):
+            continue
+        people = db.scalars(
+            select(User).where(User.org_id == org.id, User.role.in_(("owner", "admin")), User.notify_handoffs.is_(True))
+        ).all()
+        subject, text, html = summary_message(org, r)
+        for p in people:
+            try:
+                email.send(p.email, subject, text, html)
+                sent += 1
+            except email.EmailError as e:
+                log.warning("daily summary to user %s failed: %s", p.id, e)
+    return sent

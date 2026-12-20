@@ -47,6 +47,8 @@ class Organization(Base):
     reply_minutes_live: Mapped[int] = mapped_column(Integer, default=5)  # reply deadline, customer on the website
     reply_minutes_later: Mapped[int] = mapped_column(Integer, default=60)  # deadline when they left (email, call)
     late_action: Mapped[str] = mapped_column(String(8), default="move")  # move | alert, when the deadline passes
+    daily_summary: Mapped[bool] = mapped_column(Boolean, default=True)  # morning email to the owner and admins
+    summary_sent_on: Mapped[str] = mapped_column(String(10), default="")  # local date of the last summary
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
@@ -204,6 +206,7 @@ class Ticket(Base):
     assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # given to its person
     first_reply_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # team first responded
     late_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # deadline missed, handled
+    tags: Mapped[str] = mapped_column(String(200), default="")  # the team's labels, comma-separated
 
 
 class Service(Base):
@@ -289,6 +292,26 @@ class Chat(Base):
     rated_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     rated_agent_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # who the rating is about
     last_agent_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the last person who was in it
+    visitor_id: Mapped[str] = mapped_column(String(40), default="", index=True)  # same browser = same visitor
+    device: Mapped[str] = mapped_column(String(80), default="")  # e.g. "iPhone · Safari"
+    timezone: Mapped[str] = mapped_column(String(60), default="")  # the visitor's own, e.g. America/Chicago
+    current_page: Mapped[str] = mapped_column(String(300), default="")  # the page they're on now
+
+
+class Contact(Base):
+    """The team's own notes about a customer. The customer's history itself is gathered from chats, calls,
+    bookings and questions that share their email address or phone number (see services/contacts.py)."""
+
+    __tablename__ = "contacts"
+    __table_args__ = (UniqueConstraint("org_id", "key", name="uq_contact_key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    key: Mapped[str] = mapped_column(String(220))  # "e:ana@example.com" or "p:5615550142"
+    name: Mapped[str] = mapped_column(String(100), default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 
 class SavedReply(Base):

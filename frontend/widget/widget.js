@@ -154,6 +154,14 @@
   // The team can join from the dashboard; the widget checks for their replies every few seconds.
   var storeKey = "askowl-chat-" + slug, chat = null, shown = {}, pollTimer = null, chatStatus = "ai", agentName = "";
   try { chat = JSON.parse(sessionStorage.getItem(storeKey) || "null"); } catch (e) { chat = null; }
+  // The same browser keeps the same visitor id, so the team can see a returning customer.
+  var visitorId = "";
+  try {
+    visitorId = localStorage.getItem("askowl-vid") || "";
+    if (!visitorId) { visitorId = "v" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); localStorage.setItem("askowl-vid", visitorId); }
+  } catch (e) {}
+  var visitorTz = "";
+  try { visitorTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
   function saveChat() { try { chat ? sessionStorage.setItem(storeKey, JSON.stringify(chat)) : sessionStorage.removeItem(storeKey); } catch (e) {} }
   function markShown(id) { if (id) { shown[id] = 1; if (id > chat.last) chat.last = id; saveChat(); } }
 
@@ -222,7 +230,8 @@
 
   function poll(history) {
     if (!chat) return;
-    fetch(base() + "/chats/" + chat.id + "?after=" + (history ? 0 : chat.last) + (history ? "&history=1" : ""), { headers: { "X-Chat-Key": chat.key } })
+    fetch(base() + "/chats/" + chat.id + "?after=" + (history ? 0 : chat.last) + (history ? "&history=1" : "") +
+      "&page=" + encodeURIComponent(location.href.slice(0, 300)), { headers: { "X-Chat-Key": chat.key } })
       .then(function (r) { if (r.status === 404) { chat = null; saveChat(); return null; } return r.ok ? r.json() : null; })
       .then(function (s) {
         if (!s) return;
@@ -462,7 +471,8 @@
     fetch(api + "/api/public/" + encodeURIComponent(slug) + "/ask", {
       method: "POST",
       headers: headers,
-      body: JSON.stringify({ question: text, chat_id: chat ? chat.id : null, page: location.href.slice(0, 300), lang: lang }),
+      body: JSON.stringify({ question: text, chat_id: chat ? chat.id : null, page: location.href.slice(0, 300), lang: lang,
+        visitor_id: visitorId, tz: visitorTz }),
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {

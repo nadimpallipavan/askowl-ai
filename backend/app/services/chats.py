@@ -146,6 +146,78 @@ def visitor_state(db: Session, chat: Chat, after: int, with_own: bool = False) -
     }
 
 
+def _previous_chats(db: Session, chat: Chat) -> int:
+    """How many earlier chats came from the same browser (0 = first visit)."""
+    if not chat.visitor_id:
+        return 0
+    return (
+        db.scalar(
+            select(func.count(Chat.id)).where(
+                Chat.org_id == chat.org_id, Chat.visitor_id == chat.visitor_id, Chat.id < chat.id
+            )
+        )
+        or 0
+    )
+
+
+def device_of(user_agent: str) -> str:
+    """'iPhone · Safari' from a browser's User-Agent. Rough on purpose: it's a hint for the team."""
+    ua = user_agent or ""
+    system = next(
+        (
+            n
+            for k, n in (
+                ("iPhone", "iPhone"),
+                ("iPad", "iPad"),
+                ("Android", "Android"),
+                ("Windows", "Windows"),
+                ("Macintosh", "Mac"),
+                ("CrOS", "Chromebook"),
+                ("Linux", "Linux"),
+            )
+            if k in ua
+        ),
+        "",
+    )
+    browser = next(
+        (
+            n
+            for k, n in (
+                ("Edg/", "Edge"),
+                ("OPR/", "Opera"),
+                ("SamsungBrowser", "Samsung Internet"),
+                ("Firefox/", "Firefox"),
+                ("CriOS", "Chrome"),
+                ("Chrome/", "Chrome"),
+                ("Safari/", "Safari"),
+            )
+            if k in ua
+        ),
+        "",
+    )
+    return " · ".join(x for x in (system, browser) if x)[:80]
+
+
+def note_visitor(
+    db: Session, chat: Chat, visitor_id: str = "", tz: str = "", user_agent: str = "", page: str = ""
+) -> None:
+    """Remember who and where the visitor is: same browser (returning visitor), device, time zone, current page."""
+    import re as _re
+
+    changed = False
+    vid = _re.sub(r"[^A-Za-z0-9_-]", "", visitor_id or "")[:40]
+    if vid and not chat.visitor_id:
+        chat.visitor_id, changed = vid, True
+    if tz and not chat.timezone and _re.fullmatch(r"[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}", tz):
+        chat.timezone, changed = tz[:60], True
+    if user_agent and not chat.device:
+        chat.device, changed = device_of(user_agent), True
+    if page and page[:300] != chat.current_page:
+        chat.current_page, changed = page[:300], True
+    if changed:
+        db.commit()
+
+
 def visitor_typing(db: Session, chat: Chat) -> None:
     if chat.status == "human" and not _recent(chat.visitor_typing_at, 2):
         chat.visitor_typing_at = _now()
@@ -302,6 +374,10 @@ def to_dict(db: Session, chat: Chat, names: dict[int, str] | None = None) -> dic
         "created_at": chat.created_at.isoformat(),
         "last_message_at": chat.last_message_at.isoformat(),
         "visitor_typing": chat.status == "human" and _recent(chat.visitor_typing_at),
+        "device": chat.device,
+        "timezone": chat.timezone,
+        "current_page": chat.current_page or chat.page,
+        "previous_chats": _previous_chats(db, chat),
         "rating": {"value": chat.rating, "comment": chat.rating_comment} if chat.rating is not None else None,
     }
 

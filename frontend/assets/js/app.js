@@ -132,7 +132,7 @@ function showAuth() {
 const loaders = {};
 let current = "overview";
 
-const ADMIN_VIEWS = new Set(["research", "install", "connections", "developers", "invoices", "team", "settings", "billing"]);  // appointments: everyone
+const ADMIN_VIEWS = new Set(["reports", "research", "install", "connections", "developers", "invoices", "team", "settings", "billing"]);  // appointments: everyone
 const isAgent = () => session.get()?.user?.role === "agent";
 
 function go(view) {
@@ -1661,13 +1661,33 @@ $("capacity").onchange = async e => {
   catch (ex) { toast(ex.message); }
 };
 
+let ibQuery = "", ibTagFilter = "";
 loaders.inbox = async () => {
   loadTeam();
-  const [items, counts] = await Promise.all([api(`/api/inbox?view=${ibView}`), api("/api/inbox/counts")]);
+  loadTagOptions("ibTag", "/api/inbox/tags", ibTagFilter);
+  if (ibQuery) return runSearch();
+  const [items, counts] = await Promise.all([api(`/api/inbox?view=${ibView}&tag=${encodeURIComponent(ibTagFilter)}`), api("/api/inbox/counts")]);
   $("ibNeeds").textContent = counts.open || ""; $("ibMine").textContent = counts.mine || "";
   document.querySelectorAll("#ibTabs button").forEach(b => b.classList.toggle("on", b.dataset.v === ibView));
-  const empty = {needs: "Nobody needs a person right now. AskOwl is handling everything.", mine: "Nothing is assigned to you.",
+  const empty = ibTagFilter ? `Nothing here is tagged “${esc(ibTagFilter)}”.` : {needs: "Nobody needs a person right now. AskOwl is handling everything.", mine: "Nothing is assigned to you.",
     live: "Nobody is on your website right now.", done: "Nothing finished in the last 30 days yet."}[ibView];
+  drawIbList(items, empty);
+};
+
+async function runSearch() {
+  const items = await api(`/api/inbox/search?q=${encodeURIComponent(ibQuery)}`).catch(() => []);
+  document.querySelectorAll("#ibTabs button").forEach(b => b.classList.remove("on"));
+  drawIbList(ibTagFilter ? items.filter(i => i.tags.includes(ibTagFilter)) : items, `Nothing matches “${esc(ibQuery)}”.`);
+}
+
+async function loadTagOptions(id, url, current) {
+  const tags = await api(url).catch(() => []);
+  const sel = $(id), keep = current || sel.value;
+  sel.innerHTML = `<option value="">All tags</option>` + tags.map(t => `<option value="${esc(t.tag)}">${esc(t.tag)} (${t.count})</option>`).join("");
+  sel.value = tags.some(t => t.tag === keep) ? keep : "";
+}
+
+function drawIbList(items, empty) {
   $("ibList").innerHTML = items.length ? items.map(c => {
     const [cls, label] = c.status === "done" ? ["step-none", "Done"] : STEP[c.next];
     const who = c.handler ? (c.handler.id === session.get().user.id ? "You" : esc(c.handler.name)) : "Unassigned";
@@ -1676,10 +1696,10 @@ loaders.inbox = async () => {
         <span class="small muted">${c.status === "done" ? when(c.last_at) : waited(c.since)}</span></div>
       <div class="q">${esc(c.question || "Chatting with AskOwl")}${c.questions > 1 ? ` <span class="muted">+${c.questions - 1} more</span>` : ""}</div>
       <div class="foot">${c.late ? `<span class="step step-late">${LATE_LABEL[c.late.kind]} · ${c.late.minutes} min</span>` : ""}<span class="step ${cls}">${label}</span><span class="small muted">${esc(channelName(c.channel))} · ${who}</span></div>
+      ${c.tags?.length ? `<div class="tag-row">${c.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
     </button>`;
   }).join("") : `<div class="empty muted">${empty}</div>`;
-  if (ibRef && !items.some(c => c.ref === ibRef) && ibView !== "done" && ibView !== "live") { /* keep it open: it may have just been done */ }
-};
+}
 
 function ibOpen(ref) {
   ibRef = ref; ibSig = ""; ibMsgCount = 0;
@@ -1764,6 +1784,7 @@ function ibRender(d) {
   const head = `<div class="ib-head">
       <div><h2>${d.online ? `<span class="online-dot" title="On the website now"></span>` : ""}${esc(d.name)}${langTag(d)}</h2>
         <div class="small muted">${[channelName(d.channel), d.email, d.phone_display, d.after_hours ? "Came in after hours" : ""].filter(Boolean).map(esc).join(" · ")}</div>
+        ${visitorLine(d)}
         ${d.chat?.rating ? `<div class="rated ${d.chat.rating.value > 0 ? "good" : "bad"}">${d.chat.rating.value > 0 ? "👍 Rated the chat good" : "👎 Rated the chat bad"}${d.chat.rating.comment ? `: “${esc(d.chat.rating.comment)}”` : ""}</div>` : ""}</div>
       <div class="ib-head-actions">${ibHandlerSelect(d)}${d.status === "done" ? `<button class="ghost" data-ib="reopen">Reopen</button>` : d.tickets.length ? `<button class="ghost" data-ib="done">Mark done</button>` : ""}</div>
     </div>`;
@@ -1780,7 +1801,11 @@ function ibRender(d) {
       ? "Nobody on the team was free. Take it yourself or set someone to Available."
       : d.late.kind === "customer_waiting" ? `The customer's last message has no answer from ${esc(d.handler?.name || "the team")}.`
       : `${esc(d.handler?.name || "The person handling it")} hasn't joined, written or called yet.`}</div>` : "";
-  $("ibOpen").innerHTML = head + lateBox + ibNext(d) + `
+  const tagBox = d.tickets.length ? `<div class="tag-edit" id="ibTags">${d.tags.map(t => `<span class="chip">${esc(t)}<button type="button" data-untag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join("")}
+      <input id="ibTagInput" maxlength="24" placeholder="${d.tags.length ? "Add a tag" : "Add a tag, e.g. billing"}" aria-label="Add a tag">
+      ${d.contact_key ? `<button type="button" class="link" data-profile="${esc(d.contact_key)}">See customer profile</button>` : ""}</div>`
+    : d.contact_key ? `<div class="tag-edit"><button type="button" class="link" data-profile="${esc(d.contact_key)}">See customer profile</button></div>` : "";
+  $("ibOpen").innerHTML = head + tagBox + lateBox + ibNext(d) + `
     <section class="ib-section"><h3>Conversation</h3>${convo}</section>
     ${answers.length ? `<section class="ib-section"><h3>Their answers</h3><dl class="answers">${answers.map(x => `<dt>${esc(x.q)}</dt><dd>${esc(x.a)}</dd>`).join("")}</dl></section>` : ""}
     ${d.tickets.length ? `<section class="ib-section"><h3>Notes and history <span class="small muted">(only your team sees these)</span></h3>${history}
@@ -1790,7 +1815,26 @@ function ibRender(d) {
   ibWire(d, me);
 }
 
+function visitorLine(d) {
+  const c = d.chat; if (!c) return "";
+  const page = (c.current_page || "").replace(/^https?:\/\/[^/]+/, "") || "/";
+  const bits = [c.current_page ? `${d.online ? "On" : "Last on"} <b>${esc(page.slice(0, 60))}</b>` : "", esc(c.device || ""),
+    c.timezone ? esc(c.timezone.replace(/_/g, " ")) : "",
+    c.previous_chats ? `Returning visitor (${c.previous_chats} earlier chat${c.previous_chats > 1 ? "s" : ""})` : "First visit"].filter(Boolean);
+  return `<div class="visitor small muted">${bits.join(" · ")}</div>`;
+}
+
 function ibWire(d) {
+  const tagInput = $("ibTagInput");
+  const saveTags = tags => api(`/api/inbox/${encodeURIComponent(d.ref)}/tags`, {method: "PUT", json: {tags}})
+    .then(() => { ibSig = ""; ibRefresh(true); loaders.inbox(); }).catch(ex => toast(ex.message));
+  if (tagInput) tagInput.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== ",") return;
+    e.preventDefault();
+    const t = tagInput.value.trim(); if (t) saveTags([...d.tags, t]);
+  });
+  $("ibOpen").querySelectorAll("[data-untag]").forEach(b => b.onclick = () => saveTags(d.tags.filter(t => t !== b.dataset.untag)));
+  $("ibOpen").querySelectorAll("[data-profile]").forEach(b => b.onclick = () => openContact(b.dataset.profile));
   document.querySelectorAll("#ibOpen .composer").forEach(c => wireComposer(c, d));
   const after = async (p, msg) => {
     try { await p; if (msg) toast(msg); ibSig = ""; await Promise.all([ibRefresh(true), loaders.inbox()]); refreshBadge(); }
@@ -2000,11 +2044,138 @@ function chime() {
 $("ibList").addEventListener("click", e => { const b = e.target.closest("[data-ref]"); if (b) ibOpen(b.dataset.ref); });
 $("ibTabs").addEventListener("click", e => {
   const b = e.target.closest("[data-v]"); if (!b) return;
-  ibView = b.dataset.v; loaders.inbox();
+  ibView = b.dataset.v; ibQuery = ""; $("ibSearch").value = ""; loaders.inbox();
 });
+let ibSearchTimer = null;
+$("ibSearch").addEventListener("input", e => {
+  clearTimeout(ibSearchTimer);
+  ibSearchTimer = setTimeout(() => { ibQuery = e.target.value.trim().length >= 2 ? e.target.value.trim() : ""; loaders.inbox(); }, 300);
+});
+$("ibTag").onchange = e => { ibTagFilter = e.target.value; loaders.inbox(); };
 // Make sure the team list is ready for "Handled by".
 const _ibLoad = loaders.inbox;
 loaders.inbox = async () => { if (!teamMembers.length) teamMembers = await api("/api/members").catch(() => []); return _ibLoad(); };
+
+// ---------------- Contacts ----------------
+// One profile per customer (by email or phone), with everything that happened, newest first.
+let ctKey = null, ctQuery = "", ctTagFilter = "";
+const CT_STATUS = {open: ["warn", "Needs a person"], done: ["gray", "Done"]};
+
+loaders.contacts = async () => {
+  const people = await api(`/api/contacts?q=${encodeURIComponent(ctQuery)}&tag=${encodeURIComponent(ctTagFilter)}`);
+  const tags = {};
+  people.forEach(p => p.tags.forEach(t => tags[t] = (tags[t] || 0) + 1));
+  const sel = $("ctTag"), keep = ctTagFilter;
+  if (!ctQuery && !ctTagFilter) sel.innerHTML = `<option value="">All tags</option>` + Object.entries(tags).sort().map(([t, n]) => `<option value="${esc(t)}">${esc(t)} (${n})</option>`).join("");
+  sel.value = keep;
+  $("ctList").innerHTML = people.length ? people.map(p => `
+    <button class="ib-item ${p.key === ctKey ? "on" : ""}" data-ct="${esc(p.key)}">
+      <div class="top"><b>${esc(p.name || p.email || p.phone)}</b><span class="small muted">${ago(p.last)}</span></div>
+      <div class="q small muted">${esc([p.email, p.phone].filter(Boolean).join(" · "))}</div>
+      <div class="foot">${p.open ? `<span class="step step-call">Needs a person</span>` : ""}
+        <span class="small muted">${[p.chats && `${p.chats} chat${p.chats > 1 ? "s" : ""}`, p.calls && `${p.calls} call${p.calls > 1 ? "s" : ""}`,
+          p.bookings && `${p.bookings} booking${p.bookings > 1 ? "s" : ""}`].filter(Boolean).join(" · ") || `${p.questions} question${p.questions > 1 ? "s" : ""}`}</span></div>
+      ${p.tags.length ? `<div class="tag-row">${p.tags.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>` : ""}
+    </button>`).join("")
+    : `<div class="empty muted">${ctQuery || ctTagFilter ? "Nobody matches." : "No customers yet. When someone leaves an email or phone number, or calls, they appear here."}</div>`;
+  if (ctKey) showContact(ctKey, false);
+};
+
+async function showContact(key, scroll = true) {
+  ctKey = key;
+  document.querySelectorAll("#ctList [data-ct]").forEach(b => b.classList.toggle("on", b.dataset.ct === key));
+  let p;
+  try { p = await api(`/api/contacts/profile?key=${encodeURIComponent(key)}`); }
+  catch (ex) { return toast(ex.message); }
+  $("ctEmpty").classList.add("hidden"); $("ctOpen").classList.remove("hidden");
+  const line = e => {
+    if (e.kind === "conversation") return `<li><span class="tl-kind">${e.channel === "voice" ? "Call" : "Chat"}</span>
+      <div><b>${esc(e.title)}</b><div class="small muted">${when(e.at)} · ${CT_STATUS[e.status]?.[1] || ""}${e.handler ? " · " + esc(e.handler) : ""}${e.rating ? (e.rating.value > 0 ? " · 👍 rated good" : " · 👎 rated bad") : ""}</div></div>
+      <button class="link" data-ctopen="${esc(e.ref)}">Open</button></li>`;
+    if (e.kind === "booking") return `<li><span class="tl-kind">Booking</span><div><b>${esc(e.title)}</b><div class="small muted">For ${when(e.start)} · ${e.status === "cancelled" ? "Cancelled" : "Booked"} ${when(e.at)}</div></div>
+      <button class="link" data-go="appointments">Open</button></li>`;
+    return `<li><span class="tl-kind">Call</span><div><b>${esc(e.title)}</b><div class="small muted">${when(e.at)} · ${Math.round(e.seconds / 60)} min</div></div>
+      <button class="link" data-ctcall="${e.id}">Open</button></li>`;
+  };
+  $("ctOpen").innerHTML = `
+    <div class="ib-head"><div><h2>${esc(p.name || p.email || p.phone)}</h2>
+      <div class="small muted">${[p.email && contactLink(p.email), p.phone && contactLink(p.phone)].filter(Boolean).join(" · ")}</div>
+      <div class="small muted">First seen ${ago(p.first)} · last seen ${ago(p.last)}</div></div></div>
+    <form id="ctForm" class="ct-form" novalidate>
+      <div class="sr-row"><label>Name<input name="name" maxlength="100" value="${esc(p.name || "")}"></label>
+        <label>Tags<input name="tags" maxlength="200" value="${esc(p.tags.join(", "))}" placeholder="vip, new customer"></label></div>
+      <label>Notes for your team<textarea name="notes" rows="3" maxlength="5000" placeholder="e.g. Prefers morning appointments">${esc(p.notes)}</textarea></label>
+      <div class="row"><button class="primary">Save</button></div>
+    </form>
+    <section class="ib-section"><h3>History</h3>${p.timeline.length ? `<ul class="timeline">${p.timeline.map(line).join("")}</ul>` : `<p class="muted small">Nothing yet.</p>`}</section>`;
+  $("ctForm").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api(`/api/contacts/profile?key=${encodeURIComponent(key)}`, {method: "PUT",
+        json: {name: f.name.value.trim(), notes: f.notes.value, tags: f.tags.value.split(",").map(t => t.trim()).filter(Boolean)}});
+      toast("Saved"); loaders.contacts();
+    } catch (ex) { toast(ex.message); }
+  };
+  if (scroll && matchMedia("(max-width: 900px)").matches) $("ctPane").scrollIntoView({behavior: "smooth"});
+}
+
+function openContact(key) { go("contacts"); setTimeout(() => showContact(key), 250); }
+
+$("ctList").addEventListener("click", e => { const b = e.target.closest("[data-ct]"); if (b) showContact(b.dataset.ct); });
+$("ctOpen").addEventListener("click", async e => {
+  const o = e.target.closest("[data-ctopen]");
+  if (o) { go("inbox"); return setTimeout(() => ibOpen(o.dataset.ctopen), 250); }
+  const c = e.target.closest("[data-ctcall]");
+  if (c) { go("calls"); setTimeout(() => showCall(+c.dataset.ctcall), 300); }
+});
+let ctTimer = null;
+$("ctSearch").addEventListener("input", e => { clearTimeout(ctTimer); ctTimer = setTimeout(() => { ctQuery = e.target.value.trim(); loaders.contacts(); }, 300); });
+$("ctTag").onchange = e => { ctTagFilter = e.target.value; loaders.contacts(); };
+
+// ---------------- Reports ----------------
+let rpDays = 30;
+const pctOr = v => v == null ? "–" : `${v}%`;
+loaders.reports = async () => {
+  const r = await api(`/api/reports?days=${rpDays}`);
+  $("rpSummary").checked = r.daily_summary;
+  document.querySelectorAll("#rpDays button").forEach(b => b.classList.toggle("on", +b.dataset.d === rpDays));
+  const maxDay = Math.max(1, ...r.by_day.map(d => d.ai + d.team)), maxHour = Math.max(1, ...r.by_hour);
+  const kpi = (label, value, sub) => `<div class="card kpi"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub || ""}</div></div>`;
+  const hourName = h => h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`;
+  $("rpBody").innerHTML = `
+    <div class="kpis rp-kpis">
+      ${kpi("Questions", r.questions, `${r.chats} chats · ${r.calls} calls`)}
+      ${kpi("Answered by AskOwl", pctOr(r.ai_rate), `${r.answered_by_ai} answered, ${r.passed_to_team} to your team`)}
+      ${kpi("Team's first reply", r.first_reply_seconds == null ? "–" : secs(r.first_reply_seconds), `${r.late} late`)}
+      ${kpi("Happy customers", pctOr(r.happy_percent), `${r.ratings} rating${r.ratings === 1 ? "" : "s"}`)}
+      ${kpi("Bookings", r.bookings, r.cancelled ? `${r.cancelled} cancelled` : "")}
+      ${kpi("Call minutes", r.call_minutes, `${r.calls} calls`)}
+    </div>
+    <div class="rp-grid">
+      <section class="card rp-card"><h2>Questions each day</h2>
+        <div class="rp-bars" role="img" aria-label="Questions per day, answered by AskOwl and passed to the team">${r.by_day.map(d => `
+          <div class="rp-bar" title="${d.date}: ${d.ai} answered by AskOwl, ${d.team} to your team">
+            <span class="team" style="height:${100 * d.team / maxDay}%"></span><span class="ai" style="height:${100 * d.ai / maxDay}%"></span></div>`).join("")}</div>
+        <div class="legend small muted"><span class="dot ai"></span>Answered by AskOwl <span class="dot team"></span>Passed to your team <span class="spacer"></span>${esc(r.from)} to ${esc(r.to)}</div></section>
+      <section class="card rp-card"><h2>Busiest hours</h2>
+        <div class="rp-bars hours" role="img" aria-label="Questions by hour of day">${r.by_hour.map((n, h) => `
+          <div class="rp-bar" title="${hourName(h)}: ${n}"><span class="ai" style="height:${100 * n / maxHour}%"></span><i>${h % 3 === 0 ? hourName(h) : ""}</i></div>`).join("")}</div></section>
+    </div>
+    <div class="rp-grid">
+      <section class="card rp-card"><h2>Your team</h2>${r.people.length ? `<div class="table-wrap"><table class="rp-table"><thead><tr><th>Person</th><th>Customers</th><th>Replies</th><th>First reply</th><th>Late</th><th>Happy</th></tr></thead><tbody>
+        ${r.people.map(p => `<tr><td>${esc(p.name)}</td><td>${p.handled}</td><td>${p.replies}</td><td>${p.first_reply_seconds == null ? "–" : secs(p.first_reply_seconds)}</td>
+          <td class="${p.late ? "unhappy" : ""}">${p.late}</td><td>${p.ratings ? `${p.happy_percent}% (${p.ratings})` : "–"}</td></tr>`).join("")}</tbody></table></div>`
+        : `<p class="muted small">Nobody on the team handled a customer in this period.</p>`}</section>
+      <section class="card rp-card"><h2>Asked your team most</h2>${r.top_team_questions.length ? `<ol class="top-q">${r.top_team_questions.map(a => `<li>${esc(a.question)} <span class="muted">(${a.count})</span></li>`).join("")}</ol>
+        <p class="small muted">Add the answers to your <a data-go="knowledge">Knowledge base</a> and AskOwl will answer these itself.</p>` : `<p class="muted small">Nothing was passed to your team.</p>`}</section>
+    </div>`;
+};
+$("rpDays").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (b) { rpDays = +b.dataset.d; loaders.reports(); } });
+$("rpSummary").onchange = async e => {
+  try { await api("/api/reports/summary", {method: "PUT", json: {on: e.target.checked}}); toast(e.target.checked ? "You'll get a summary each morning" : "Morning summary turned off"); }
+  catch (ex) { toast(ex.message); e.target.checked = !e.target.checked; }
+};
 
 // ---------------- Questions before a handoff (Settings) ----------------
 const INTAKE_KINDS = {text: "Short answer", long: "Longer answer", choice: "Pick one option", phone: "Phone number", email: "Email"};

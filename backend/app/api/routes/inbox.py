@@ -1,6 +1,7 @@
 """The Inbox (every role): one list of customers who need a person, with the right next step for each."""
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, admin, current
@@ -23,10 +24,22 @@ router = APIRouter(prefix="/api/inbox", tags=["inbox"])
 @router.get("")
 def list_inbox(
     view: str = Query("needs", pattern=r"^(needs|mine|live|done)$"),
+    tag: str = Query("", max_length=24),
     cur: Current = Depends(current),
     db: Session = Depends(get_db),
 ):
-    return inbox.list_for(db, cur.org, cur.user, view)
+    return inbox.list_for(db, cur.org, cur.user, view, tag)
+
+
+@router.get("/tags")
+def tags_in_use(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return inbox.tags_in_use(db, cur.org)
+
+
+@router.get("/search")
+def search(q: str = Query("", max_length=100), cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """Find any conversation, open or done, by what was said, a name, an email or a phone number."""
+    return inbox.search(db, cur.org, q)
 
 
 @router.get("/counts")
@@ -115,6 +128,15 @@ def email_reply(ref: str, body: ReplyIn, cur: Current = Depends(current), db: Se
 @router.post("/{ref}/notes", status_code=201)
 def add_note(ref: str, body: NoteIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
     return _run(inbox.note, db, cur, ref, body.body)
+
+
+class TagsIn(BaseModel):
+    tags: list[str] = Field(default_factory=list, max_length=8)
+
+
+@router.put("/{ref}/tags")
+def set_tags(ref: str, body: TagsIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    return _run(inbox.set_tags, db, cur, ref, body.tags)
 
 
 @router.post("/{ref}/suggest")

@@ -137,6 +137,13 @@ _ADDED_COLUMNS = [
     ("chats", "rated_at", "TIMESTAMP"),  # v0.50
     ("chats", "rated_agent_id", "INTEGER"),  # v0.50
     ("chats", "last_agent_id", "INTEGER"),  # v0.50
+    ("chats", "visitor_id", "VARCHAR(40) NOT NULL DEFAULT ''"),  # v0.51
+    ("chats", "device", "VARCHAR(80) NOT NULL DEFAULT ''"),  # v0.51
+    ("chats", "timezone", "VARCHAR(60) NOT NULL DEFAULT ''"),  # v0.51
+    ("chats", "current_page", "VARCHAR(300) NOT NULL DEFAULT ''"),  # v0.51
+    ("tickets", "tags", "VARCHAR(200) NOT NULL DEFAULT ''"),  # v0.51
+    ("organizations", "daily_summary", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.51
+    ("organizations", "summary_sent_on", "VARCHAR(10) NOT NULL DEFAULT ''"),  # v0.51
 ]
 
 

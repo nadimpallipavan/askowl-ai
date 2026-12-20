@@ -150,6 +150,7 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
         db.commit()
     out["chat_id"] = chat.id
     out["lang"] = lang
+    chats.note_visitor(db, chat, body.visitor_id, body.tz, request.headers.get("user-agent", ""), body.page)
     try:
         chats.add(db, chat, "visitor", body.question)
         if chat.status == "human":
@@ -220,7 +221,13 @@ def rate_chat(slug: str, chat_id: int, body: RatingIn, request: Request, db: Ses
 
 @router.get("/{slug}/chats/{chat_id}")
 def chat_updates(
-    slug: str, chat_id: int, request: Request, after: int = 0, history: bool = False, db: Session = Depends(get_db)
+    slug: str,
+    chat_id: int,
+    request: Request,
+    after: int = 0,
+    history: bool = False,
+    page: str = "",
+    db: Session = Depends(get_db),
 ):
     """The widget checks here every few seconds for replies from the team. Needs the chat's X-Chat-Key."""
     if not poll_limit.allow(client_ip(request)):
@@ -231,6 +238,8 @@ def chat_updates(
     except LookupError as e:
         raise HTTPException(404, "Chat not found.") from e
     chats.seen(db, chat)
+    if page:
+        chats.note_visitor(db, chat, page=page)  # the page they're reading now, for the team
     return chats.visitor_state(db, chat, after, with_own=history)  # history: reopening the page shows everything
 
 

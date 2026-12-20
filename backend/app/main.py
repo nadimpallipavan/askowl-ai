@@ -79,11 +79,12 @@ async def _hourly() -> None:
 async def _every_minute() -> None:
     """Customers waiting too long for the team: move them to someone free and tell the owner (routing.check_late).
     Both server workers run this; each late moment is claimed in the database, so it's handled once."""
-    from app.services import routing
+    from app.services import notifications, routing
 
     def run() -> None:
         with SessionLocal() as db:
             routing.check_late(db)
+            notifications.send_daily_summaries(db)  # once a day per business, after 8 am its time
 
     await asyncio.sleep(60)
     while True:

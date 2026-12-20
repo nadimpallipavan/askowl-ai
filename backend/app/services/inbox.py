@@ -130,8 +130,17 @@ def _item(
             else (email or (f"Website visitor #{chat.id}" if chat else f"Customer #{latest.id}"))
         )
     late = lateness(org, rows, chat, last, online, is_open)
+    tags: list[str] = []
+    for t in rows:
+        for tag in (t.tags or "").split(","):
+            if tag and tag not in tags:
+                tags.append(tag)
+    from app.services.contacts import key_of
+
     return {
         "ref": ref,
+        "tags": tags,
+        "contact_key": key_of(email or phone),  # opens their profile in Contacts
         "late": {"kind": late["kind"], "minutes": late["minutes"]} if late else None,
         "chat_id": chat.id if chat else None,
         "ticket_id": latest.id if latest else None,
@@ -205,7 +214,12 @@ def _active_chats(db: Session, org: Organization, online_only: bool = False) -> 
     return db.scalars(q.limit(200)).all()
 
 
-def list_for(db: Session, org: Organization, user: User | None, view: str = "needs") -> list[dict]:
+def list_for(db: Session, org: Organization, user: User | None, view: str = "needs", tag: str = "") -> list[dict]:
+    items = _list(db, org, user, view)
+    return [i for i in items if tag in i["tags"]] if tag else items
+
+
+def _list(db: Session, org: Organization, user: User | None, view: str = "needs") -> list[dict]:
     if view not in VIEWS:
         view = "needs"
     if view == "done":
@@ -393,3 +407,82 @@ def suggest(db: Session, org: Organization, ref: str) -> dict:
         "note": "Drafted from your documents. Check it, then send.",
         "sources": [s.get("source", "") for s in (a.sources or [])][:3],
     }
+
+
+def set_tags(db: Session, org: Organization, actor: User, ref: str, tags: list[str]) -> None:
+    """Labels for the whole conversation (all its questions), e.g. "billing", "complaint", "vip"."""
+    from app.services.contacts import clean_tags
+
+    rows, _chat = _load(db, org, ref)
+    if not rows:
+        raise InboxError("Tags can be added once the customer has asked for a person.")
+    value = clean_tags(tags)
+    for t in rows:
+        t.tags = value[:200]
+    db.commit()
+
+
+def tags_in_use(db: Session, org: Organization) -> list[dict]:
+    counts: dict[str, int] = {}
+    for raw in db.scalars(select(Ticket.tags).where(Ticket.org_id == org.id, Ticket.tags != "")):
+        for tag in raw.split(","):
+            if tag:
+                counts[tag] = counts.get(tag, 0) + 1
+    return [{"tag": t, "count": n} for t, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))]
+
+
+def search(db: Session, org: Organization, q: str) -> list[dict]:
+    """Every conversation (open or done) whose words, name, email or phone match."""
+    from sqlalchemy import or_
+
+    from app.db.models import ChatMessage
+
+    q = " ".join((q or "").split())[:100]
+    if len(q) < 2:
+        return []
+    like = f"%{q}%"
+    rows = db.scalars(
+        select(Ticket)
+        .where(
+            Ticket.org_id == org.id,
+            Ticket.channel != "playground",
+            Ticket.status.in_(("handoff", "closed")),
+            or_(
+                Ticket.question.ilike(like),
+                Ticket.answer.ilike(like),
+                Ticket.contact.ilike(like),
+                Ticket.contact_name.ilike(like),
+                Ticket.caller.ilike(like),
+                Ticket.tags.ilike(like),
+            ),
+        )
+        .order_by(Ticket.id.desc())
+        .limit(200)
+    ).all()
+    chat_ids = set(
+        db.scalars(
+            select(ChatMessage.chat_id)
+            .where(
+                ChatMessage.org_id == org.id, ChatMessage.sender.in_(("visitor", "agent")), ChatMessage.text.ilike(like)
+            )
+            .limit(200)
+        )
+    )
+    chat_ids |= set(
+        db.scalars(
+            select(Chat.id)
+            .where(Chat.org_id == org.id, or_(Chat.visitor_name.ilike(like), Chat.visitor_contact.ilike(like)))
+            .limit(200)
+        )
+    )
+    refs = {ref_of(t) for t in rows} | {f"chat:{c}" for c in chat_ids}
+    out = []
+    for ref in refs:
+        try:
+            out.append(detail(db, org, ref))
+        except LookupError:
+            continue
+    out = [
+        {k: v for k, v in d.items() if k not in ("tickets", "chat")} for d in out if d["tickets"] or d["chat_status"]
+    ]
+    return sorted(out, key=lambda i: i["last_at"], reverse=True)[:50]

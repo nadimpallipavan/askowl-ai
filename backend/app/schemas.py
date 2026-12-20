@@ -23,6 +23,8 @@ class AskRequest(BaseModel):
     chat_id: int | None = None  # website chat: continue this conversation (its key goes in the X-Chat-Key header)
     page: str = Field("", max_length=300)  # website chat: the page it was opened on
     lang: str | None = Field(None, max_length=5)  # the visitor's chosen language ("en", "es")
+    visitor_id: str = Field("", max_length=40)  # website chat: the same browser keeps the same id (returning visitor)
+    tz: str = Field("", max_length=60)  # website chat: the visitor's time zone, e.g. America/Chicago
 
 
 class SettingsUpdate(BaseModel):
