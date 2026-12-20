@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Current, current
 from app.db.models import Appointment, Chat, ChatMessage, SiteImport, Ticket, TicketEvent
 from app.db.session import get_db
-from app.schemas import AssignIn, CloseQuestionIn, NoteIn, TicketUpdate
+from app.schemas import AssignIn, CloseQuestionIn, NoteIn, ReplyIn, TicketUpdate
 from app.services import evals, install, tickets
 
 router = APIRouter(prefix="/api", tags=["tickets"])
@@ -39,7 +39,20 @@ def ticket_detail(ticket_id: int, cur: Current = Depends(current), db: Session =
 @router.patch("/tickets/{ticket_id}")
 def update_ticket(ticket_id: int, body: TicketUpdate, cur: Current = Depends(current), db: Session = Depends(get_db)):
     """Staff closes a handed-off ticket (or reopens it) and can leave a note."""
-    t = tickets.set_status(db, cur.user, _ticket(db, cur, ticket_id), body.status, body.note)
+    try:
+        t = tickets.set_status(db, cur.user, _ticket(db, cur, ticket_id), body.status, body.note, body.notify_customer)
+    except tickets.TicketError as e:
+        raise HTTPException(400, str(e)) from e
+    return tickets.detail(db, t)
+
+
+@router.post("/tickets/{ticket_id}/reply")
+def reply_ticket(ticket_id: int, body: ReplyIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
+    """Email the team's answer to the customer who was passed to a person."""
+    try:
+        t = tickets.reply(db, cur.user, _ticket(db, cur, ticket_id), body.body, body.close)
+    except tickets.TicketError as e:
+        raise HTTPException(400, str(e)) from e
     return tickets.detail(db, t)
 
 

@@ -613,7 +613,10 @@ const EVENT_TEXT = {
   closed: e => `${esc(e.author)} marked it done`,
   reopened: e => `${esc(e.author)} reopened it`,
   contact: () => "The customer left contact details",
+  reply: e => `${esc(e.author)} replied to the customer by email`,
+  notified: e => `${esc(e.author)} emailed the customer that it's taken care of`,
 };
+const isEmail = c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((c || "").trim());
 
 function contactLink(c) {
   if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c)) return `<a href="mailto:${encodeURIComponent(c)}">${esc(c)}</a>`;
@@ -645,7 +648,7 @@ loaders.tickets = async () => {
   teamMembers = members;
   $("ticketTable").querySelector("tbody").innerHTML = rows.length ? rows.map(t => {
     const [cls, label] = STATUS[t.status] || ["gray", t.status];
-    const action = t.status === "handoff" ? `<button class="ghost" data-close="${t.id}">Mark done</button>`
+    const action = t.status === "handoff" ? `<button class="ghost" data-close="${t.id}" ${isEmail(t.contact) ? "data-mail" : ""}>Mark done</button>`
       : t.status === "closed" ? `<button class="link" data-reopen="${t.id}">Reopen</button>` : "";
     return `<tr class="${openTicket === t.id ? "picked" : ""}"><td>${t.id}</td><td class="small">${when(t.created_at)}</td><td>${fromCell(t)}</td>
       <td>${esc(t.question)}${langTag(t)}${t.after_hours ? ' <span class="tag gray" title="Came in while you were closed">After hours</span>' : ""}${t.question_en ? `<div class="small muted">In English: ${esc(t.question_en)}</div>` : ""}<div class="reply">${esc(t.answer.slice(0, 180))}${t.answer.length > 180 ? "…" : ""}</div></td>
@@ -659,7 +662,7 @@ async function showTicket(id, scroll = true) {
   const t = await api(`/api/tickets/${id}`);
   openTicket = t.id;
   const [cls, label] = STATUS[t.status] || ["gray", t.status];
-  const actions = t.status === "handoff" ? `<button class="primary" data-close="${t.id}">Mark done</button>`
+  const actions = t.status === "handoff" ? `<button class="ghost" data-close="${t.id}" ${isEmail(t.contact) && t.email_on ? "data-mail" : ""}>Mark done</button>`
     : t.status === "closed" ? `<button class="ghost" data-reopen="${t.id}">Reopen</button>` : "";
   const events = t.events.length ? `<ul class="events">${t.events.map(e =>
     `<li><span class="small muted">${when(e.at)}</span> · ${(EVENT_TEXT[e.kind] || (() => esc(e.kind)))(e)}${e.body && e.kind !== "assigned" ? `<div class="reply">${esc(e.body)}</div>` : ""}</li>`).join("")}</ul>`
@@ -677,6 +680,7 @@ async function showTicket(id, scroll = true) {
     ${t.intake && t.intake.length ? `<dl class="answers">${t.intake.map(x => `<dt>${esc(x.q)}</dt><dd>${esc(x.a)}</dd>`).join("")}</dl>` : ""}
     ${t.call_id && t.channel === "voice" ? `<p class="small"><button class="link" data-opencall="${esc(t.call_id)}">Open the call transcript</button></p>`
       : t.chat_id ? `<p class="small"><button class="link" data-openchat="${t.chat_id}">Open the chat</button></p>` : ""}
+    ${replyBox(t)}
     <h3 class="mt">History</h3>${events}
     <form id="noteForm" class="stack" novalidate><textarea name="body" maxlength="2000" placeholder="Add a note for the team, e.g. 'Called back, booked for Friday'"></textarea>
       <div class="row"><button class="ghost">Add note</button>${actions}</div></form>`;
@@ -689,14 +693,47 @@ async function showTicket(id, scroll = true) {
     try { await api(`/api/tickets/${t.id}/notes`, {method: "POST", json: {body}}); showTicket(t.id, false); }
     catch (ex) { toast(ex.message); }
   };
+  const rf = $("ticketReplyForm");
+  if (rf) rf.onsubmit = async e => {
+    e.preventDefault();
+    const body = rf.body.value.trim(), close = e.submitter?.value === "close";
+    if (!body) return toast("Write your reply first");
+    rf.querySelectorAll("button").forEach(b => b.disabled = true);
+    try {
+      await api(`/api/tickets/${t.id}/reply`, {method: "POST", json: {body, close}});
+      toast(close ? "Reply sent and ticket marked done" : "Reply sent to the customer");
+      loaders.tickets(); refreshBadge();
+    } catch (ex) { toast(ex.message); rf.querySelectorAll("button").forEach(b => b.disabled = false); }
+  };
   if (scroll) box.scrollIntoView({behavior: "smooth", block: "start"});
 }
 
-async function setTicket(id, status) {
-  const note = status === "closed" ? (prompt("Add a note (optional), e.g. 'Called back, fixed':") ?? null) : "";
+// How the team can answer this customer: email from the dashboard, a call back, or no way back.
+function replyBox(t) {
+  if (t.status === "ai_resolved") return "";
+  const who = esc(t.contact_name || "the customer");
+  if (isEmail(t.contact)) {
+    if (!t.email_on) return `<div class="reply-off small">Email isn't set up on this server yet, so you can't reply from here. Write to ${who} at ${contactLink(t.contact)}.</div>`;
+    const done = t.status === "handoff" ? `<button class="primary" value="close">Send and mark done</button><button class="ghost" value="send">Send reply</button>`
+      : `<button class="primary" value="send">Send reply</button>`;
+    return `<form id="ticketReplyForm" class="reply-form" novalidate>
+      <h3 class="mt">Reply to ${who}</h3>
+      <textarea name="body" maxlength="5000" rows="5" placeholder="Write your answer. It's emailed to ${esc(t.contact.trim())} from your business name."></textarea>
+      <div class="row">${done}</div>
+      <p class="small muted">If they write back, their answer goes straight to your email inbox.${t.chat_id ? " If their chat is still open, they see it there too." : ""}</p></form>`;
+  }
+  const phone = (t.contact || t.caller || "").replace(/[^\d+]/g, "");
+  if (phone.length >= 7) return `<div class="reply-call"><a class="btn ghost" href="tel:${esc(phone)}">Call back ${esc(t.contact || t.caller)}</a><span class="small muted">${who === "the customer" ? "They" : who} left a phone number, not an email.</span></div>`;
+  return `<div class="reply-off small">${t.channel === "web" ? "The customer didn't leave an email or phone number, so there's no way to reply." : ""}</div>`;
+}
+
+async function setTicket(id, status, mail = false) {
+  const note = status === "closed" ? (prompt("Add a note for your team (optional), e.g. 'Called back, fixed':") ?? null) : "";
   if (note === null) return;
-  await api(`/api/tickets/${id}`, {method: "PATCH", json: {status, note}});
-  toast(status === "closed" ? "Ticket closed" : "Ticket reopened");
+  const notify = status === "closed" && mail && confirm("Also email the customer that their question is taken care of?");
+  try { await api(`/api/tickets/${id}`, {method: "PATCH", json: {status, note, notify_customer: notify}}); }
+  catch (ex) { return toast(notify ? `${ex.message} The ticket is still open.` : ex.message); }
+  toast(status === "closed" ? (notify ? "Ticket closed and the customer was emailed" : "Ticket closed") : "Ticket reopened");
   loaders.tickets(); refreshBadge();
 }
 
@@ -1969,7 +2006,7 @@ document.addEventListener("click", async (e) => {
       if (!confirm(`Remove ${t.dataset.name}? The assistant will stop using it.`)) return;
       await api(`/api/documents/${t.dataset.del}`, {method: "DELETE"}); toast("Removed"); loaders.knowledge();
     }
-    else if (t.dataset.close) await setTicket(t.dataset.close, "closed");
+    else if (t.dataset.close) await setTicket(t.dataset.close, "closed", "mail" in t.dataset);
     else if (t.dataset.reopen) await setTicket(t.dataset.reopen, "handoff");
     else if (t.dataset.delcase) { await api(`/api/eval/cases/${t.dataset.delcase}`, {method: "DELETE"}); loaders.evals(); }
     else if (t.dataset.copy) { await navigator.clipboard.writeText($(t.dataset.copy).textContent); toast("Copied"); }

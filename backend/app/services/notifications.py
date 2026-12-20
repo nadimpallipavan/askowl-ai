@@ -159,3 +159,108 @@ def send_booking_emails(appointment_id: int) -> int:
     except Exception:  # noqa: BLE001 - background job
         log.exception("booking emails for appointment %s failed", appointment_id)
     return sent
+
+
+# ---------------- Emails to the customer who was passed to the team ----------------
+# The confirmation is triggered by an anonymous website visitor typing an address, so it carries no text they
+# wrote (nothing to abuse for spam) and each business sends at most CUSTOMER_ACKS_PER_HOUR an hour.
+customer_acks_per_org = Limiter(30, 60 * 60)
+
+CUSTOMER_TEXT = {
+    "en": {
+        "ack_subject": "We got your question: {org}",
+        "ack_heading": "Thanks, we got your question",
+        "ack_body": "The assistant on our website passed your question to our team. Someone will reply to this "
+        "email address as soon as they can.",
+        "ack_footer": "You're getting this because you left this email address in the chat on {org}'s website.",
+        "reply_subject": "Re: your question to {org}",
+        "reply_footer": "Just reply to this email if you need anything else.",
+        "your_question": "Your question",
+        "solved_subject": "Your question is taken care of: {org}",
+        "solved_body": "Good news: our team has taken care of your question. If you need anything else, just reply "
+        "to this email.",
+    },
+    "es": {
+        "ack_subject": "Recibimos su pregunta: {org}",
+        "ack_heading": "Gracias, recibimos su pregunta",
+        "ack_body": "El asistente de nuestro sitio web pasó su pregunta a nuestro equipo. Alguien le responderá a "
+        "este correo lo antes posible.",
+        "ack_footer": "Recibe este correo porque dejó esta dirección en el chat del sitio web de {org}.",
+        "reply_subject": "Re: su pregunta a {org}",
+        "reply_footer": "Si necesita algo más, solo responda a este correo.",
+        "your_question": "Su pregunta",
+        "solved_subject": "Su pregunta está resuelta: {org}",
+        "solved_body": "Buenas noticias: nuestro equipo resolvió su pregunta. Si necesita algo más, solo responda a "
+        "este correo.",
+    },
+}
+
+
+def _ct(t: Ticket, key: str, org: Organization) -> str:
+    return CUSTOMER_TEXT.get(t.lang or "en", CUSTOMER_TEXT["en"])[key].format(org=org.name)
+
+
+def is_email(contact: str) -> bool:
+    import re
+
+    return bool(re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", (contact or "").strip()))
+
+
+def dispatch_customer_ack(ticket_id: int) -> None:
+    """Queue the "we got your question" email to the customer. Never raises."""
+    if not email.enabled():
+        return
+    try:
+        _pool.submit(send_customer_ack, ticket_id)
+    except RuntimeError:
+        pass
+
+
+def send_customer_ack(ticket_id: int) -> int:
+    try:
+        with session.SessionLocal() as db:
+            t = db.get(Ticket, ticket_id)
+            org = db.get(Organization, t.org_id) if t else None
+            if not t or not org or t.status != "handoff" or not is_email(t.contact):
+                return 0
+            if not customer_acks_per_org.allow(str(org.id)):
+                return 0
+            body, footer = _ct(t, "ack_body", org), _ct(t, "ack_footer", org)
+            html = email.button_message(
+                heading=_ct(t, "ack_heading", org), lines=[escape(body)], button="", link="", footer=footer
+            )
+            email.send(
+                t.contact, _ct(t, "ack_subject", org), f"{body}\n\n{org.name}\n\n{footer}\n", html, from_name=org.name
+            )
+            return 1
+    except email.EmailError as e:
+        log.warning("customer confirmation for ticket %s failed: %s", ticket_id, e)
+    except Exception:  # noqa: BLE001 - background job: log, never crash
+        log.exception("customer confirmation for ticket %s failed", ticket_id)
+    return 0
+
+
+def send_customer_reply(org: Organization, t: Ticket, agent: User, body: str, solved: bool = False) -> None:
+    """Email the team's answer (or a short "it's solved" note) to the customer. Replies go to the agent.
+    Raises email.EmailError so the agent sees at once if it didn't go."""
+    who = agent.name or agent.email
+    text_body = _ct(t, "solved_body", org) if solved else body.strip()
+    subject = _ct(t, "solved_subject" if solved else "reply_subject", org)
+    question = " ".join(t.question.split())[:500]
+    text = (
+        f"{text_body}\n\n{who}\n{org.name}\n\n{_ct(t, 'reply_footer', org)}\n\n"
+        f"> {_ct(t, 'your_question', org)}: {question}\n"
+    )
+    paras = [escape(p).replace("\n", "<br>") for p in text_body.split("\n\n") if p.strip()]
+    html = email.button_message(
+        heading=org.name,
+        lines=paras
+        + [
+            f"{escape(who)}<br>{escape(org.name)}",
+            f'<span style="color:#6b7280">{escape(_ct(t, "your_question", org))}: {escape(question)}</span>',
+        ],
+        button="",
+        link="",
+        footer=_ct(t, "reply_footer", org),
+    )
+    email.send(t.contact.strip(), subject, text, html, reply_to=agent.email, from_name=org.name)

@@ -533,3 +533,15 @@ tbody tr:hover td { background:#f9f9fb }
   .auth-pitch li { color: #c9cbe0; }
   .auth-pitch li::before { border-color: #f0b96b; }
 }
+
+/* Ticket: reply to the customer */
+.reply-form { margin-top:18px; padding:16px; border:1px solid var(--line); border-radius:12px; background:#fff }
+.reply-form h3 { margin-top:0 }
+.reply-form textarea { width:100%; min-height:110px; margin:8px 0 10px }
+.reply-form .row { display:flex; gap:8px; flex-wrap:wrap }
+.reply-form p { margin:10px 0 0 }
+.reply-call { margin-top:18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.reply-call .btn { display:inline-flex; align-items:center; padding:9px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; color:var(--ink); text-decoration:none; font-weight:600 }
+.reply-call .btn:hover { border-color:var(--brand) }
+.reply-off { margin-top:18px; padding:12px 14px; border-radius:10px; background:var(--mint); color:var(--ink) }
+.reply-off:empty { display:none }

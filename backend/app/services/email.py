@@ -27,12 +27,15 @@ def _one_line(text: str) -> str:
     return " ".join(str(text).split())  # no line breaks in headers
 
 
-def send(to: str, subject: str, text: str, html: str | None = None) -> None:
+def send(to: str, subject: str, text: str, html: str | None = None, reply_to: str = "", from_name: str = "") -> None:
+    """Send one email. from_name shows a business's own name; replies go to reply_to when given."""
     if not enabled():
         raise EmailError("Email is not set up on this server.")
     msg = EmailMessage()
-    msg["From"] = formataddr((_one_line(config.SMTP_FROM_NAME), config.SMTP_FROM))
+    msg["From"] = formataddr((_one_line(from_name or config.SMTP_FROM_NAME)[:80], config.SMTP_FROM))
     msg["To"] = _one_line(to)
+    if reply_to:
+        msg["Reply-To"] = _one_line(reply_to)
     msg["Subject"] = _one_line(subject)
     msg["Message-ID"] = make_msgid(domain=config.SMTP_FROM.rsplit("@", 1)[-1] or None)
     msg.set_content(text)
@@ -69,12 +72,12 @@ ROLE_TEXT = {
 
 
 def button_message(heading: str, lines: list[str], button: str, link: str, footer: str) -> str:
-    """A simple branded HTML email with one button. Every value is escaped."""
+    """A simple branded HTML email with one button (or none, when button is empty). Every value is escaped."""
     font = "font-family:-apple-system,Segoe UI,Arial,sans-serif"
     table = 'role="presentation" width="100%" cellpadding="0" cellspacing="0"'
     card = "max-width:520px;background:#fff;border:1px solid #e5e7eb;border-radius:12px"
     btn = (
-        "display:inline-block;background:#4f46e5;color:#fff;text-decoration:none;"
+        "display:inline-block;background:#2c3285;color:#fff;text-decoration:none;"
         "padding:12px 20px;border-radius:8px;font-weight:600"
     )
     small = "font-size:13px;color:#6b7280"
@@ -85,12 +88,16 @@ def button_message(heading: str, lines: list[str], button: str, link: str, foote
         f'<table {table} style="{card}">'
         f'<tr><td style="padding:28px 28px 8px;font-size:18px;font-weight:700">{escape(heading)}</td></tr>'
         f'<tr><td style="padding:8px 28px;font-size:15px;line-height:1.55">{paragraphs}'
-        f'<a href="{escape(link, quote=True)}" style="{btn};margin-top:8px">{escape(button)}</a>'
-        f'<p style="margin:20px 0 0;{small}">{escape(footer)} '
-        f"If the button doesn't work, copy this address into your browser:<br>"
-        f'<span style="word-break:break-all">{escape(link)}</span></p>'
-        '<div style="height:24px"></div>'
-        "</td></tr></table></td></tr></table></body></html>"
+        + (
+            f'<a href="{escape(link, quote=True)}" style="{btn};margin-top:8px">{escape(button)}</a>'
+            f'<p style="margin:20px 0 0;{small}">{escape(footer)} '
+            f"If the button doesn't work, copy this address into your browser:<br>"
+            f'<span style="word-break:break-all">{escape(link)}</span></p>'
+            if button
+            else f'<p style="margin:20px 0 0;{small}">{escape(footer)}</p>'
+        )
+        + '<div style="height:24px"></div>'
+        + "</td></tr></table></td></tr></table></body></html>"
     )
 
 

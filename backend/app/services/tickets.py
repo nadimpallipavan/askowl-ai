@@ -99,12 +99,17 @@ def add_contact(
         given = intake.answers_for_web(org, answers or {})
     except intake.IntakeError as e:
         raise TicketError(str(e)) from e
+    new_address = contact.lower() != (t.contact or "").strip().lower()
     t.contact_name, t.contact = name, contact
     if given:
         t.intake = json.dumps([{"q": x["q"], "a": x["a"]} for x in given])
     _event(db, t, "contact", f"{name} · {contact}" if name else contact)
     db.commit()
     _webhook(db, t, "handoff.updated", "contact")
+    from app.services import notifications
+
+    if new_address and t.status == "handoff" and notifications.is_email(contact):
+        notifications.dispatch_customer_ack(t.id)  # "we got your question", in the background
     return t
 
 
@@ -139,8 +144,27 @@ def add_note(db: Session, actor: User, t: Ticket, body: str) -> Ticket:
     return t
 
 
-def set_status(db: Session, actor: User, t: Ticket, status: str, note: str = "") -> Ticket:
+def _email_customer(db: Session, actor: User, t: Ticket, body: str = "", solved: bool = False) -> None:
+    from app.services import email, notifications
+
+    if not notifications.is_email(t.contact):
+        raise TicketError("This customer didn't leave an email address, so you can't email them from here.")
+    if not email.enabled():
+        raise TicketError("Email isn't set up on this server yet, so nothing can be sent to the customer.")
+    org = db.get(Organization, t.org_id)
+    try:
+        notifications.send_customer_reply(org, t, actor, body, solved=solved)
+    except email.EmailError as e:
+        raise TicketError(f"The email didn't go: {e}") from e
+
+
+def set_status(
+    db: Session, actor: User, t: Ticket, status: str, note: str = "", notify_customer: bool = False
+) -> Ticket:
     changed = t.status != status
+    if changed and status == "closed" and notify_customer:
+        _email_customer(db, actor, t, solved=True)  # before closing, so a failed email leaves it open
+        _event(db, t, "notified", "", actor)
     if changed:
         _event(db, t, "closed" if status == "closed" else "reopened", note.strip()[:2000], actor)
     elif note.strip():
@@ -154,10 +178,40 @@ def set_status(db: Session, actor: User, t: Ticket, status: str, note: str = "")
     return t
 
 
+def reply(db: Session, actor: User, t: Ticket, body: str, close: bool = False) -> Ticket:
+    """Email the team's answer to the customer, show it in their website chat if it's still open,
+    keep it on the ticket's history, and optionally mark the ticket done."""
+    body = body.strip()
+    if not body:
+        raise TicketError("Write your reply first.")
+    _email_customer(db, actor, t, body[:5000])
+    _event(db, t, "reply", body[:5000], actor)
+    if t.chat_id:
+        from app.db.models import Chat
+        from app.services import chats
+
+        chat = db.get(Chat, t.chat_id)
+        if chat and chat.org_id == t.org_id and chat.status != "closed":
+            try:
+                chats.add(db, chat, "agent", body[:5000], author=actor)
+            except chats.ChatError:
+                pass  # the chat is full; the email still went
+    db.commit()
+    _webhook(db, t, "handoff.updated", "replied", actor)
+    if close and t.status != "closed":
+        set_status(db, actor, t, "closed")
+    return t
+
+
 def detail(db: Session, t: Ticket) -> dict:
     events = db.scalars(select(TicketEvent).where(TicketEvent.ticket_id == t.id).order_by(TicketEvent.id)).all()
+    from app.services import email
+
     return to_dict(t, db) | {
-        "events": [{"kind": e.kind, "author": e.author, "body": e.body, "at": e.created_at.isoformat()} for e in events]
+        "events": [
+            {"kind": e.kind, "author": e.author, "body": e.body, "at": e.created_at.isoformat()} for e in events
+        ],
+        "email_on": email.enabled(),  # whether replies to the customer can be emailed from this server
     }
 
 

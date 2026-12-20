@@ -42,6 +42,12 @@ class SettingsUpdate(BaseModel):
 class TicketUpdate(BaseModel):
     status: str = Field(..., pattern=r"^(closed|handoff)$")
     note: str = Field("", max_length=2000)
+    notify_customer: bool = False  # closing: also email the customer that it's taken care of
+
+
+class ReplyIn(BaseModel):
+    body: str = Field(..., min_length=1, max_length=5000)
+    close: bool = False
 
 
 class EvalCaseIn(BaseModel):

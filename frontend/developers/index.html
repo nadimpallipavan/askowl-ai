@@ -218,7 +218,7 @@ print(r.json()["answer"])</code></pre>
         <thead><tr><th scope="col">Event</th><th scope="col">When</th></tr></thead>
         <tbody>
           <tr><td><code>handoff.created</code></td><td>A question was handed to your team (chat, phone or API).</td></tr>
-          <tr><td><code>handoff.updated</code></td><td>Contact details left, assigned, closed or reopened.</td></tr>
+          <tr><td><code>handoff.updated</code></td><td>Contact details left, assigned, replied to by email, closed or reopened. The <code>change</code> field says which: <code>contact</code>, <code>assigned</code>, <code>replied</code>, <code>closed</code> or <code>reopened</code>.</td></tr>
           <tr><td><code>appointment.booked</code></td><td>An appointment was booked.</td></tr>
           <tr><td><code>appointment.cancelled</code></td><td>An appointment was cancelled.</td></tr>
           <tr><td><code>call.ended</code></td><td>A phone call ended, with its summary and transcript.</td></tr>
