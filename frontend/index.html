@@ -12,7 +12,7 @@
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/night.css?v=0.59.0">
+  <link rel="stylesheet" href="/assets/css/night.css?v=0.59.1">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -76,13 +76,20 @@
     </div>
     <div class="wrap lift">
       <figure class="panel">
-        <div class="transcript" aria-label="Example call transcript">
-          <p class="t-head"><b>Call from (561) 555-0142</b><span>9:42 PM · 1 min 12 s</span></p>
-          <p><span>Caller</span>How much is a cleaning without insurance?</p>
-          <p class="owl"><span>AskOwl</span>A cleaning and checkup is $120. Would you like to book one?</p>
-          <p><span>Caller</span>Yes, Tuesday morning if you can.</p>
-          <p class="owl"><span>AskOwl</span>Tuesday at 9:30 is free. You're booked, and a confirmation is on its way.</p>
-          <p class="t-foot">✓ Booked: Cleaning, Tuesday 9:30 AM</p>
+        <div class="call" aria-label="Example phone call answered by AskOwl">
+          <div class="call-head">
+            <span class="call-av" aria-hidden="true"><img src="/assets/owl.svg" alt="" width="26" height="26"></span>
+            <div class="call-who"><b>AskOwl is on a call</b><span>(561) 555-0142 · BrightSmile Dental</span></div>
+            <span class="live"><i></i>Live 01:12</span>
+          </div>
+          <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="lines play">
+            <p class="ln them"><span>Caller</span>How much is a cleaning without insurance?</p>
+            <p class="ln owl"><span>AskOwl</span>A cleaning and checkup is $120. Would you like to book one?</p>
+            <p class="ln them"><span>Caller</span>Yes, Tuesday morning if you can.</p>
+            <p class="ln owl"><span>AskOwl</span>Tuesday at 9:30 is free. You're booked, and a confirmation is on its way.</p>
+            <div class="done"><span class="done-ic" aria-hidden="true">✓</span><div><b>Booked: Cleaning, Tue 9:30 AM</b><span>Added to your calendar · Text confirmation sent</span></div></div>
+          </div>
         </div>
       </figure>
     </div>
@@ -101,12 +108,21 @@
     </div>
     <div class="wrap lift">
       <figure class="panel">
-        <div class="chat" aria-label="Example website chat">
-          <p class="chat-top"><b>BrightSmile Dental</b><span>Online</span></p>
-          <p class="bub them">Do you take Delta Dental?</p>
-          <p class="bub us">Yes, we're in network with Delta Dental, Aetna, Cigna and MetLife.<small>From your insurance page</small></p>
-          <p class="bub them">Can I bring my dog?</p>
-          <p class="bub us">Let me check with the team. Sam will be with you in a moment.</p>
+        <div class="cw" aria-label="Example website chat">
+          <div class="cw-head">
+            <span class="cw-logo" aria-hidden="true">BS</span>
+            <div><b>BrightSmile Dental</b><span><i></i>Replies instantly</span></div>
+            <span class="cw-x" aria-hidden="true">×</span>
+          </div>
+          <div class="cw-body play">
+            <p class="m them">Do you take Delta Dental?</p>
+            <div class="m us"><img src="/assets/owl.svg" alt="" width="22" height="22"><p>Yes, we're in network with Delta Dental, Aetna, Cigna and MetLife.<small><span aria-hidden="true">▤</span> From your insurance page</small></p></div>
+            <p class="m them">Can I bring my dog?</p>
+            <p class="m note"><span>S</span>Sam from the front desk joined</p>
+            <div class="m us"><span class="ini" aria-hidden="true">S</span><p>Of course! We have water bowls at the front. See you soon.</p></div>
+            <div class="chips" aria-hidden="true"><span>Book a visit</span><span>Prices</span><span>Opening hours</span></div>
+          </div>
+          <div class="cw-input" aria-hidden="true"><span>Type a message…</span><b>↑</b></div>
         </div>
       </figure>
     </div>
@@ -236,6 +252,6 @@
 <script src="/assets/js/orbit.js?v=0.59.0"></script>
 <script>AskOwlOrbit.mount(document.getElementById("orbit"), {counter: document.getElementById("answered")});</script>
 <script src="/assets/js/film.js?v=0.59.0" defer></script>
-<script src="/assets/js/landing.js?v=0.59.0" defer></script>
+<script src="/assets/js/landing.js?v=0.59.1" defer></script>
 </body>
 </html>
