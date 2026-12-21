@@ -12,7 +12,7 @@
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/night.css?v=0.59.1">
+  <link rel="stylesheet" href="/assets/css/night.css?v=0.59.2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -63,19 +63,17 @@
     </div>
   </section>
 
-  <section class="block has-film" id="product" aria-labelledby="phone-title">
-    <div class="scene scene-phone">
-      <video muted playsinline preload="none" poster="/assets/media/phone-start.webp" data-src="/assets/media/phone.mp4" data-end="/assets/media/phone-end.webp" aria-label="Film: a phone rings on an empty reception desk at night and glows amber as the call is answered."></video>
-      <div class="wrap scene-copy">
-        <div class="copy">
+  <section class="block lux lux-phone" id="product" aria-labelledby="phone-title">
+    <div class="wrap lux-grid">
+      <div class="copy">
         <p class="kind">Phone</p>
         <h2 id="phone-title">Picks up the phone.</h2>
         <p>Get a local number or forward your own. Callers ask out loud and hear the answer in a natural voice. Anything that needs a person goes to your team, with a transcript.</p>
-      </div>
-      </div>
-    </div>
-    <div class="wrap lift">
-      <figure class="panel">
+        <ul class="points"><li>A local number, or forward your own</li><li>A transcript of every call</li><li>Hands off to your team when it should</li></ul>
+        </div>
+      <figure class="stage">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="ring">
         <div class="call" aria-label="Example phone call answered by AskOwl">
           <div class="call-head">
             <span class="call-av" aria-hidden="true"><img src="/assets/owl.svg" alt="" width="26" height="26"></span>
@@ -91,23 +89,22 @@
             <div class="done"><span class="done-ic" aria-hidden="true">✓</span><div><b>Booked: Cleaning, Tue 9:30 AM</b><span>Added to your calendar · Text confirmation sent</span></div></div>
           </div>
         </div>
+        </div>
       </figure>
     </div>
   </section>
 
-  <section class="block has-film" aria-labelledby="chat-title">
-    <div class="scene scene-chat">
-      <video muted playsinline preload="none" poster="/assets/media/chat-start.webp" data-src="/assets/media/chat.mp4" data-end="/assets/media/chat-end.webp" aria-label="Film: chat bubbles rise from a laptop in a closed café and turn amber."></video>
-      <div class="wrap scene-copy right">
-        <div class="copy">
+  <section class="block lux lux-chat" aria-labelledby="chat-title">
+    <div class="wrap lux-grid flip">
+      <div class="copy">
         <p class="kind">Website chat</p>
         <h2 id="chat-title">Answers on your website.</h2>
         <p>One line of code adds the chat to any site. It answers from your own pages, in your customer's language, and your team can step in at any moment. WhatsApp, Messenger and Instagram work the same way.</p>
-      </div>
-      </div>
-    </div>
-    <div class="wrap lift">
-      <figure class="panel">
+        <ul class="points"><li>One line of code on any site</li><li>Answers only from your own pages</li><li>WhatsApp, Messenger and Instagram too</li></ul>
+        </div>
+      <figure class="stage">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="ring">
         <div class="cw" aria-label="Example website chat">
           <div class="cw-head">
             <span class="cw-logo" aria-hidden="true">BS</span>
@@ -123,6 +120,7 @@
             <div class="chips" aria-hidden="true"><span>Book a visit</span><span>Prices</span><span>Opening hours</span></div>
           </div>
           <div class="cw-input" aria-hidden="true"><span>Type a message…</span><b>↑</b></div>
+        </div>
         </div>
       </figure>
     </div>
@@ -252,6 +250,6 @@
 <script src="/assets/js/orbit.js?v=0.59.0"></script>
 <script>AskOwlOrbit.mount(document.getElementById("orbit"), {counter: document.getElementById("answered")});</script>
 <script src="/assets/js/film.js?v=0.59.0" defer></script>
-<script src="/assets/js/landing.js?v=0.59.1" defer></script>
+<script src="/assets/js/landing.js?v=0.59.2" defer></script>
 </body>
 </html>

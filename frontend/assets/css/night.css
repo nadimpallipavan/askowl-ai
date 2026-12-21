@@ -275,7 +275,7 @@ a { color: var(--ink); }
 }
 
 /* v0.59: richer phone + chat example screens */
-.lift .panel { background: radial-gradient(70% 60% at 50% 0%, rgba(240,185,107,.10), transparent 70%), var(--raised); padding: 56px 48px; }
+.panel { background: radial-gradient(70% 60% at 50% 0%, rgba(240,185,107,.10), transparent 70%), var(--raised); padding: 56px 48px; }
 .js-play .play > * { opacity: 0; transform: translateY(10px); transition: opacity .55s ease, transform .55s ease; }
 .js-play .play > .in { opacity: 1; transform: none; }
 
@@ -334,7 +334,7 @@ p.m.them { align-self: flex-end; max-width: 78%; padding: 10px 14px; border-radi
 .cw-input b { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--amber); color: #1b1206; }
 
 @media (max-width: 640px) {
-  .lift .panel { padding: 22px 14px; }
+  .panel { padding: 22px 14px; }
   .call { padding: 16px; border-radius: 22px; }
   .call-head { flex-wrap: wrap; }
   .live { order: 3; margin: 2px 0 0 62px; }
@@ -348,3 +348,53 @@ p.m.them { align-self: flex-end; max-width: 78%; padding: 10px 14px; border-radi
   .call-av::after, .live i, .wave i { animation: none; }
   .wave i { height: 50%; }
 }
+.block + .block.has-film { border-top: 0; }
+
+/* v0.59.2: "lux" sections — dark stage, breathing glow, light tracing the screen's edge */
+@property --sweep { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.lux { position: relative; overflow: hidden; padding: 160px 0; isolation: isolate; }
+.block.lux + .block { border-top: 1px solid var(--line); }
+.lux::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background-image: radial-gradient(rgba(255,255,255,.075) 1px, transparent 1.2px); background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(60% 70% at 72% 50%, #000 0%, transparent 75%); mask-image: radial-gradient(60% 70% at 72% 50%, #000 0%, transparent 75%); }
+.lux-chat::before { -webkit-mask-image: radial-gradient(60% 70% at 28% 50%, #000 0%, transparent 75%); mask-image: radial-gradient(60% 70% at 28% 50%, #000 0%, transparent 75%); }
+.lux-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 96px; align-items: center; }
+.lux-grid.flip .copy { order: 2; }
+.lux .copy h2 { font-size: clamp(44px, 5.4vw, 76px); line-height: 1; letter-spacing: -.05em;
+  background: linear-gradient(180deg, #ffffff 30%, #b9b3a8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lux .copy p:not(.kind) { font-size: 18.5px; }
+.points { list-style: none; margin: 36px 0 0; padding: 0; display: grid; gap: 0; max-width: 30em; }
+.points li { display: flex; align-items: center; gap: 14px; padding: 15px 0; border-top: 1px solid var(--line); color: var(--ink); font-size: 16px; }
+.points li:last-child { border-bottom: 1px solid var(--line); }
+.points li::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px rgba(240,185,107,.14), 0 0 14px rgba(240,185,107,.6); }
+
+.stage { position: relative; margin: 0; display: grid; place-items: center; padding: 24px 0; }
+.halo { position: absolute; left: 50%; top: 50%; width: 120%; aspect-ratio: 1; translate: -50% -50%; z-index: -1; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(240,185,107,.42), rgba(240,150,80,.16) 45%, rgba(110,90,200,.08) 70%, transparent);
+  filter: blur(30px); animation: breathe 9s ease-in-out infinite; }
+.lux-chat .halo { background: radial-gradient(closest-side, rgba(240,185,107,.34), rgba(150,110,230,.18) 50%, transparent); }
+@keyframes breathe { 0%, 100% { opacity: .75; scale: .94; } 50% { opacity: 1; scale: 1.04; } }
+.ring { position: relative; width: 100%; max-width: 520px; padding: 1.5px; border-radius: 28px;
+  background: conic-gradient(from var(--sweep), rgba(255,255,255,.07) 0deg, rgba(255,255,255,.07) 250deg, rgba(240,185,107,.0) 270deg, #f0b96b 320deg, #fff3dc 340deg, rgba(240,185,107,0) 360deg);
+  animation: sweep 7s linear infinite;
+  box-shadow: 0 50px 120px -20px rgba(0,0,0,.8), 0 0 80px -10px rgba(240,185,107,.18); }
+.lux-chat .ring { max-width: 440px; }
+@keyframes sweep { to { --sweep: 360deg; } }
+.ring > .call, .ring > .cw { max-width: none; border-radius: 26.5px; border: 0; }
+.ring > .call { background: linear-gradient(180deg, #15161d, #0d0e13); }
+.ring > .cw { background: #0f1016; }
+
+@media (max-width: 1020px) {
+  .lux { padding: 112px 0; }
+  .lux-grid { grid-template-columns: 1fr; gap: 56px; }
+  .lux-grid.flip .copy { order: 0; }
+  .lux::before, .lux-chat::before { -webkit-mask-image: radial-gradient(70% 50% at 50% 70%, #000, transparent 75%); mask-image: radial-gradient(70% 50% at 50% 70%, #000, transparent 75%); }
+}
+@media (max-width: 640px) {
+  .lux { padding: 80px 0; }
+  .lux .copy h2 { font-size: 44px; }
+  .ring { border-radius: 24px; }
+  .ring > .call, .ring > .cw { border-radius: 22.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .halo, .ring { animation: none; } }
+.lux .kind, .scene-copy .kind { font: 600 15px var(--body); letter-spacing: 0; }
