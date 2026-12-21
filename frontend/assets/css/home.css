@@ -431,3 +431,41 @@ thead th { font: 650 15px var(--head); }
 @media (max-width: 1180px) { .plans.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .plans.four { grid-template-columns: 1fr; } }
 .plan.featured li { color: var(--snow); } .plan.featured .for, .plan.featured .per { color: var(--mist); }
+
+/* Readable middle (v0.55.1): a dark top banner, then one warm light page with dark text, then a dark closing
+   section and footer. Product pictures (figures) stay dark, like real app screens. */
+.lt, .day.lt, .faq-band.lt {
+  --night: #f6f4ee; --night-2: #ffffff; --night-3: #efece4;
+  --snow: #10132a; --snow-rgb: 16, 19, 42; --mist: #4a4e63; --hair-rgb: 16, 19, 42;
+  --linen: #f6f4ee; --paper: #ffffff; --ink: #10132a; --ink-2: #4a4e63; --ink-3: #7a7d90; --line: #e2ded3;
+  --tint: #ecebf7; --brand: #2c3285; --brand-2: #3a41a3; --accent-ink: #94590e; --glow-rgb: 255, 255, 255;
+  background: #f6f4ee; color: #10132a;
+}
+.lt figure, .lt .code-card {
+  --night: #090c18; --night-2: #0f1324; --night-3: #171c33; --snow: #f2f0ea; --snow-rgb: 242, 240, 234;
+  --mist: #a0a5bd; --hair-rgb: 200, 208, 244; --glow-rgb: 58, 70, 168; color: var(--snow);
+}
+.lt figure.code-card { background: #090c18; }
+.proof.lt { padding-top: 110px; }
+.proof.lt .proof-grid { border-top: 0; padding-top: 0; }
+.step.lt::before { display: none; }
+.lt .tile { box-shadow: 0 1px 2px rgba(16, 19, 42, .04); }
+.lt .gaps b, .lt .score .zero dd { color: var(--accent-ink); }
+.lt a, .day.lt a, .faq-band.lt a { color: var(--brand); }
+.lt .btn.light { background: var(--brand); color: #fff; }
+.lt .btn.light:hover { background: var(--brand-2); }
+.lt .btn.lamp { background: var(--brand); color: #fff; }
+.lt .btn.lamp:hover { background: var(--brand-2); }
+.lt .plan.featured { background: #fff; border: 2px solid var(--brand); box-shadow: 0 30px 60px -36px rgba(44, 50, 133, .45); }
+.lt .plan .flag { background: var(--brand); color: #fff; }
+.lt .plan li::before { background: var(--brand); }
+.lt .toggle button span { color: var(--brand); background: var(--tint); }
+.lt .toggle button.on { background: #10132a; color: #fff; }
+.lt .toggle button.on span { background: #f0b96b; color: #10132a; }
+.lt .vs .us { background: var(--tint); }
+.lt .vs thead .us, .lt .matrix td.y { color: var(--brand); }
+.lt .builders li { background: #fff; }
+.lt .who-grid dd { color: var(--ink-2); }
+.lt .kicker-s, .lt .step-copy .label { color: var(--accent-ink); }
+.trust-band.lt + .faq-band.lt { border-top: 1px solid var(--line); }
+.lt .step-copy .tag { color: var(--accent-ink); }
