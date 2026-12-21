@@ -4,453 +4,272 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AskOwl: the AI receptionist that answers every call and chat</title>
-  <meta name="description" content="AskOwl answers your phone and website chat day and night, books appointments, and hands anything it isn't sure about to your team. Learns your business from your website. 14-day free trial, no card needed. Plans from $19 a month.">
-  <meta property="og:title" content="AskOwl: a front desk that answers every call and chat">
-  <meta property="og:description" content="Answers calls and chats from your own website and documents, books appointments, and never makes things up. 14-day free trial.">
+  <meta name="description" content="AskOwl answers your phone and website chat day and night, books appointments, and hands anything it isn't sure about to your team. 14-day free trial, no card needed. Plans from $19 a month.">
+  <meta property="og:title" content="AskOwl: never miss a customer again">
+  <meta property="og:description" content="Answers calls and chats from your own information, books appointments, and never makes things up. 14-day free trial.">
   <meta property="og:type" content="website">
-  <meta name="theme-color" content="#090c18">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/home.css?v=0.55.1">
+  <link rel="stylesheet" href="/assets/css/site.css?v=0.56.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<p class="notice"><span class="notice-dot" aria-hidden="true"></span>New: calls are now answered in real time, in a natural voice. <a href="#phone">See how calls work</a></p>
-
 <header class="top">
   <div class="wrap top-row">
-    <a class="brand" href="/" aria-label="AskOwl home"><img class="mark" src="/assets/owl.svg" alt="" width="28" height="28">AskOwl</a>
+    <a class="brand" href="/" aria-label="AskOwl home"><img class="mark" src="/assets/owl.svg" alt="" width="26" height="26">AskOwl</a>
     <nav class="top-nav" aria-label="Main">
-      <a href="#phone">Product</a>
+      <a href="#product">Product</a>
       <a href="#how">How it works</a>
-      <a href="#website">Add to your site</a>
       <a href="#pricing">Pricing</a>
+      <a href="#faq">Questions</a>
       <a href="/developers/">Developers</a>
     </nav>
     <div class="top-actions">
-      <a class="btn ghost" id="loginLink" href="/app/">Log in</a>
-      <a class="btn light" href="/app/#signup">Start free trial</a>
+      <a class="link" id="loginLink" href="/app/">Log in</a>
+      <a class="btn small" href="/app/#signup">Start free trial</a>
     </div>
   </div>
 </header>
 
 <main id="main">
-  <!-- Hero: the promise on the left, a still picture of the product at work on the right. -->
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="kicker">The AI receptionist for phone and website chat</p>
-        <h1>The front desk that answers every call.</h1>
-        <p class="lede">AskOwl picks up your phone and website chat day and night, answers from your own information, books appointments, and hands anything it isn't sure about to your team.</p>
-        <div class="hero-actions">
-          <a class="btn light big" href="/app/#signup">Start your free trial</a>
-          <button class="btn line big hidden" id="tryChat" type="button">Try the chat</button>
-          <a class="btn line big" id="howLink" href="#how">See how it works</a>
-        </div>
-        <ul class="assure">
-          <li>14 days free, no card needed</li>
-          <li>Set up from your website in minutes</li>
-          <li>Cancel any time</li>
-        </ul>
-      </div>
 
-      <figure class="desk" aria-label="Example: AskOwl answering calls and chats for a dental office in the evening">
-        <div class="desk-head"><span class="live">Live</span><b>BrightSmile Dental</b><span class="desk-when">Tonight</span></div>
-        <div class="desk-call">
-          <div class="dc-top"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span><div><b>Call from (561) 555-0142</b><span>Answering now</span></div><span class="dc-time">0:42</span></div>
-          <div class="wave" aria-hidden="true"><i style="--h:0.11;--d:0.78s"></i><i style="--h:0.13;--d:0.65s"></i><i style="--h:0.13;--d:0.82s"></i><i style="--h:0.14;--d:0.72s"></i><i style="--h:0.20;--d:1.11s"></i><i style="--h:0.15;--d:0.42s"></i><i style="--h:0.18;--d:1.13s"></i><i style="--h:0.24;--d:0.06s"></i><i style="--h:0.29;--d:1.35s"></i><i style="--h:0.36;--d:0.86s"></i><i style="--h:0.32;--d:0.02s"></i><i style="--h:0.24;--d:0.08s"></i><i style="--h:0.31;--d:0.34s"></i><i style="--h:0.31;--d:0.65s"></i><i style="--h:0.46;--d:1.18s"></i><i style="--h:0.59;--d:0.90s"></i><i style="--h:0.46;--d:0.93s"></i><i style="--h:0.39;--d:0.39s"></i><i style="--h:0.51;--d:1.39s"></i><i style="--h:0.56;--d:0.99s"></i><i style="--h:0.69;--d:0.32s"></i><i style="--h:0.71;--d:0.10s"></i><i style="--h:0.50;--d:0.56s"></i><i style="--h:0.57;--d:0.54s"></i><i style="--h:0.59;--d:1.19s"></i><i style="--h:0.62;--d:0.29s"></i><i style="--h:1.00;--d:0.66s"></i><i style="--h:0.88;--d:0.56s"></i><i style="--h:0.41;--d:0.88s"></i><i style="--h:0.59;--d:0.38s"></i><i style="--h:0.55;--d:0.47s"></i><i style="--h:1.00;--d:1.06s"></i><i style="--h:0.92;--d:0.34s"></i><i style="--h:0.61;--d:0.08s"></i><i style="--h:0.57;--d:0.25s"></i><i style="--h:0.55;--d:0.63s"></i><i style="--h:0.69;--d:1.02s"></i><i style="--h:0.95;--d:0.90s"></i><i style="--h:0.83;--d:0.59s"></i><i style="--h:0.51;--d:0.38s"></i><i style="--h:0.55;--d:1.12s"></i><i style="--h:0.51;--d:1.24s"></i><i style="--h:0.79;--d:0.55s"></i><i style="--h:1.00;--d:0.90s"></i><i style="--h:0.63;--d:1.39s"></i><i style="--h:0.43;--d:0.36s"></i><i style="--h:0.48;--d:0.46s"></i><i style="--h:0.54;--d:0.10s"></i><i style="--h:0.75;--d:0.82s"></i><i style="--h:0.73;--d:0.84s"></i><i style="--h:0.49;--d:0.63s"></i><i style="--h:0.46;--d:0.68s"></i><i style="--h:0.37;--d:1.21s"></i><i style="--h:0.51;--d:0.22s"></i><i style="--h:0.75;--d:1.14s"></i><i style="--h:0.48;--d:0.27s"></i><i style="--h:0.38;--d:1.32s"></i><i style="--h:0.30;--d:1.33s"></i><i style="--h:0.33;--d:0.84s"></i><i style="--h:0.43;--d:0.15s"></i><i style="--h:0.37;--d:1.35s"></i><i style="--h:0.28;--d:0.99s"></i><i style="--h:0.23;--d:1.15s"></i><i style="--h:0.22;--d:0.41s"></i><i style="--h:0.21;--d:1.01s"></i><i style="--h:0.23;--d:0.32s"></i><i style="--h:0.21;--d:1.19s"></i><i style="--h:0.16;--d:0.39s"></i><i style="--h:0.16;--d:0.29s"></i><i style="--h:0.11;--d:0.38s"></i><i style="--h:0.12;--d:0.08s"></i><i style="--h:0.10;--d:0.52s"></i></div>
-          <p class="dc-line"><span>Caller</span>Do you have anything open Tuesday morning?</p>
-          <p class="dc-line owl"><span>AskOwl</span>Yes, 9:30 is free. Shall I book it for you?</p>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-copy">
+      <p class="pill"><span class="dot" aria-hidden="true"></span>The AI receptionist for phone and website chat</p>
+      <h1>Never miss a customer again.</h1>
+      <p class="lede">AskOwl answers your calls and website chat day and night, books appointments, and passes anything it isn't sure about to your team.</p>
+      <div class="actions">
+        <a class="btn big" href="/app/#signup">Start free trial</a>
+        <button class="btn big quiet hidden" id="tryChat" type="button">Try the chat</button>
+        <a class="btn big quiet" id="howLink" href="#how">See how it works</a>
+      </div>
+      <p class="fine">14 days free · No card needed · Cancel any time</p>
+    </div>
+
+    <div class="wrap">
+      <figure class="stage" aria-label="Example: AskOwl answering a call, a chat and booking an appointment for a dental office">
+        <div class="stage-bar"><span class="live">Live</span><b>BrightSmile Dental</b><span class="muted">Tonight, 9:42 PM</span></div>
+        <div class="stage-grid">
+          <div class="card call">
+            <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span><div><b>Call from (561) 555-0142</b><span>Answering now</span></div></div>
+            <div class="wave" aria-hidden="true"><i style="--h:.2"></i><i style="--h:.35"></i><i style="--h:.5"></i><i style="--h:.3"></i><i style="--h:.65"></i><i style="--h:.9"></i><i style="--h:.55"></i><i style="--h:.75"></i><i style="--h:1"></i><i style="--h:.6"></i><i style="--h:.8"></i><i style="--h:.45"></i><i style="--h:.7"></i><i style="--h:.95"></i><i style="--h:.5"></i><i style="--h:.35"></i><i style="--h:.6"></i><i style="--h:.4"></i><i style="--h:.25"></i><i style="--h:.3"></i><i style="--h:.15"></i></div>
+            <p class="say them">Do you have anything open Tuesday morning?</p>
+            <p class="say us">Yes, 9:30 is free. Shall I book it for you?</p>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><div><b>Website chat</b><span>Answered from your insurance page</span></div></div>
+            <p class="say them">Do you take Delta Dental?</p>
+            <p class="say us">Yes, we're in network with Delta Dental, Aetna and Cigna.</p>
+          </div>
+          <div class="card">
+            <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span><div><b>Booked</b><span>Confirmation sent</span></div></div>
+            <p class="booked">Cleaning · Tuesday 9:30 AM</p>
+            <p class="muted small">Ana Ruiz · added to your calendar</p>
+          </div>
         </div>
-        <ul class="desk-feed">
-          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><div><b>Website chat answered</b><span>Do you take Delta Dental? Yes, from your insurance page.</span></div><time>9:38 PM</time></li>
-          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/><path d="M9 15l2 2 4-4"/></svg></span><div><b>Cleaning booked</b><span>Ana Ruiz, Tuesday 9:30 AM. Confirmation sent.</span></div><time>9:31 PM</time></li>
-          <li><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-3-5.5"/></svg></span><div><b>Passed to your team</b><span>Billing question, with the caller's details.</span></div><time>9:12 PM</time></li>
-        </ul>
-        <dl class="desk-foot"><div><dt>Answered</dt><dd>14</dd></div><div><dt>Booked</dt><dd>3</dd></div><div><dt>For your team</dt><dd>1</dd></div></dl>
       </figure>
     </div>
   </section>
 
-  <!-- Proof: a real measurement instead of logos we don't have -->
-  <section class="proof lt" id="proof" aria-labelledby="proof-title">
-    <div class="wrap proof-grid">
-      <div>
-        <h2 id="proof-title">Tested the way your customers really talk.</h2>
-        <p>We asked AskOwl 87 customer questions for three sample businesses, many reworded on purpose ("hygiene visit" instead of "cleaning"), plus questions it shouldn't answer at all. Then 49 more in Spanish.</p>
-      </div>
-      <dl class="score">
-        <div><dd>64</dd><dt>Answered correctly</dt></div>
-        <div><dd>23</dd><dt>Passed to a person instead of guessing</dt></div>
-        <div class="zero"><dd>0</dd><dt>Wrong answers</dt></div>
-      </dl>
+  <!-- Proof -->
+  <section class="stats" aria-label="Results">
+    <div class="wrap stats-row">
+      <div><b>0</b><p>wrong answers in 87 real test questions. 64 answered, 23 passed to a person.</p></div>
+      <div><b>24/7</b><p>calls and chats answered, nights and weekends too.</p></div>
+      <div><b>1 line</b><p>of code puts it on your website. Or pick a phone number.</p></div>
     </div>
   </section>
 
-  <!-- Product: phone, chat and booking, one after another, pictures alternating sides -->
-  <div class="ladder" id="product">
-
-    <section class="step lt" id="phone" aria-labelledby="phone-title">
-      <div class="wrap step-grid">
-        <div class="step-copy">
-          <p class="tag">Phone</p>
-          <h2 id="phone-title">Every call answered, even at 9:42 at night.</h2>
-          <p>Pick a local number in your dashboard, or forward your own. Callers ask out loud and hear the answer in a natural voice. Questions for a person go to your team, or are transferred straight to your phone. Every call gets a summary and a full transcript.</p>
-        </div>
-        <figure class="call" aria-label="Example: AskOwl answering a call for a dental office after hours">
-          <div class="call-head">
-            <span class="ring" aria-hidden="true"></span>
-            <div><b>Incoming call</b><span>BrightSmile Dental, 9:42 PM</span></div>
-            <span class="call-tag">After hours</span>
-          </div>
+  <!-- Product -->
+  <section class="feature" id="product">
+    <div class="wrap feature-row">
+      <div class="feature-copy">
+        <p class="eyebrow">Phone</p>
+        <h2>Every call answered, even at 9:42 at night.</h2>
+        <p>Get a local number or forward your own. Callers hear a natural voice, and calls that need a person go straight to your team.</p>
+        <ul class="ticks"><li>Summary and transcript of every call</li><li>Spam and robocalls screened out</li><li>Transfers to your phone when needed</li></ul>
+      </div>
+      <figure class="shot" aria-label="Example call">
+        <div class="card">
+          <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></span><div><b>Incoming call</b><span>After hours</span></div></div>
           <ol class="log" id="log">
-            <li class="line caller"><span class="who">Caller</span>Hi, how much is a cleaning without insurance?</li>
-            <li class="line owl"><span class="who">AskOwl</span>A cleaning and checkup is $120 without insurance. Would you like to book one?</li>
-            <li class="line caller"><span class="who">Caller</span>Yes please, Tuesday morning if you can.</li>
-            <li class="line owl"><span class="who">AskOwl</span>Tuesday at 9:30 AM is free. You're booked, and a confirmation is on its way.</li>
-            <li class="done"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3L15 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Booked: Cleaning, Tuesday 9:30 AM</b>Added to your calendar. Ana got a confirmation email.</span></li>
+            <li class="say them">How much is a cleaning without insurance?</li>
+            <li class="say us">A cleaning and checkup is $120. Would you like to book one?</li>
+            <li class="say them">Yes please, Tuesday morning.</li>
+            <li class="say us">You're booked for 9:30. A confirmation is on its way.</li>
           </ol>
-          <p class="call-source">Answer from brightsmile.com/prices</p>
-        </figure>
-      </div>
-    </section>
-
-    <section class="step lt" id="chat" aria-labelledby="chat-title">
-      <div class="wrap step-grid flip">
-        <div class="step-copy">
-          <p class="tag">Website chat</p>
-          <h2 id="chat-title">A chat on your website that shows its sources.</h2>
-          <p>A chat bubble you add with one line of code. Every answer shows where it came from, it switches to Spanish for Spanish-speaking visitors, and your team can join any conversation live.</p>
         </div>
-        <figure class="chat-demo" aria-label="Example: a customer asking about insurance in the website chat">
-          <div class="chat-top"><img src="/assets/owl.svg" alt="" width="22" height="22"><b>BrightSmile Dental</b><span class="live-dot">Online</span></div>
-          <div class="chat-body">
-            <span class="bub them">Do you take Delta Dental?</span>
-            <span class="bub us">Yes, we accept Delta Dental, Aetna, Cigna and MetLife. Would you like to book a visit?</span>
-            <span class="src">From your insurance page</span>
-            <span class="bub them">Is there parking?</span>
-            <span class="bub us">Yes, free parking behind the building, entrance on Oak Street.</span>
-          </div>
-          <div class="chat-input">Type your question</div>
-        </figure>
-      </div>
-    </section>
+      </figure>
+    </div>
+  </section>
 
-    <section class="step lt" id="booking" aria-labelledby="booking-title">
-      <div class="wrap step-grid">
-        <div class="step-copy">
-          <p class="tag">Booking</p>
-          <h2 id="booking-title">Appointments booked while you sleep.</h2>
-          <p>Customers pick a free time inside your hours, never double-booked. They get a confirmation email, and the booking appears in Google, Apple or Outlook Calendar.</p>
+  <section class="feature alt">
+    <div class="wrap feature-row flip">
+      <div class="feature-copy">
+        <p class="eyebrow">Website chat</p>
+        <h2>A chat that knows your business.</h2>
+        <p>One line of code adds it to any website. It answers from your own pages, shows where each answer came from, and your team can join any chat live.</p>
+        <ul class="ticks"><li>WhatsApp, Messenger and Instagram too</li><li>Answers in your customer's language</li><li>Photos and PDFs both ways</li></ul>
+      </div>
+      <figure class="shot" aria-label="Example chat">
+        <div class="card chat">
+          <div class="chat-top"><b>BrightSmile Dental</b><span class="online">Online</span></div>
+          <p class="bub them">Is there parking?</p>
+          <p class="bub us">Yes, free parking behind the building, entrance on Oak Street.<span class="src">From your directions page</span></p>
+          <p class="bub them">Can I bring my dog?</p>
+          <p class="bub us">I'll check with the team. Sam will be with you in a moment.</p>
         </div>
-        <figure class="book-demo" aria-label="Example: free appointment times on a Tuesday">
-          <b>Tuesday, December 15</b>
-          <div class="slots"><span>9:00</span><span class="on">9:30</span><span>10:30</span><span>1:00</span><span>2:30</span><span>4:00</span></div>
-          <div class="booked">
-            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10.5l3.2 3L15 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span><b>Cleaning with Dr. Patel</b>9:30 AM, confirmation sent to Ana</span>
-          </div>
-          <ul class="cals" aria-label="Calendars"><li>Google</li><li>Apple</li><li>Outlook</li></ul>
-        </figure>
-      </div>
-    </section>
-  </div>
+      </figure>
+    </div>
+  </section>
 
-  <!-- Everything else, as a grid of panels of different weights -->
-  <section class="bento-band lt" id="features">
+  <section class="feature">
+    <div class="wrap feature-row">
+      <div class="feature-copy">
+        <p class="eyebrow">Booking</p>
+        <h2>Appointments booked while you sleep.</h2>
+        <p>Customers pick a free time by phone or chat. It goes into Google, Apple or Outlook Calendar, with a reminder the day before.</p>
+        <ul class="ticks"><li>Customers change or cancel themselves</li><li>Fewer no-shows with reminders</li><li>Your team is told about every change</li></ul>
+      </div>
+      <figure class="shot" aria-label="Example booking">
+        <div class="card">
+          <div class="card-head"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></span><div><b>Tuesday, December 15</b><span>Cleaning · 60 min</span></div></div>
+          <div class="slots"><span>8:00</span><span class="on">9:30</span><span>10:30</span><span>1:00</span><span>2:30</span><span>4:00</span></div>
+          <p class="booked">Booked: Cleaning, Tuesday 9:30 AM</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Everything else -->
+  <section class="grid-band alt" aria-labelledby="more-title">
     <div class="wrap">
-      <h2 class="big-h">Built for the details a real front desk handles.</h2>
-      <div class="bento">
-        <article class="tile t-wide">
-          <h3>Never makes things up</h3>
-          <p>If your information doesn't cover a question, AskOwl says so and passes it to a person with the customer's details. Prices and times are checked against your documents before every reply.</p>
-          <div class="handoff" aria-hidden="true">
-            <div class="ho-q">"Can I bring my dog to the appointment?"</div>
-            <div class="ho-a"><span class="ho-pill">Passed to your team</span>Ana Ruiz, (561) 555-0142</div>
-          </div>
-        </article>
-        <article class="tile t-tall">
-          <h3>Shows what's missing</h3>
-          <p>See the questions it couldn't answer, write the answer once, and it knows it from then on.</p>
-          <ul class="gaps" aria-hidden="true">
-            <li><span>Do you do Saturday cleanings?</span><b>4 asked</b></li>
-            <li><span>Is there a payment plan?</span><b>3 asked</b></li>
-            <li><span>Can kids come in after school?</span><b>2 asked</b></li>
-          </ul>
-        </article>
-        <article class="tile"><h3>Stops spam calls</h3><p>Robocalls and sales pitches are screened out before they reach your team or use your minutes.</p></article>
-        <article class="tile"><h3>Knows your hours</h3><p>After hours, customers hear when you're back, and urgent calls can go to an on-call number.</p></article>
-        <article class="tile"><h3>English and Spanish</h3><p>Customers who write or call in Spanish are answered in Spanish.</p></article>
-        <article class="tile"><h3>Takes the message properly</h3><p>Asks your own questions first, like an order number, so your team can act straight away.</p></article>
-        <article class="tile t-half"><h3>Works with your tools</h3><p>Send handoffs, bookings and call summaries to Slack, Zapier or Make, or build on the <a href="/developers/">developer API</a>.</p></article>
-        <article class="tile t-half"><h3>On your phone</h3><p>Install the dashboard as an app and get a notification when a customer needs a person.</p></article>
+      <div class="center-head">
+        <h2 id="more-title">Built for a real front desk.</h2>
+        <p>The details that make customers trust it.</p>
+      </div>
+      <div class="tiles">
+        <div class="tile"><h3>Never makes things up</h3><p>Prices and times are checked against your documents before every reply.</p></div>
+        <div class="tile"><h3>Smart team inbox</h3><p>Customers go to whoever is free, and nobody waits too long.</p></div>
+        <div class="tile"><h3>Knows your hours</h3><p>After hours, customers hear when you're back.</p></div>
+        <div class="tile"><h3>Looks up orders</h3><p>Answers "where's my order?" from your own system.</p></div>
+        <div class="tile"><h3>Shows what's missing</h3><p>See the questions it couldn't answer and teach it once.</p></div>
+        <div class="tile"><h3>On your phone</h3><p>Get a notification the moment a customer needs a person.</p></div>
       </div>
     </div>
   </section>
 
-  <!-- From here the page turns light: the practical part -->
-  <div class="day lt">
-    <section class="band" id="how">
-      <div class="wrap">
-        <h2 class="big-h">Live this afternoon. No technical skills needed.</h2>
-        <ol class="how">
-          <li><h3>Create your account</h3><p>Sign up with your email or Google. Your 14-day free trial starts straight away, with no card needed.</p></li>
-          <li><h3>Teach it your business</h3><p>Type your website address and AskOwl reads your pages. Add price lists or policies as files if you like.</p></li>
-          <li><h3>Check the answers</h3><p>Ask the questions your customers ask, by typing or with a test phone call in your browser.</p></li>
-          <li><h3>Go live</h3><p>Paste one line into your website for the chat, and pick a local number (or forward yours) so calls are answered too.</p></li>
-        </ol>
+  <!-- How it works -->
+  <section class="how" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="center-head">
+        <h2 id="how-title">Live this afternoon.</h2>
+        <p>No technical skills needed.</p>
       </div>
-    </section>
+      <ol class="steps">
+        <li><span class="num">1</span><h3>Sign up</h3><p>Email or Google. No card.</p></li>
+        <li><span class="num">2</span><h3>Teach it</h3><p>Type your website address. It reads your pages.</p></li>
+        <li><span class="num">3</span><h3>Check it</h3><p>Ask it anything and see the answers.</p></li>
+        <li><span class="num">4</span><h3>Go live</h3><p>Paste one line on your site, or pick a phone number.</p></li>
+      </ol>
+      <p class="for-who">Made for dental and medical offices, salons and spas, home services, restaurants, law offices, property managers and shops.</p>
+    </div>
+  </section>
 
-    <section class="band" id="website">
-      <div class="wrap install">
-        <div class="install-copy">
-          <h2 class="big-h">Add it to your website with one line.</h2>
-          <p class="lede-s">After you sign up, AskOwl gives you a line of code made for your business. Paste it once and a chat bubble appears on every page, answering from your own information.</p>
-          <ul class="builders" aria-label="Works with">
-            <li>WordPress</li><li>Wix</li><li>Squarespace</li><li>Shopify</li><li>Webflow</li><li>Any HTML site</li>
-          </ul>
-          <p class="small-note">Step-by-step help for each one is in your dashboard, and you can email the steps to your web developer with one click. Your dashboard shows <b>Live</b> as soon as the chat appears on your site.</p>
-        </div>
-        <figure class="code-card" aria-label="Example chat code">
-          <figcaption><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Your chat code</figcaption>
-          <pre><code>&lt;script
-  src="https://srv2272263.hstgr.cloud/widget/widget.js"
-  data-business="<span class="hl">your-business</span>"
-  defer&gt;&lt;/script&gt;</code></pre>
-          <p>Paste above <code>&lt;/body&gt;</code>, or in your site builder's custom code settings.</p>
-        </figure>
+  <!-- Pricing -->
+  <section class="pricing alt" id="pricing" aria-labelledby="pricing-title">
+    <div class="wrap">
+      <div class="center-head">
+        <h2 id="pricing-title">Simple pricing.</h2>
+        <p>Every plan starts with 14 days free, with 30 phone minutes and one team member. No card needed.</p>
       </div>
-    </section>
-
-    <section class="band" id="industries">
-      <div class="wrap">
-        <h2 class="big-h">For businesses that hear the same questions every day.</h2>
-        <dl class="who-grid">
-          <div><dt>Dental and medical offices</dt><dd>"Do you take Delta Dental?" "Can I book a cleaning on Saturday?"</dd></div>
-          <div><dt>Salons and spas</dt><dd>"How long is a balayage?" "Is there a free spot Friday after 5?"</dd></div>
-          <div><dt>Home services</dt><dd>"Do you service my area?" "What's your call-out fee?"</dd></div>
-          <div><dt>Restaurants and cafés</dt><dd>"Do you have gluten-free options?" "Are you open on Mondays?"</dd></div>
-          <div><dt>Law and accounting offices</dt><dd>"Do you offer a free consultation?" "What documents should I bring?"</dd></div>
-          <div><dt>Property management</dt><dd>"Are pets allowed?" "How do I report a repair?"</dd></div>
-          <div><dt>Internet, TV and utilities</dt><dd>"Why is my internet slow?" "How do I return my box?"</dd></div>
-          <div><dt>Shops and wholesalers</dt><dd>"What's your minimum order?" "When does delivery arrive?"</dd></div>
-        </dl>
+      <div class="toggle" role="group" aria-label="Billing period">
+        <button type="button" class="on" data-period="month" aria-pressed="true">Monthly</button>
+        <button type="button" data-period="year" aria-pressed="false">Yearly <span>2 months free</span></button>
       </div>
-    </section>
-
-    <section class="band" id="pricing">
-      <div class="wrap">
-      <div class="price-top">
-        <div>
-          <h2>Simple plans. Every one starts with 14 days free.</h2>
-          <p class="sub">Try everything in Growth for 14 days, with 30 phone minutes and a team member to help. No card needed, and nothing is charged unless you choose a plan.</p>
-        </div>
-        <div class="toggle" role="group" aria-label="Billing period">
-          <button type="button" class="on" data-period="month" aria-pressed="true">Monthly</button>
-          <button type="button" data-period="year" aria-pressed="false">Yearly <span>2 months free</span></button>
-        </div>
-      </div>
-
       <div class="plans">
         <article class="plan">
           <h3>Starter</h3>
-          <p class="for">For a single location getting started.</p>
+          <p class="for">One location getting started.</p>
           <p class="price"><span class="amt" data-month="$19" data-year="$190">$19</span><span class="per" data-month="a month" data-year="a year">a month</span></p>
-          <p class="save" data-year-only hidden>You save $38 a year</p>
-          <a class="btn outline full" href="/app/#signup">Start free trial</a>
+          <a class="btn quiet full" href="/app/#signup">Start free trial</a>
           <ul>
-            <li>Website chat, unlimited conversations</li>
-            <li>A local phone number, included</li>
+            <li>Unlimited website chat</li>
+            <li>A local phone number</li>
             <li>100 phone minutes a month</li>
-            <li>Online booking and calendar sync</li>
-            <li>English and Spanish</li>
-            <li>Spam call protection and office hours</li>
-            <li>Import up to 25 website pages</li>
+            <li>Booking and calendar sync</li>
             <li>3 team members</li>
           </ul>
         </article>
-        <article class="plan featured">
+        <article class="plan best">
           <p class="flag">Most popular</p>
           <h3>Growth</h3>
-          <p class="for">For busy front desks and growing teams.</p>
+          <p class="for">Busy front desks and growing teams.</p>
           <p class="price"><span class="amt" data-month="$49" data-year="$490">$49</span><span class="per" data-month="a month" data-year="a year">a month</span></p>
-          <p class="save" data-year-only hidden>You save $98 a year</p>
-          <a class="btn lamp full" href="/app/#signup">Start free trial</a>
+          <a class="btn full" href="/app/#signup">Start free trial</a>
           <ul>
             <li>Everything in Starter</li>
             <li>500 phone minutes a month</li>
-            <li>Slack, Zapier and webhook connections</li>
-            <li>Developer API</li>
-            <li>Your own brand only: no AskOwl link on your chat</li>
-            <li>Import up to 50 website pages</li>
+            <li>Slack, Zapier and webhooks</li>
+            <li>No AskOwl link on your chat</li>
             <li>Unlimited team members</li>
           </ul>
         </article>
         <article class="plan">
           <h3>Pro</h3>
-          <p class="for">For multi-location businesses and heavy phone use.</p>
+          <p class="for">Several locations, lots of calls.</p>
           <p class="price"><span class="amt" data-month="$99" data-year="$990">$99</span><span class="per" data-month="a month" data-year="a year">a month</span></p>
-          <p class="save" data-year-only hidden>You save $198 a year</p>
-          <a class="btn outline full" href="/app/#signup">Start free trial</a>
+          <a class="btn quiet full" href="/app/#signup">Start free trial</a>
           <ul>
             <li>Everything in Growth</li>
             <li>1,200 phone minutes a month</li>
-            <li>Up to 3 local phone numbers</li>
-            <li>Invoice checks against your contracts</li>
-            <li>Research assistant with sources</li>
+            <li>Up to 3 phone numbers</li>
+            <li>Invoice checks and research</li>
             <li>Setup help from a real person</li>
           </ul>
         </article>
       </div>
-      <p class="fine">Prices in US dollars. No setup fee and no contract. Change plan or cancel any time from your dashboard; plan changes are prorated.</p>
-
-      <details class="compare-all">
-        <summary>Compare every feature</summary>
-        <div class="table-scroll">
-          <table class="matrix">
-            <thead><tr><th scope="col"><span class="sr-only">Feature</span></th><th scope="col">Starter</th><th scope="col">Growth</th><th scope="col">Pro</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Website chat conversations</th><td>Unlimited</td><td>Unlimited</td><td>Unlimited</td></tr>
-              <tr><th scope="row">Phone minutes a month</th><td>100</td><td>500</td><td>1,200</td></tr>
-              <tr><th scope="row">Local phone numbers</th><td>1</td><td>1</td><td>3</td></tr>
-              <tr><th scope="row">Website pages imported</th><td>25</td><td>50</td><td>50</td></tr>
-              <tr><th scope="row">Team members</th><td>3</td><td>Unlimited</td><td>Unlimited</td></tr>
-              <tr><th scope="row">Online booking and calendar sync</th><td class="y">Included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">English and Spanish</th><td class="y">Included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Spam call protection</th><td class="y">Included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Office hours and holidays</th><td class="y">Included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Live chat takeover</th><td class="y">Included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Call summaries and transcripts</th><td class="y">Included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Phone app and notifications</th><td class="y">Included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Slack, Zapier and webhooks</th><td class="n">Not included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Developer API</th><td class="n">Not included</td><td class="y">Included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Invoice checks</th><td class="n">Not included</td><td class="n">Not included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Research assistant</th><td class="n">Not included</td><td class="n">Not included</td><td class="y">Included</td></tr>
-              <tr><th scope="row">Setup help from a person</th><td class="n">Not included</td><td class="n">Not included</td><td class="y">Included</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
-
-      <h3 class="vs-title">How AskOwl compares</h3>
-      <div class="table-scroll">
-        <table class="vs">
-          <thead>
-            <tr><th scope="col"><span class="sr-only">Compared on</span></th><th scope="col" class="us">AskOwl Starter</th><th scope="col">Popular AI phone receptionists</th><th scope="col">Website chatbot tools</th></tr>
-          </thead>
-          <tbody>
-            <tr><th scope="row">Monthly price</th><td class="us">$19</td><td>$25 to $99</td><td>$24 to $40</td></tr>
-            <tr><th scope="row">Free trial</th><td class="us">14 days, no card</td><td>7 to 14 days</td><td>7 to 14 days</td></tr>
-            <tr><th scope="row">Phone answering included</th><td class="us">100 minutes</td><td>30 calls to 250 minutes</td><td>Not on entry plans</td></tr>
-            <tr><th scope="row">Website chat included</th><td class="us">Yes, unlimited</td><td>Varies by tool</td><td>Yes, with conversation limits</td></tr>
-            <tr><th scope="row">Spanish included</th><td class="us">Yes</td><td>Some tools, often extra</td><td>Varies by tool</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="fine">Competitor ranges are entry-plan prices and trials from the public pricing pages of popular AI receptionist and chatbot tools, checked in December 2026.</p>
-      </div>
-    </section>
-  </div>
-
-  <!-- Trust, back on the dark ground -->
-  <section class="trust-band lt" id="trust">
-    <div class="wrap trust-grid">
-      <h2 class="big-h">Built to be trusted with your customers.</h2>
-      <dl class="trust">
-        <div><dt>No made-up answers</dt><dd>If your information doesn't cover a question, AskOwl says so and hands it to a person.</dd></div>
-        <div><dt>Everything on record</dt><dd>Every conversation and call is saved with the sources it used, so you can check any answer.</dd></div>
-        <div><dt>Your data kept separate</dt><dd>Each business's information and conversations are kept apart from every other business.</dd></div>
-        <div><dt>Not used for training</dt><dd>Only the passages needed for a reply go to our AI provider, and they aren't used to train its models.</dd></div>
-      </dl>
+      <p class="fine center">Prices in US dollars. Change or cancel any time from your dashboard.</p>
     </div>
   </section>
 
-  <section class="band faq-band lt" id="faq">
-    <div class="wrap faq-grid">
-      <h2 class="big-h">Questions</h2>
-      <div class="faq">
-        <details>
-          <summary>How does the free trial work?</summary>
-          <p>Sign up and you get 14 days of everything in Growth, with 30 phone minutes. No card is needed. Choose a plan any time during the trial; you won't be charged until the trial ends. If you don't choose one, the assistant pauses when the trial ends, and your information, conversations and settings are kept for when you come back. During the trial you can invite 1 team member.</p>
-        </details>
-        <details>
-          <summary>Do I need technical skills?</summary>
-          <p>No. If you can type your website address and copy one line of text, you can set it up. Everything else is buttons and forms.</p>
-        </details>
-        <details>
-          <summary>What if it gets something wrong?</summary>
-          <p>It only answers from your own information, and every answer shows its source. When it isn't sure, it passes the question to your team instead of guessing. You can fix any answer in one line, and save important questions as tests that are checked after every change.</p>
-        </details>
-        <details>
-          <summary>How does phone answering work?</summary>
-          <p>Pick a local number in your dashboard and it answers straight away; it's included in every plan. You can also forward your existing business number to it, or connect your own Telnyx or Twilio account. Callers ask out loud and hear the answer. Calls that need a person are transferred to your phone, or the caller is told when your team will call back.</p>
-        </details>
-        <details>
-          <summary>What happens if I use all my phone minutes?</summary>
-          <p>The assistant stops answering calls for the rest of the month and calls go to your own number instead, so you're never charged more than your plan. You can move up a plan at any time; the change is prorated.</p>
-        </details>
-        <details>
-          <summary>Can I cancel any time?</summary>
-          <p>Yes. Cancel from your dashboard in two clicks. Your plan keeps working until the end of the period you've paid for, and there's no contract or cancellation fee.</p>
-        </details>
-        <details>
-          <summary>Which languages does it speak?</summary>
-          <p>English and Spanish. Turn Spanish on in Settings: the chat switches to Spanish for Spanish-speaking visitors, and callers can press 2 for Spanish. Your documents can stay in English.</p>
-        </details>
-        <details>
-          <summary>Where is my data kept?</summary>
-          <p>Your documents and conversations are stored on our own servers, and each business's information is kept separate. Search runs on our servers too. To write a reply, only the passages needed for that question are sent to our AI provider, which doesn't use them to train its models. The <a href="/privacy/">privacy policy</a> has the full details.</p>
-        </details>
-      </div>
+  <!-- Questions -->
+  <section class="faq" id="faq" aria-labelledby="faq-title">
+    <div class="wrap narrow">
+      <div class="center-head"><h2 id="faq-title">Questions.</h2></div>
+      <details><summary>How does the free trial work?</summary><p>You get 14 days of everything in Growth, with 30 phone minutes and one team member besides you. No card needed. If you don't choose a plan, the assistant pauses when the trial ends and everything you set up is kept.</p></details>
+      <details><summary>What if it doesn't know an answer?</summary><p>It never guesses. It passes the question to your team with the customer's details, and shows you what it couldn't answer so you can teach it.</p></details>
+      <details><summary>How does phone answering work?</summary><p>Pick a local number in your dashboard, or forward your existing number. Callers ask out loud and hear the answer, and calls that need a person are transferred to you.</p></details>
+      <details><summary>Which languages does it speak?</summary><p>English and Spanish on the phone. In the website chat, it can answer in your customer's own language, including French, Arabic, Hindi, Chinese and many more.</p></details>
+      <details><summary>Can I cancel any time?</summary><p>Yes, in two clicks from your dashboard. No contract and no cancellation fee.</p></details>
+      <details><summary>Where is my data kept?</summary><p>On our own servers, with each business kept separate. Only the passages needed for a reply go to our AI provider, which doesn't train on them. See the <a href="/privacy/">privacy policy</a>.</p></details>
     </div>
   </section>
 
-  <section class="cta">
-    <div class="wrap cta-inner">
+  <!-- Closing -->
+  <section class="closing">
+    <div class="wrap center-head">
       <h2>Stop losing customers to voicemail.</h2>
       <p>Set it up tonight. It'll be answering by morning.</p>
-      <a class="btn light big" href="/app/#signup">Start your free trial</a>
+      <div class="actions"><a class="btn big" href="/app/#signup">Start free trial</a></div>
     </div>
   </section>
 </main>
 
 <footer class="foot">
   <div class="wrap foot-grid">
-    <div class="foot-brand">
-      <a class="brand" href="/" aria-label="AskOwl home"><img class="mark" src="/assets/owl.svg" alt="" width="28" height="28">AskOwl</a>
-      <p>The AI receptionist that answers from your own website and documents.</p>
-    </div>
-    <nav aria-label="Product">
-      <h3>Product</h3>
-      <a href="#phone">Phone answering</a>
-      <a href="#chat">Website chat</a>
-      <a href="#booking">Booking</a>
-      <a href="#pricing">Pricing</a>
-    </nav>
-    <nav aria-label="Resources">
-      <h3>Resources</h3>
-      <a href="#how">How it works</a>
-      <a href="#website">Add to your site</a>
-      <a href="#faq">Questions</a>
-      <a href="/developers/">Developer API</a>
-    </nav>
-    <nav aria-label="Account">
-      <h3>Account</h3>
-      <a href="/app/#signup">Start free trial</a>
-      <a href="/app/">Log in</a>
-      <a class="hidden" id="contactLink" href="#">Contact us</a>
-    </nav>
+    <div class="foot-brand"><a class="brand" href="/"><img class="mark" src="/assets/owl.svg" alt="" width="22" height="22">AskOwl</a><p>The AI receptionist that answers from your own information.</p></div>
+    <nav aria-label="Product"><h3>Product</h3><a href="#product">Phone and chat</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></nav>
+    <nav aria-label="Resources"><h3>Resources</h3><a href="/developers/">Developers</a><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
+    <nav aria-label="Account"><h3>Account</h3><a href="/app/#signup">Start free trial</a><a href="/app/">Log in</a><a class="hidden" id="contactLink" href="#">Contact us</a></nav>
   </div>
-  <div class="wrap foot-base">
-    <span>© 2026 AskOwl</span>
-    <span><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></span>
-  </div>
-  <p class="foot-word" aria-hidden="true">AskOwl</p>
+  <div class="wrap foot-base"><span>© 2026 AskOwl</span></div>
 </footer>
 
-<script src="/assets/js/landing.js?v=0.55.0" defer></script>
+<script src="/assets/js/landing.js?v=0.56.0" defer></script>
 </body>
 </html>
