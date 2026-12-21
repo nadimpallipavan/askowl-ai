@@ -406,7 +406,7 @@ def test_homepage_and_dashboard_addresses(client, monkeypatch):
     from app.core import config
 
     home = client.get("/").text
-    assert "The front desk that answers every call." in home and 'href="/app/#signup"' in home
+    assert "<h1>Every question, answered.</h1>" in home and 'href="/app/#signup"' in home
     app_page = client.get("/app/").text
     assert 'id="authForm"' in app_page and "/assets/js/app.js" in app_page
     assert client.get("/app", follow_redirects=True).status_code == 200

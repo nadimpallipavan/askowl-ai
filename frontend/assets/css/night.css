@@ -510,7 +510,46 @@ p.m.them { align-self: flex-end; max-width: 78%; padding: 10px 14px; border-radi
 }
 @media (max-width: 380px) {
   .hero h1 { font-size: 40px; }
-  .actions { flex-direction: column; } .actions .btn { width: 100%; }
+  .actions .btn { padding: 14px 12px; font-size: 14.5px; }
   .facts b { font-size: 24px; }
 }
 .stage { grid-template-columns: minmax(0, 1fr); } .ring { min-width: 0; } .call-who span { max-width: 100%; }
+
+/* v0.59.4: moving question strip */
+.ticker { position: relative; display: flex; overflow: hidden; border-top: 1px solid var(--line); padding: 18px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.track { list-style: none; margin: 0; padding: 0; display: flex; flex: none; gap: 12px; padding-right: 12px; animation: tick 60s linear infinite; }
+.ticker:hover .track { animation-play-state: paused; }
+.track li { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; padding: 9px 16px; border-radius: 99px; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: var(--ink-2); font-size: 14.5px; }
+.track li span { color: var(--amber); font-weight: 700; }
+@keyframes tick { to { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .track { animation: none; } .track[aria-hidden] { display: none; } .ticker { overflow-x: auto; } }
+
+/* v0.59.4: phone hero — the answer orbit plays behind the headline */
+@media (max-width: 760px) {
+  .hero { position: relative; padding: 0; overflow: hidden; isolation: isolate; }
+  .hero-grid { display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(100svh - 58px - 64px); max-height: 820px; padding: 0 0 28px; }
+  .orbit { position: absolute; z-index: -1; left: 50%; top: 4px; width: 112vw; max-width: 560px; margin: 0; translate: -50% 0; order: 0; pointer-events: none; }
+  .orbit canvas { opacity: .9; }
+  .hero::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(6,6,8,.15) 0%, rgba(6,6,8,.05) 30%, rgba(6,6,8,.75) 58%, var(--ground) 80%); }
+  .orbit figcaption { position: absolute; left: 50%; top: 10px; bottom: auto; right: auto; translate: -50% 0; white-space: nowrap; margin: 0;
+    padding: 6px 12px; border-radius: 99px; background: rgba(6,6,8,.6); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 11.5px; }
+  .hero-copy { position: relative; }
+  .hero h1 { font-size: clamp(44px, 13vw, 56px); line-height: .98; letter-spacing: -.05em; text-shadow: 0 4px 40px rgba(0,0,0,.6); }
+  .lede { font-size: 16px; color: #c9cad4; }
+  .hero .fine { text-align: center; }
+  .ticker { padding: 14px 0; }
+  .track li { font-size: 13.5px; padding: 8px 14px; }
+  .track { animation-duration: 45s; }
+
+  /* details become swipe cards */
+  .details .spec { display: flex; gap: 12px; margin: 28px -20px 0; padding: 0 20px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 20px; scrollbar-width: none; }
+  .details .spec::-webkit-scrollbar { display: none; }
+  .details .spec div { flex: 0 0 72%; scroll-snap-align: start; padding: 22px 20px 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--raised); }
+  .details .spec dt { font-size: 17px; }
+  .details .spec dd { font-size: 14.5px; }
+  .details .spec div::before { content: ""; display: block; width: 28px; height: 3px; border-radius: 3px; background: var(--amber); margin-bottom: 16px; box-shadow: 0 0 14px rgba(240,185,107,.6); }
+  .details .swipe-hint { display: block; }
+  .swipe-hint { text-align: center; color: var(--ink-3); font-size: 13px; margin-top: 14px; }
+}
