@@ -45,9 +45,7 @@ _HUMAN_PATTERNS = re.compile(
     r"|(need|want|get|reach) (a|an|to (talk|speak) (to|with) a) (person|human|someone|somebody))\b"
     # "connect me to a person", "put me through to your team", "can I chat with someone from the team"
     r"|\b(speak|talk|chat|connect|transfer|put|pass|get|send)( me)?"
-    r"( (to|with|through to|over to|in touch with|through))? "
-    + _PEOPLE
-    + r"\b"
+    r"( (to|with|through to|over to|in touch with|through))? " + _PEOPLE + r"\b"
     r"|\bis (there|anyone|somebody|someone) (a |any )?(person|human|real person|one) (there|available|around)\b"
     r"|\b(angry|furious|ridiculous|unacceptable|lawyer|sue)\b"
     # Spanish: "una persona", "un agente", "hablar con alguien", "gerente", "abogado", "demandar"

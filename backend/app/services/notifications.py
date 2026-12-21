@@ -53,9 +53,17 @@ def send_handoff_alert(ticket_id: int) -> int:
             where = CHANNEL.get(t.channel, t.channel)
             who = f" from {t.caller}" if t.caller else ""
             what = "A customer is yours" if t.assigned_to_id else "A customer needs a person"
+            from app.services.rag import wants_human
+
+            asked = wants_human(t.question) or wants_human(t.question_en or "")
+            why = (
+                f"A customer{who} asked to talk to a person through {where}."
+                if asked
+                else f"A question came in{who} through {where} that the assistant couldn't answer."
+            )
             subject = f"[{org.name}] {what}: “{' '.join(t.question.split())[:70]}”"
             text = (
-                f"A question came in{who} through {where} that the assistant couldn't answer.\n\n"
+                f"{why}\n\n"
                 f"Question: {t.question}\n\nTicket #{t.id}. Open the Inbox to reply, call back or add notes:\n"
                 f"{link}\n\n"
                 "Website visitors may also leave an email or phone number on the ticket.\n"
@@ -64,7 +72,7 @@ def send_handoff_alert(ticket_id: int) -> int:
             html = email.button_message(
                 heading=f"{org.name}: a customer needs a person",
                 lines=[
-                    f"A question came in{escape(who)} through {escape(where)} that the assistant couldn't answer:",
+                    escape(why[:-1]) + ":",
                     f"<i>“{escape(t.question)}”</i>",
                     f"Ticket <b>#{t.id}</b>. Website visitors may also leave an email or phone number on it.",
                 ],

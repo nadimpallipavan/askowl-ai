@@ -111,6 +111,7 @@ def test_handoff_alert_emails(client, mail, sync_alerts):
     assert "[Alert Diner]" in msg["Subject"]
     html = msg.get_body(preferencelist=("html",)).get_content()
     assert "&lt;b&gt;now&lt;/b&gt;" in html and "<b>now</b>" not in html
+    assert "asked to talk to a person" in html and "couldn't answer" not in html
 
     # Sam turns alerts off in My account.
     me = client.patch("/api/auth/me", json={"notify_handoffs": False}, headers=sam["headers"]).json()
