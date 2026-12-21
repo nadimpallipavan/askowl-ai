@@ -12,7 +12,7 @@
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/night.css?v=0.58.0">
+  <link rel="stylesheet" href="/assets/css/night.css?v=0.59.0">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -63,7 +63,8 @@
     </div>
   </section>
 
-  <section class="block" id="product" aria-labelledby="phone-title">
+  <section class="block has-film" id="product" aria-labelledby="phone-title">
+    <div class="wrap"><figure class="film film-phone"><video muted playsinline preload="none" poster="/assets/media/phone-start.webp" data-src="/assets/media/phone.mp4" data-end="/assets/media/phone-end.webp" aria-label="Film: a phone rings on an empty reception desk at night and glows amber as the call is answered."></video></figure></div>
     <div class="wrap split">
       <div class="copy">
         <p class="kind">Phone</p>
@@ -83,7 +84,8 @@
     </div>
   </section>
 
-  <section class="block" aria-labelledby="chat-title">
+  <section class="block has-film" aria-labelledby="chat-title">
+    <div class="wrap"><figure class="film film-chat"><video muted playsinline preload="none" poster="/assets/media/chat-start.webp" data-src="/assets/media/chat.mp4" data-end="/assets/media/chat-end.webp" aria-label="Film: chat bubbles rise from a laptop in a closed café and turn amber."></video></figure></div>
     <div class="wrap split flip">
       <div class="copy">
         <p class="kind">Website chat</p>
@@ -102,7 +104,8 @@
     </div>
   </section>
 
-  <section class="block" aria-labelledby="book-title">
+  <section class="block has-film" aria-labelledby="book-title">
+    <div class="wrap"><figure class="film film-booking"><video muted playsinline preload="none" poster="/assets/media/booking-start.webp" data-src="/assets/media/booking.mp4" data-end="/assets/media/booking-end.webp" aria-label="Film: one glass calendar tile slides forward and lights up amber, booked."></video></figure></div>
     <div class="wrap split">
       <div class="copy">
         <p class="kind">Booking</p>
@@ -199,7 +202,8 @@
     </div>
   </section>
 
-  <section class="closing">
+  <section class="closing has-film">
+    <video class="closing-film" muted playsinline preload="none" poster="/assets/media/night-start.webp" data-src="/assets/media/night.mp4" data-end="/assets/media/night-end.webp" aria-hidden="true"></video>
     <div class="wrap closing-row">
       <h2>Stop sending customers to voicemail.</h2>
       <div><a class="btn" href="/app/#signup">Start free trial</a><p class="fine">Set it up tonight. It's answering by morning.</p></div>
@@ -217,8 +221,9 @@
   <div class="wrap foot-base"><span>© 2026 AskOwl</span></div>
 </footer>
 
-<script src="/assets/js/orbit.js?v=0.58.0"></script>
+<script src="/assets/js/orbit.js?v=0.59.0"></script>
 <script>AskOwlOrbit.mount(document.getElementById("orbit"), {counter: document.getElementById("answered")});</script>
-<script src="/assets/js/landing.js?v=0.58.0" defer></script>
+<script src="/assets/js/film.js?v=0.59.0" defer></script>
+<script src="/assets/js/landing.js?v=0.59.0" defer></script>
 </body>
 </html>
