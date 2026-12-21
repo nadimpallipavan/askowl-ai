@@ -1,6 +1,6 @@
 """Live chats (every role): see website conversations, join one, reply, hand it back to the AI, or end it."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, current
@@ -51,9 +51,30 @@ def join(chat_id: int, cur: Current = Depends(current), db: Session = Depends(ge
 def reply(chat_id: int, body: ChatReplyIn, cur: Current = Depends(current), db: Session = Depends(get_db)):
     chat = _chat(db, cur, chat_id)
     try:
-        return chats.reply(db, chat, cur.user, body.text)
+        out = chats.reply(db, chat, cur.user, body.text)
     except chats.ChatError as e:
         raise HTTPException(400, str(e)) from e
+    return out
+
+
+@router.post("/{chat_id}/files", status_code=201)
+async def send_file(
+    chat_id: int,
+    file: UploadFile = File(...),
+    caption: str = Form("", max_length=500),
+    cur: Current = Depends(current),
+    db: Session = Depends(get_db),
+):
+    """The person in the chat sends a photo or PDF to the customer."""
+    from app.api.routes.public import read_upload
+
+    chat = _chat(db, cur, chat_id)
+    data = await read_upload(file)
+    try:
+        out = chats.send_file(db, chat, cur.user, data, file.filename or "file", caption)
+    except chats.ChatError as e:
+        raise HTTPException(400, str(e)) from e
+    return out
 
 
 @router.post("/{chat_id}/typing", status_code=204)

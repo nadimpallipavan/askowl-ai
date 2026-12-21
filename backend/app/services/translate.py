@@ -303,6 +303,30 @@ def translate(text: str, src: str, tgt: str) -> str | None:
     return result
 
 
+def ai_translate(text: str, src_name: str, tgt_name: str) -> str | None:
+    """Any language pair, by the AI (website chat in the customer's own language). None when there's no AI,
+    it failed, or a number changed."""
+    text = (text or "").strip()
+    if not text or src_name == tgt_name:
+        return text
+    if not llm.is_enabled():
+        return None
+    key = _cache_key(text, src_name, tgt_name)
+    if key in _memo:
+        return _memo[key]
+    out = llm.generate(
+        f"Translate the user's text from {src_name} to {tgt_name}. Keep every number, price, time, name, "
+        "web address and line break exactly. Reply with the translation only.",
+        text,
+        max_tokens=800,
+    )
+    out = (out or "").strip()
+    if not out or not numbers_ok(text, out):
+        return None
+    _remember(key, out)
+    return out
+
+
 def warm_up() -> None:
     """Load both translators in the background (only when a business has Spanish on)."""
     if not installed():

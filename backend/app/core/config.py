@@ -196,3 +196,10 @@ HUMAN_CALLS_PER_HOUR = float(os.getenv("HUMAN_CALLS_PER_HOUR", "5"))
 
 def tenant_dir(tenant: str | None = None) -> Path:
     return TENANTS_DIR / (tenant or TENANT)
+
+
+# WhatsApp, Messenger and Instagram (Meta). One Meta app for the whole server: its secret checks that
+# messages really come from Meta, and the verify token is typed into Meta's webhook settings once.
+META_APP_SECRET = os.getenv("META_APP_SECRET", "").strip()
+META_VERIFY_TOKEN = os.getenv("META_VERIFY_TOKEN", "").strip()
+META_GRAPH_URL = os.getenv("META_GRAPH_URL", "https://graph.facebook.com/v21.0").rstrip("/")

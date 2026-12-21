@@ -14,6 +14,10 @@ TEXT = {
         "handoff": "I'm not completely sure about that one, so I'll pass it to our team so the right person can help.",
         "human": "Of course. I'll let our team know you'd like to talk to a person.",
         "routed": "{name} from our team will be with you in a moment.",
+        "file_received": "Thanks, I've got your file. I can't open files myself, so I've passed it to our team.",
+        "action_ask": "Sure, I can check that for you. What's your {label}?",
+        "action_again": "That doesn't look like a {label}. Could you check it and send it again?",
+        "action_failed": "I couldn't check that right now, sorry. I'll pass it to our team so they can look it up.",
         "queued": "Everyone on our team is helping other customers right now. Leave your email or phone number "
         "below and we'll get back to you as soon as someone is free.",
         "call_offer_team": "I don't have that information. Would you like me to pass you to our team, "
@@ -89,6 +93,10 @@ TEXT = {
         "indicada le ayude.",
         "human": "Claro. Le aviso a nuestro equipo que desea hablar con una persona.",
         "routed": "{name}, de nuestro equipo, le atenderá en un momento.",
+        "file_received": "Gracias, recibí su archivo. No puedo abrir archivos, así que se lo pasé a nuestro equipo.",
+        "action_ask": "Claro, puedo comprobarlo. ¿Cuál es su {label}?",
+        "action_again": "Eso no parece un {label}. ¿Podría revisarlo y enviarlo de nuevo?",
+        "action_failed": "No pude comprobarlo ahora, lo siento. Se lo paso a nuestro equipo para que lo revise.",
         "queued": "Todo nuestro equipo está ayudando a otros clientes en este momento. Deje su correo o teléfono "
         "abajo y le responderemos en cuanto alguien esté disponible.",
         "call_offer_team": "No tengo esa información. ¿Quiere que lo comunique con nuestro equipo, "
@@ -217,6 +225,17 @@ def t(lang: str, key: str, **values) -> str:
     table = TEXT.get(lang) or TEXT["en"]
     text = table.get(key, TEXT["en"][key])
     return text.format(**values) if values and isinstance(text, str) else text
+
+
+def say(lang: str, key_or_text: str, **values) -> str:
+    """A fixed message (a key of TEXT, or English text) in any language: English and Spanish from the
+    tables, other languages translated by the AI (English if that isn't possible)."""
+    text = t(lang, key_or_text, **values) if key_or_text in TEXT["en"] else key_or_text
+    if lang in TEXT:
+        return text
+    from app.services import language
+
+    return translate.ai_translate(text, "English", language.name(lang)) or text
 
 
 def business_text(text: str | None, lang: str) -> str:

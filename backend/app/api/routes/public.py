@@ -2,7 +2,7 @@
 
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,7 +12,7 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn, RatingIn
-from app.services import booking, chats, i18n, install, intake, language, office, plans, rag, tickets
+from app.services import booking, chats, conversation, files, i18n, install, intake, office, plans, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -200,8 +200,7 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
         raise HTTPException(403, PAUSED)
     chat = chats.for_visitor(db, org, body.chat_id, request.headers.get("x-chat-key", ""))
     out: dict = {}
-    allowed = languages(org)
-    lang = language.pick(body.question, body.lang, allowed) if len(allowed) > 1 else "en"
+    lang = conversation.choose_lang(org, chat, body.question, body.lang)
     if not chat:  # first question (or the last chat was ended): start a conversation
         chat, key = chats.start(db, org, body.page, lang)
         out["chat_key"] = key
@@ -213,42 +212,9 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
     chats.note_visitor(db, chat, body.visitor_id, body.tz, request.headers.get("user-agent", ""), body.page)
     try:
         chats.add(db, chat, "visitor", body.question)
-        if chat.status == "human":
-            # Someone from the team is in the chat: AskOwl stays quiet and the message goes to them.
-            return out | {"answer": None, "handoff": False, "human": True}
-        if booking.wants_booking(body.question) and booking.is_open(db, org):
-            # Booking requests open the booking form in the chat instead of searching the documents.
-            text = i18n.t(lang, "book_start")
-            m = chats.add(db, chat, "ai", text)
-            return out | {"answer": text, "handoff": False, "booking": True, "message_id": m.id}
-        answer = rag.answer(db, org, body.question, lang, channel="chat", history=chats.history(db, chat))
-        ticket = tickets.create(db, org, answer, channel="web", chat_id=chat.id)
-        m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
+        return out | conversation.respond(db, org, chat, body.question, lang)
     except chats.ChatError as e:
         raise HTTPException(400, str(e)) from e
-    routed_note = ""
-    if answer.handoff and chat.status == "ai":
-        chat.status = "waiting"  # shows at the top of the team's Inbox
-        db.commit()
-        if not office.is_closed(org):  # after hours the customer is told when the team is back instead
-            from app.services import routing
-
-            routed_note = routing.customer_note(org, getattr(ticket, "routed_to", None), lang)
-            chats.add(db, chat, "system", routed_note)
-    out |= {
-        "answer": answer.answer,
-        "handoff": answer.handoff,
-        "ticket_id": ticket.id,
-        "message_id": m.id,
-        "translated": answer.translated,
-    }
-    if answer.handoff and office.is_closed(org):
-        out["after_hours"] = office.team_back(org, lang)
-    if answer.handoff:
-        out["contact_key"] = tickets.contact_key(ticket.id)  # lets this visitor leave an email or phone
-    if routed_note:
-        out["routing"] = routed_note
-    return out
 
 
 def _visitor_chat(db: Session, slug: str, chat_id: int, request: Request):
@@ -265,6 +231,37 @@ def _visitor_chat(db: Session, slug: str, chat_id: int, request: Request):
 def visitor_typing(slug: str, chat_id: int, request: Request, db: Session = Depends(get_db)):
     """The customer is typing: the person in the chat sees "Customer is typing…"."""
     chats.visitor_typing(db, _visitor_chat(db, slug, chat_id, request))
+
+
+upload_limit = Limiter(20, 3600)  # files per visitor per hour
+
+
+async def read_upload(upload: UploadFile) -> bytes:
+    """The file's bytes, refusing anything over the size limit without reading all of it."""
+    data = await upload.read(files.MAX_BYTES + 1)
+    if len(data) > files.MAX_BYTES:
+        raise HTTPException(413, "Files can be up to 5 MB.")
+    return data
+
+
+@router.post("/{slug}/chats/{chat_id}/files", status_code=201)
+async def visitor_file(
+    slug: str,
+    chat_id: int,
+    request: Request,
+    file: UploadFile = File(...),
+    caption: str = Form("", max_length=500),
+    db: Session = Depends(get_db),
+):
+    """The customer sends a photo or PDF in the chat (needs the chat's X-Chat-Key)."""
+    if not upload_limit.allow(client_ip(request)):
+        raise HTTPException(429, "Too many files. Please wait a while.")
+    chat = _visitor_chat(db, slug, chat_id, request)
+    data = await read_upload(file)
+    try:
+        return chats.visitor_file(db, chat, data, file.filename or "file", caption)
+    except chats.ChatError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 @router.post("/{slug}/chats/{chat_id}/rate")

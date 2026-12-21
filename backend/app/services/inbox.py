@@ -41,9 +41,12 @@ def ref_of(t: Ticket) -> str:
 
 
 def _online(chat: Chat | None) -> bool:
-    if not chat or chat.status == "closed":
-        return False
-    return (_now() - _aware(chat.visitor_seen_at)).total_seconds() < chats.ONLINE_SECONDS
+    return bool(chat) and chats.is_online(chat)
+
+
+def _visitor_name(chat: Chat) -> str:
+    app = {"whatsapp": "WhatsApp", "messenger": "Messenger", "instagram": "Instagram"}.get(chat.channel or "")
+    return f"{app} customer #{chat.id}" if app else f"Website visitor #{chat.id}"
 
 
 def _phone(s: str) -> str:
@@ -96,6 +99,8 @@ def _item(
     name = next((t.contact_name for t in reversed(rows) if t.contact_name), "") or (chat.visitor_name if chat else "")
     caller = next((t.caller for t in reversed(rows) if t.caller), "")
     channel = latest.channel if latest else "web"
+    if chat and (chat.channel or "web") != "web":
+        channel = chat.channel  # whatsapp | messenger | instagram
     online = _online(chat)
     email = contact if notifications.is_email(contact) else ""
     phone = _phone(contact) if not email else ""
@@ -127,7 +132,7 @@ def _item(
         name = (
             "Caller " + caller
             if channel == "voice" and caller
-            else (email or (f"Website visitor #{chat.id}" if chat else f"Customer #{latest.id}"))
+            else (email or (_visitor_name(chat) if chat else f"Customer #{latest.id}"))
         )
     late = lateness(org, rows, chat, last, online, is_open)
     tags: list[str] = []

@@ -34,6 +34,9 @@ def _settings(org) -> dict:
         "widget_snippet": f'<script src="{base}/widget/widget.js" data-business="{org.slug}" defer></script>',
         **install.status(org),
         "widget_test_page": f"{base}/widget/demo.html?business={org.slug}",
+        "ai_tone": org.ai_tone or "friendly",
+        "any_language": bool(org.any_language),
+        "any_language_ready": llm.is_enabled(),  # needs the AI
         "ai_mode": config.LLM_PROVIDER if llm.is_enabled() else "offline (reads back best document section)",
         "search_mode": {
             "on": "meaning + keywords (on this server)",
@@ -50,6 +53,8 @@ def get_settings(cur: Current = Depends(current)):
 @router.patch("")
 def update_settings(body: SettingsUpdate, cur: Current = Depends(admin), db: Session = Depends(get_db)):
     optional = {"greeting", "handoff_number"}  # empty string clears these
+    if body.any_language and not llm.is_enabled():
+        raise HTTPException(400, "Answering in any language needs the AI, which isn't set up on this server.")
     for field, value in body.model_dump(exclude_none=True).items():
         if isinstance(value, int):  # numbers and on/off switches
             setattr(cur.org, field, value)

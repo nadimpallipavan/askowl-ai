@@ -19,6 +19,7 @@ from app.db.models import Chat, ChatMessage, Organization, User
 
 MAX_MESSAGES = 500  # per chat; protects against abuse
 ONLINE_SECONDS = 25  # the widget checks in every few seconds; older than this = visitor left
+APP_WINDOW_SECONDS = 24 * 3600  # WhatsApp/Messenger/Instagram: replies allowed this long after their message
 LIST_HOURS = 48  # the inbox shows chats active in the last two days
 
 
@@ -66,7 +67,9 @@ def visitor_chat(db: Session, org: Organization, chat_id: int, key: str) -> Chat
     return chat
 
 
-def add(db: Session, chat: Chat, sender: str, text: str, author: User | None = None, ticket_id=None) -> ChatMessage:
+def add(
+    db: Session, chat: Chat, sender: str, text: str, author: User | None = None, ticket_id=None, file_id=None
+) -> ChatMessage:
     count = db.scalar(select(func.count(ChatMessage.id)).where(ChatMessage.chat_id == chat.id)) or 0
     if count >= MAX_MESSAGES:
         raise ChatError("This chat is too long. Please start a new one.")
@@ -77,6 +80,7 @@ def add(db: Session, chat: Chat, sender: str, text: str, author: User | None = N
         author_id=author.id if author else None,
         text=text.strip()[:2000],
         ticket_id=ticket_id,
+        file_id=file_id,
     )
     db.add(m)
     chat.last_message_at = _now()
@@ -88,6 +92,10 @@ def add(db: Session, chat: Chat, sender: str, text: str, author: User | None = N
         from app.services import push
 
         push.chat_message(db, chat, m.text)  # tell the team member who's in the chat
+    if sender != "visitor" and (chat.channel or "web") != "web":
+        from app.services import channels
+
+        channels.dispatch(m.id)  # WhatsApp / Messenger / Instagram: send it there too
     return m
 
 
@@ -118,16 +126,31 @@ def messages(db: Session, chat: Chat, after: int = 0, for_visitor: bool = False)
     q = select(ChatMessage).where(ChatMessage.chat_id == chat.id, ChatMessage.id > after).order_by(ChatMessage.id)
     rows = db.scalars(q.limit(200)).all()
     names = _names(db, {m.author_id for m in rows if m.author_id})
+    from app.services import files
+
+    attached = files.infos(db, {m.file_id for m in rows if m.file_id})
     out = []
     for m in rows:
         if for_visitor and m.sender == "visitor":
             continue  # the widget already shows what the visitor typed
         name = names.get(m.author_id, "Team") if m.sender == "agent" else ""
-        out.append({"id": m.id, "sender": m.sender, "name": name, "text": m.text, "at": m.created_at.isoformat()})
+        item = {"id": m.id, "sender": m.sender, "name": name, "text": m.text, "at": m.created_at.isoformat()}
+        if m.file_id in attached:
+            item["file"] = attached[m.file_id]
+        out.append(item)
     return out
 
 
 TYPING_SECONDS = 6  # "is typing…" shows for this long after the last keystroke ping
+
+
+def is_online(chat: Chat) -> bool:
+    """The customer can be answered live: on the website right now, or (messaging apps) within the
+    24 hours Meta allows after their last message."""
+    if chat.status == "closed":
+        return False
+    limit = APP_WINDOW_SECONDS if (chat.channel or "web") != "web" else ONLINE_SECONDS
+    return (_now() - _aware(chat.visitor_seen_at)).total_seconds() < limit
 
 
 def _recent(d: datetime | None, seconds: int = TYPING_SECONDS) -> bool:
@@ -319,6 +342,44 @@ def reply(db: Session, chat: Chat, user: User, text: str) -> dict:
     return messages(db, chat, m.id - 1)[0]
 
 
+def send_file(db: Session, chat: Chat, user: User, data: bytes, name: str, caption: str = "") -> dict:
+    """The person in the chat sends a photo or PDF."""
+    from app.services import files
+
+    if chat.status != "human" or chat.agent_id != user.id:
+        raise ChatError("Join the chat before sending a file.")
+    try:
+        f = files.save(db, chat, data, name)
+    except files.FileError as e:
+        raise ChatError(str(e)) from e
+    m = add(db, chat, "agent", caption.strip() or files.label(f), author=user, file_id=f.id)
+    _responded(db, chat)
+    return messages(db, chat, m.id - 1)[0]
+
+
+def visitor_file(db: Session, chat: Chat, data: bytes, name: str, caption: str = "") -> dict:
+    """The customer sends a photo or PDF. AskOwl can't look at it, so while nobody from the team is in
+    the chat it's passed to them (the chat goes to the top of the Inbox)."""
+    from app.services import files, i18n
+
+    if chat.status == "closed":
+        raise ChatError("This chat has ended.")
+    try:
+        f = files.save(db, chat, data, name)
+    except files.FileError as e:
+        raise ChatError(str(e)) from e
+    m = add(db, chat, "visitor", caption.strip() or files.label(f), file_id=f.id)
+    out: dict = {"message_id": m.id, "file": files.info(f), "answer": None}
+    if chat.status in ("ai", "waiting"):
+        if chat.status == "ai":
+            chat.status = "waiting"
+            db.commit()
+        reply = i18n.say(chat.lang or "en", "file_received")
+        out["answer"] = reply
+        out["reply_id"] = add(db, chat, "ai", reply).id
+    return out
+
+
 def release(db: Session, chat: Chat, user: User) -> Chat:
     if chat.status != "human":
         raise ChatError("Nobody from the team is in this chat.")
@@ -359,7 +420,7 @@ def to_dict(db: Session, chat: Chat, names: dict[int, str] | None = None) -> dic
         .order_by(ChatMessage.id)
         .limit(1)
     ).first()
-    online = (_now() - _aware(chat.visitor_seen_at)).total_seconds() < ONLINE_SECONDS and chat.status != "closed"
+    online = is_online(chat)
     return {
         "id": chat.id,
         "status": chat.status,
@@ -375,6 +436,7 @@ def to_dict(db: Session, chat: Chat, names: dict[int, str] | None = None) -> dic
         "last_message_at": chat.last_message_at.isoformat(),
         "visitor_typing": chat.status == "human" and _recent(chat.visitor_typing_at),
         "device": chat.device,
+        "channel": chat.channel or "web",
         "timezone": chat.timezone,
         "current_page": chat.current_page or chat.page,
         "previous_chats": _previous_chats(db, chat),

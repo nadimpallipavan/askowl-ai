@@ -59,3 +59,121 @@ def pick(text: str, hint: str | None, allowed: list[str]) -> str:
         if choice in allowed:
             return choice
     return "en"
+
+
+# ---------------- Any language (website chat, needs the AI) ----------------
+# With "answer in the customer's language" on, a message clearly in another language is answered in it by
+# the AI. Detected by writing system, or for languages written in Latin letters by their common words.
+OTHER = {
+    "fr": "French", "de": "German", "pt": "Portuguese", "it": "Italian", "nl": "Dutch", "pl": "Polish",
+    "tr": "Turkish", "vi": "Vietnamese", "id": "Indonesian", "tl": "Tagalog", "ru": "Russian",
+    "uk": "Ukrainian", "el": "Greek", "ar": "Arabic", "fa": "Persian", "ur": "Urdu", "he": "Hebrew",
+    "hi": "Hindi", "bn": "Bengali", "ta": "Tamil", "te": "Telugu", "th": "Thai", "zh": "Chinese",
+    "ja": "Japanese", "ko": "Korean",
+}  # fmt: skip
+ALL_NAMES = NAMES | OTHER
+
+_LATIN_WORDS = {
+    "fr": "le la les des est je vous nous pour avec bonjour merci combien coûte coute quel quelle quels "
+    "heures ouvert ouverte rendez-vous est-ce pas une du au aux sur dans mon ma mes votre vos s'il plaît "
+    "prix puis-je voudrais pouvez êtes avez c'est qu'est-ce où quand comment aujourd'hui demain",
+    "de": "der die das und ist ich sie wir nicht mit für ein eine einen was wie wann wo kostet danke hallo "
+    "guten tag haben habt öffnungszeiten offen geöffnet termin bitte können kann ihr ihre preis heute morgen "
+    "gibt es auch noch mein meine",
+    "pt": "você vocês não obrigado obrigada olá quanto custa uma com por favor quais horário é os do da dos "
+    "das em no na meu minha tem têm aberto aberta preço quero preciso fazer está estão bom dia tarde hoje "
+    "amanhã onde quando como posso",
+    "it": "il lo gli della che è sono quanto costa grazie ciao buongiorno per con una orari aperto aperti "
+    "prezzo vorrei posso avete siete dove quando come non mi ti oggi domani anche mio mia sei c'è",
+    "nl": "het een ik je jij wij niet met voor wat hoe wanneer waar kost dank bedankt hebben afspraak "
+    "alstublieft kunnen kan jullie prijs zijn van vandaag morgen ook graag goedemorgen hoi",
+    "pl": "jest nie się czy jak ile kosztuje dziękuję dzień dobry mam masz pan pani proszę otwarte godziny "
+    "cena wizyta chcę mogę jestem są gdzie kiedy dzisiaj jutro witam cześć",
+    "tr": "bir ve bu ne kadar nedir mı mi mu mü merhaba teşekkürler teşekkür ederim fiyat açık saat randevu "
+    "istiyorum var yok için nasıl nerede bugün yarın kaç",
+    "vi": "bao nhiêu không cảm ơn xin chào giờ mở cửa giá tôi bạn có là của được muốn hôm nay mai",
+    "id": "apa yang dan ini itu berapa harga terima kasih halo selamat pagi buka jam saya anda bisa tidak "
+    "ada untuk dengan ke mau janji hari besok kapan dimana",
+    "tl": "ang ng mga sa ko mo po magkano salamat kumusta ba ito may wala gusto oras bukas presyo paano "
+    "saan kailan opo hindi",
+}
+_LATIN = {k: frozenset(v.split()) for k, v in _LATIN_WORDS.items()}
+_LATIN_MARKS = {  # letters that point to one language
+    "fr": "àâçèêëîïôûœ", "de": "äöüß", "pt": "ãõ", "pl": "ąćęłńśźż", "tr": "ğış", "it": "ìò",
+    "vi": "ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ",
+}  # fmt: skip
+_ANY_WORD = re.compile(r"[^\W\d_]+(?:['-][^\W\d_]+)?")
+
+
+def _script(text: str) -> str | None:
+    """A language known from its writing system alone, when most letters are in it."""
+    counts: dict[str, int] = {}
+    letters = 0
+    for ch in text:
+        if not ch.isalpha():
+            continue
+        letters += 1
+        o = ord(ch)
+        if 0x0400 <= o <= 0x04FF:
+            k = "uk" if ch in "іїєґІЇЄҐ" else "ru"
+        elif 0x0600 <= o <= 0x06FF or 0x0750 <= o <= 0x077F:
+            k = "ur" if ch in "ٹڈڑںےۓھ" else ("fa" if ch in "پچژگکی" else "ar")
+        elif 0x0590 <= o <= 0x05FF:
+            k = "he"
+        elif 0x0900 <= o <= 0x097F:
+            k = "hi"
+        elif 0x0980 <= o <= 0x09FF:
+            k = "bn"
+        elif 0x0B80 <= o <= 0x0BFF:
+            k = "ta"
+        elif 0x0C00 <= o <= 0x0C7F:
+            k = "te"
+        elif 0x0E00 <= o <= 0x0E7F:
+            k = "th"
+        elif 0x0370 <= o <= 0x03FF:
+            k = "el"
+        elif 0xAC00 <= o <= 0xD7AF or 0x1100 <= o <= 0x11FF:
+            k = "ko"
+        elif 0x3040 <= o <= 0x30FF:
+            k = "ja"
+        elif 0x4E00 <= o <= 0x9FFF:
+            k = "zh"
+        else:
+            continue
+        counts[k] = counts.get(k, 0) + 1
+    if not counts or sum(counts.values()) * 2 < letters:
+        return None
+    if counts.get("ja"):  # Japanese mixes kana with Chinese characters
+        return "ja"
+    for strong, weak in (("uk", "ru"), ("ur", "fa"), ("ur", "ar"), ("fa", "ar")):
+        if counts.get(strong) and counts.get(weak):  # one telltale letter decides it
+            counts[strong] += counts.pop(weak)
+    return max(counts, key=counts.get)
+
+
+def detect_any(text: str) -> str | None:
+    """'en', 'es', another code from OTHER, or None when it isn't clear."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    found = _script(text)
+    if found:
+        return found
+    low = text.lower()
+    words = _ANY_WORD.findall(low)
+    scores = {k: sum(w in vocab for w in words) for k, vocab in _LATIN.items()}
+    for k, marks in _LATIN_MARKS.items():
+        scores[k] += sum(low.count(m) for m in marks)
+    scores["es"] = sum(w in _ES for w in words) + 2 * len(re.findall(r"[ñ¿¡]", low)) + len(re.findall(r"[áéíóú]", low))
+    scores["en"] = sum(w in _EN for w in words)
+    ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
+    (best, top), (_, second) = ranked[0], ranked[1]
+    if top < 1 or top == second:
+        return None
+    if best not in ("en", "es") and top < 2:  # one shared little word isn't enough for a third language
+        return None
+    return best
+
+
+def name(code: str) -> str:
+    return ALL_NAMES.get(code, "English")

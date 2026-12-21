@@ -60,6 +60,17 @@ No lists, bullet points, headings, links, emojis or symbols like * or #. Say amo
 steps when the customer asks how to do something. Plain text, no headings or markdown tables.""",
 }
 
+TONE = {
+    "friendly": "Tone: warm and friendly, like a helpful receptionist who's glad they asked. Everyday words.",
+    "professional": "Tone: polite, calm and professional. No exclamation marks, no emoji, no small talk.",
+    "short": "Tone: as brief as possible: one or two short sentences with only what they asked for.",
+}
+
+
+def _tone(org: Organization) -> str:
+    return "\n" + TONE.get(org.ai_tone or "friendly", TONE["friendly"])
+
+
 REWRITE_PROMPT = """Rewrite the customer's last message as one standalone question that makes sense without the
 conversation, keeping their language and every detail (names, products, dates). If it already stands alone,
 return it unchanged. Reply with the question only."""
@@ -122,7 +133,7 @@ def standalone(question: str, history: list[tuple[str, str]] | None) -> str:
 
 
 def _prompt(org: Organization, context: str, question: str, channel: str, history, lang_name: str = ""):
-    system = SYSTEM_PROMPT.format(org_name=org.name) + "\n\n" + STYLE.get(channel, STYLE["chat"])
+    system = SYSTEM_PROMPT.format(org_name=org.name) + "\n\n" + STYLE.get(channel, STYLE["chat"]) + _tone(org)
     if lang_name:
         system += f"\nAlways reply in {lang_name}."
     convo = _history_text(history)
@@ -174,7 +185,7 @@ think about what they actually want.
 def _converse(org: Organization, context: str, question: str, channel: str, history) -> str | None:
     """Claude replies like a person to what the documents don't cover (an everyday question), or None
     when it's a business question the documents can't answer (→ the team, as before)."""
-    system = CONVERSE_PROMPT.format(org_name=org.name) + "\n" + STYLE.get(channel, STYLE["chat"])
+    system = CONVERSE_PROMPT.format(org_name=org.name) + "\n" + STYLE.get(channel, STYLE["chat"]) + _tone(org)
     convo = _history_text(history)
     user = (f"CONVERSATION SO FAR:\n{convo}\n\n" if convo else "") + f"CONTEXT:\n{context}\n\nCUSTOMER: {question}"
     text = (llm.generate(system, user, max_tokens=160 if channel == "voice" else 260) or "").strip()
@@ -678,6 +689,8 @@ def _answer(
     [("customer" | "assistant", text)], so follow-up questions are understood.
     """
     question = question.strip()
+    if lang not in ("en", "es") or (lang == "es" and "es" not in i18n.org_languages(org)):
+        return _answer_any(db, org, question, lang, channel, history)
     if lang != "en":
         chat = smalltalk.reply(org, question, lang)
         if chat:
@@ -860,4 +873,37 @@ def _answer_other(
         out.answer, out.translated = f"{spanish}\n\n{i18n.TRANSLATED_NOTE[lang]}", True
     else:
         out.answer = f"{i18n.ONLY_ENGLISH[lang]}\n\n{english}"
+    return out
+
+
+def _answer_any(
+    db: Session, org: Organization, question: str, lang: str, channel: str = "chat", history=None
+) -> Answer:
+    """A question in a language without its own tables (French, Arabic, Japanese…), answered by the AI.
+
+    The question is translated to English for the search, the AI writes the answer from the documents
+    straight in the customer's language (numbers checked as always), and fixed messages are translated.
+    Without the AI there's nothing to do this with, so it's answered in English as before.
+    """
+    name = language.name(lang)
+    q_en = translate.ai_translate(question, name, "English")
+    if q_en is None:  # no AI right now: the English path, so the customer still gets something
+        a = _answer(db, org, question, "en", channel, history)
+        return a
+    d = _prepare(db, org, q_en, history, channel)
+    if isinstance(d, Answer):  # handoff, nothing uploaded, a greeting…: its English text, translated
+        d.question, d.question_en, d.lang = question, q_en, lang
+        d.answer_en = d.answer
+        d.answer = i18n.say(lang, d.answer)
+        return d
+    score = d.hits[0].score
+    written = _write(org, d.context, d.search, channel, history, lang_name=name)
+    if written and written != "UNKNOWN":
+        return Answer(question, written, score, False, d.sources, d.context, d.mode + "+ai", lang, q_en)
+    if written == "UNKNOWN":
+        text = i18n.t("en", "handoff")
+        return Answer(question, i18n.say(lang, text), score, True, d.sources, d.context, d.mode, lang, q_en, text)
+    text = _offline(d.hits, d.search, d.mode)
+    out = Answer(question, i18n.say(lang, text), score, False, d.sources, d.context, d.mode, lang, q_en, text)
+    out.translated = out.answer != text
     return out

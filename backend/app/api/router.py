@@ -3,17 +3,20 @@
 from fastapi import APIRouter
 
 from app.api.routes import (
+    actions,
     analytics,
     assistant,
     auth,
     billing,
     booking,
     calls,
+    channels,
     chats,
     contacts,
     developer,
     documents,
     evals,
+    files,
     health,
     hq,
     inbox,
@@ -61,6 +64,9 @@ modules = (
     developer,
     numbers,
     hq,
+    files,
+    channels,
+    actions,
 )
 for module in modules:
     api_router.include_router(module.router)

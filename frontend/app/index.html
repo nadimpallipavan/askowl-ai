@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.52.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.53.0">
 </head>
 <body>
 
@@ -567,7 +567,57 @@
 
     <!-- Connections (webhooks) -->
     <div class="view hidden" data-view="connections">
-      <header class="page-head"><div><h1>Connections</h1><p class="lede">Send handoffs, bookings and calls to Slack, Zapier, Make or your own system.</p></div></header>
+      <header class="page-head"><div><h1>Connections</h1><p class="lede">Answer WhatsApp, Messenger and Instagram, look up orders in your own system, and send events to Slack, Zapier or Make.</p></div></header>
+      <div class="jump" role="navigation" aria-label="Connection types"><a href="#" data-jump="appsCard">Messaging apps</a><a href="#" data-jump="actionsCard">Order lookups</a><a href="#" data-jump="hookForm">Webhooks</a></div>
+      <div class="card" id="appsCard">
+        <h2>WhatsApp, Messenger and Instagram</h2>
+        <p class="muted">Customers message your business on the apps they already use. AskOwl answers them just like your website chat, and they show up in your Inbox, where your team can join and reply. Photos and PDFs work both ways.</p>
+        <div id="appsList"></div>
+        <form id="appsForm" class="stack" novalidate>
+          <div class="row wrap">
+            <label class="inline">App <select name="kind"><option value="whatsapp">WhatsApp</option><option value="messenger">Facebook Messenger</option><option value="instagram">Instagram</option></select></label>
+            <label class="inline grow"><span id="appsIdLabel">Phone number ID</span> <input name="external_id" inputmode="numeric" autocomplete="off" placeholder="e.g. 109876543210987"></label>
+          </div>
+          <label>Access token from Meta <input name="token" type="password" autocomplete="off" placeholder="EAAG…"></label>
+          <div class="row"><button class="primary" id="appsAdd">Connect</button></div>
+        </form>
+        <div id="appsErr" class="err"></div>
+        <details id="appsHow">
+          <summary>Where to find these in Meta</summary>
+          <ol class="howto small">
+            <li>Go to <b>developers.facebook.com</b> → My Apps → your business app (or create one, type <i>Business</i>).</li>
+            <li><b>WhatsApp:</b> add the WhatsApp product → <i>API Setup</i>. Copy the <b>Phone number ID</b> (not the phone number). For the token, create a <i>System user</i> in Business Settings with access to the WhatsApp account and generate a permanent token with <code>whatsapp_business_messaging</code>.</li>
+            <li><b>Messenger:</b> add Messenger → connect your Facebook Page. Copy the <b>Page ID</b> and generate a <b>Page access token</b> (<code>pages_messaging</code>).</li>
+            <li><b>Instagram:</b> link your Instagram professional account to the Page. Use the <b>Instagram account ID</b> and the Page access token (<code>instagram_manage_messages</code>).</li>
+          </ol>
+          <p class="small" id="appsWebhook"></p>
+        </details>
+      </div>
+      <div class="card" id="actionsCard">
+        <h2>Order and account lookups</h2>
+        <p class="muted">Let AskOwl answer “Where's my order?” from your own system. When a customer asks, AskOwl asks for the number, checks it at the address you give, and answers from what comes back. If your system doesn't answer, your team takes over.</p>
+        <div id="actionsList"></div>
+        <form id="actionForm" class="stack" novalidate>
+          <input type="hidden" name="id">
+          <div class="row wrap">
+            <label class="inline grow">Name <input name="name" maxlength="60" placeholder="Order status"></label>
+            <label class="inline grow">Words that start it <input name="keywords" maxlength="300" placeholder="order, tracking, delivery"></label>
+          </div>
+          <div class="row wrap">
+            <label class="inline grow">What to ask for <input name="input_label" maxlength="60" placeholder="order number"></label>
+            <label class="inline">It looks like <select name="input_kind"><option value="code">a code (letters and numbers)</option><option value="number">a number</option><option value="email">an email address</option><option value="phone">a phone number</option></select></label>
+          </div>
+          <label>Your system's address, with {input} where their answer goes
+            <input name="url" type="url" maxlength="500" autocomplete="off" placeholder="https://shop.example.com/askowl/orders/{input}"></label>
+          <div class="row"><button class="primary" id="actionSave">Add lookup</button><button type="button" class="ghost hidden" id="actionCancel">Cancel</button></div>
+        </form>
+        <div id="actionErr" class="err"></div>
+        <details>
+          <summary>For developers: what AskOwl sends</summary>
+          <p class="small">A <code>GET</code> to your address with the customer's answer in place of <code>{input}</code>. Answer within 8 seconds with JSON (any shape, e.g. <code>{"status": "shipped", "eta": "Friday"}</code>) or plain text. A 404 means not found. Only what you return is used in the answer, so leave out anything the customer shouldn't see.</p>
+          <p class="small">Check it came from AskOwl: <code>X-AskOwl-Signature</code> is <code>sha256=</code> + hex HMAC-SHA256 of <code>&lt;X-AskOwl-Timestamp&gt;.&lt;input&gt;</code> with the lookup's secret. Reject timestamps older than 5 minutes.</p>
+        </details>
+      </div>
       <div class="card">
         <h2>Send handoffs and bookings to your other tools</h2>
         <p class="muted">When something happens, AskOwl sends it straight away to an address you add here.
@@ -794,7 +844,7 @@
     <div class="view hidden" data-view="settings">
       <header class="page-head"><div><h1>Settings</h1><p class="lede">Your business details, office hours, languages and how the assistant behaves.</p></div></header>
       <div class="jump" role="navigation" aria-label="Settings sections">
-        <a href="#" data-jump="settingsForm">Business</a><a href="#" data-jump="intakeCard">Handoff questions</a><a href="#" data-jump="officeCard">Office hours</a><a href="#" data-jump="bookingCard">Booking</a><a href="#" data-jump="langCard">Languages</a><a href="#" data-jump="spamCard">Spam calls</a>
+        <a href="#" data-jump="settingsForm">Business</a><a href="#" data-jump="intakeCard">Handoff questions</a><a href="#" data-jump="officeCard">Office hours</a><a href="#" data-jump="bookingCard">Booking</a><a href="#" data-jump="toneCard">How it talks</a><a href="#" data-jump="langCard">Languages</a><a href="#" data-jump="spamCard">Spam calls</a>
       </div>
       <div class="card">
         <form id="settingsForm" class="stack">
@@ -869,6 +919,16 @@
         <p id="spamMsg" class="small"></p>
         <table class="table small" id="spamTable"></table>
       </div>
+      <div class="card" id="toneCard">
+        <h2>How the assistant talks</h2>
+        <p class="muted small">The style of AskOwl's written and spoken answers. The facts always come from your own information.</p>
+        <div class="tone-pick" role="radiogroup" aria-label="Tone">
+          <label class="tone"><input type="radio" name="tone" value="friendly"><span><b>Friendly</b><span class="small muted">Warm, everyday words. “Great question! HBO is $15.99 a month.”</span></span></label>
+          <label class="tone"><input type="radio" name="tone" value="professional"><span><b>Professional</b><span class="small muted">Polite and calm, no small talk. “HBO is $15.99 per month.”</span></span></label>
+          <label class="tone"><input type="radio" name="tone" value="short"><span><b>Short</b><span class="small muted">Just the answer, one or two sentences. “$15.99 a month.”</span></span></label>
+        </div>
+        <p id="toneMsg" class="small"></p>
+      </div>
       <div class="card" id="langCard">
         <h2>Languages</h2>
         <p class="muted small">Answer customers in Spanish as well as English. Your documents can stay in English: AskOwl translates the question, finds the answer in your information, and translates the answer back on this server, checking that every price, time and number is unchanged. Answers say they were translated automatically. If you upload pages written in Spanish, those are used as they are.</p>
@@ -880,6 +940,10 @@
         </ul>
         <p id="langMsg" class="small"></p>
         <div id="langPreview" class="preview hidden"></div>
+        <hr class="soft">
+        <label class="check"><input type="checkbox" id="langAny"> Answer website chat in the customer's own language (25+ languages)</label>
+        <p class="muted small">French, German, Portuguese, Italian, Arabic, Hindi, Chinese, Japanese, Korean, Russian, Vietnamese, Tagalog and more. AskOwl notices the language they write in and answers in it, from your English information, with every price and number checked. Uses the AI. The phone stays in English (and Spanish, if it's on).</p>
+        <p id="langAnyMsg" class="small"></p>
       </div>
       <div class="card" id="bookingCard">
         <h2>Online booking</h2>
@@ -924,7 +988,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.52.0"></script>
+<script src="/assets/js/app.js?v=0.53.0"></script>
 <script src="/assets/js/testcall.js?v=0.41.0"></script>
 </body>
 </html>

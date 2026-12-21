@@ -152,7 +152,8 @@ function go(view) {
 const ROLE_NAME = {owner: "Owner", admin: "Admin", agent: "Agent"};
 const initials = name => (name || "").replace(/\(.*?\)/g, "").split(/[\s&+-]+/).filter(w => /\w/.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "A";
 // Where a conversation came from, in plain words
-const CHANNEL_NAME = {web: "Website chat", voice: "Phone", playground: "Try it", api: "API"};
+const CHANNEL_NAME = {web: "Website chat", voice: "Phone", playground: "Try it", api: "API", whatsapp: "WhatsApp", messenger: "Messenger", instagram: "Instagram"};
+const APP_CHANNELS = new Set(["whatsapp", "messenger", "instagram"]);
 const channelName = c => CHANNEL_NAME[c] || c;
 function ago(iso) {
   if (!iso) return "never";
@@ -637,7 +638,10 @@ function fromCell(t) {
 }
 
 // Customers who wrote or called in Spanish
-const LANG_NAME = {es: "Spanish"};
+const LANG_NAME = {es: "Spanish", fr: "French", de: "German", pt: "Portuguese", it: "Italian", nl: "Dutch", pl: "Polish",
+  tr: "Turkish", vi: "Vietnamese", id: "Indonesian", tl: "Tagalog", ru: "Russian", uk: "Ukrainian", el: "Greek", ar: "Arabic",
+  fa: "Persian", ur: "Urdu", he: "Hebrew", hi: "Hindi", bn: "Bengali", ta: "Tamil", te: "Telugu", th: "Thai", zh: "Chinese",
+  ja: "Japanese", ko: "Korean"};
 const langTag = x => x && x.lang && x.lang !== "en" ? ` <span class="tag lang" title="${LANG_NAME[x.lang] || x.lang}">${esc(x.lang.toUpperCase())}</span>` : "";
 
 loaders.tickets = async () => {
@@ -1051,13 +1055,15 @@ document.addEventListener("click", async e => {
 const HOOK_STYLE = {slack: "Slack", discord: "Discord", json: "Any tool"};
 const HOOK_EVENT_NAMES = {
   "handoff.created": "New handoff", "handoff.updated": "Handoff changed",
-  "appointment.booked": "Appointment booked", "appointment.cancelled": "Appointment cancelled", "test": "Test",
+  "appointment.booked": "Appointment booked", "appointment.cancelled": "Appointment cancelled", "appointment.rescheduled": "Appointment moved", "call.ended": "Call ended", "test": "Test",
 };
 const hookResult = d => !d ? `<span class="muted">Nothing sent yet</span>`
   : d.ok ? `<span class="tag ok">Delivered</span> <span class="muted small">${esc(HOOK_EVENT_NAMES[d.event] || d.event)} · ${when(d.at)}</span>`
   : `<span class="tag bad">Failed</span> <span class="small">${esc(d.error)}</span> <span class="muted small">${esc(HOOK_EVENT_NAMES[d.event] || d.event)} · ${when(d.at)}</span>`;
 
 loaders.connections = async () => {
+  loadApps().catch(ex => { $("appsErr").textContent = ex.message; });
+  loadActions().catch(ex => { $("actionErr").textContent = ex.message; });
   const r = await api("/api/webhooks");
   const box = $("hookEvents");
   if (!box.dataset.ready) {
@@ -1153,6 +1159,119 @@ $("hookList").addEventListener("click", async e => {
       await api(`/api/webhooks/${d.hookdel}`, {method: "DELETE"}); toast("Removed"); await loaders.connections();
     }
   } catch (ex) { toast(ex.message); await loaders.connections().catch(() => {}); }
+});
+
+// ---------------- WhatsApp, Messenger, Instagram (admins) ----------------
+const APP_ID_LABEL = {whatsapp: "Phone number ID", messenger: "Page ID", instagram: "Instagram account ID"};
+async function loadApps() {
+  const r = await api("/api/channels");
+  $("appsWebhook").innerHTML = `Webhook (already set up on the server): <code>${esc(r.webhook_url)}</code>`;
+  $("appsForm").classList.toggle("hidden", !r.ready);
+  $("appsErr").textContent = r.ready ? "" : "Messaging apps aren't set up on this server yet (the server needs its Meta app keys).";
+  $("appsList").innerHTML = r.connected.map(c => `
+    <div class="app-row" data-app="${c.id}">
+      <span class="app-badge ${c.kind}">${esc(c.kind_name)}</span>
+      <div class="grow"><b>${esc(c.label || c.external_id)}</b>
+        <div class="small muted">${c.last_message_at ? `Last message ${when(c.last_message_at)}` : "No messages yet"} · ID ${esc(c.external_id)}</div>
+        ${c.last_error ? `<div class="small err">Last send failed: ${esc(c.last_error)}</div>` : ""}</div>
+      ${c.active ? `<span class="tag ok">On</span>` : `<span class="tag warn">Paused</span>`}
+      <button class="ghost" data-apptoggle="${c.id}" data-on="${c.active}">${c.active ? "Pause" : "Turn on"}</button>
+      <button class="danger" data-appdel="${c.id}">Disconnect</button>
+    </div>`).join("");
+}
+$("appsForm").kind.onchange = e => { $("appsIdLabel").textContent = APP_ID_LABEL[e.target.value]; };
+$("appsForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, err = $("appsErr");
+  err.textContent = "";
+  if (!/^\d{5,40}$/.test(f.external_id.value.trim())) return (err.textContent = `Paste the ${APP_ID_LABEL[f.kind.value]} (digits only).`);
+  if (f.token.value.trim().length < 20) return (err.textContent = "Paste the access token from Meta.");
+  $("appsAdd").disabled = true; $("appsAdd").textContent = "Checking with Meta…";
+  try {
+    const c = await api("/api/channels", {method: "POST", json: {kind: f.kind.value, external_id: f.external_id.value.trim(), token: f.token.value.trim()}});
+    f.external_id.value = ""; f.token.value = "";
+    toast(`${c.kind_name} connected: ${c.label || c.external_id}`);
+    await loadApps();
+  } catch (ex) { err.textContent = ex.message; }
+  $("appsAdd").disabled = false; $("appsAdd").textContent = "Connect";
+};
+$("appsList").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.apptoggle) {
+      await api(`/api/channels/${b.dataset.apptoggle}`, {method: "PUT", json: {active: b.dataset.on !== "true"}});
+      toast(b.dataset.on === "true" ? "Paused" : "Turned on");
+    } else if (b.dataset.appdel) {
+      if (!confirm("Disconnect this account? AskOwl stops answering messages sent to it.")) return;
+      await api(`/api/channels/${b.dataset.appdel}`, {method: "DELETE"}); toast("Disconnected");
+    }
+    await loadApps();
+  } catch (ex) { toast(ex.message); }
+});
+
+// ---------------- Order and account lookups (admins) ----------------
+let actionRows = [];
+async function loadActions() {
+  actionRows = await api("/api/actions");
+  $("actionsList").innerHTML = actionRows.map(a => `
+    <div class="act-row" data-act="${a.id}">
+      <div class="grow"><b>${esc(a.name)}</b> ${a.active ? "" : `<span class="tag warn">Paused</span>`}
+        <div class="small muted">Starts on: ${esc(a.keywords)} · asks for their ${esc(a.input_label)}</div>
+        <div class="small mono">${esc(a.url)}</div>
+        <div class="small muted">${a.uses ? `Used ${a.uses} time${a.uses > 1 ? "s" : ""} · last: ${esc(a.last_status)}` : "Not used yet"}</div>
+        <div class="hidden small mt-s" data-actsecret="${a.id}">Signing secret: <code>${esc(a.secret)}</code></div>
+        <form class="act-test hidden" data-acttestform="${a.id}" novalidate><input name="value" maxlength="100" placeholder="A real ${esc(a.input_label)} to try"><button class="ghost">Try it</button></form>
+        <div class="act-out hidden" data-actout="${a.id}"></div></div>
+      <div class="act-btns"><button class="ghost" data-acttest="${a.id}">Test</button><button class="ghost" data-actedit="${a.id}">Edit</button>
+        <button class="ghost" data-actkey="${a.id}">Secret</button><button class="danger" data-actdel="${a.id}">Remove</button></div>
+    </div>`).join("") || `<p class="muted small">No lookups yet. Add one below.</p>`;
+}
+function actionFormReset() {
+  const f = $("actionForm"); f.reset(); f.id.value = "";
+  $("actionSave").textContent = "Add lookup"; $("actionCancel").classList.add("hidden"); $("actionErr").textContent = "";
+}
+$("actionCancel").onclick = actionFormReset;
+$("actionForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, err = $("actionErr");
+  const body = {name: f.name.value.trim(), keywords: f.keywords.value.trim(), input_label: f.input_label.value.trim() || "order number",
+                input_kind: f.input_kind.value, url: f.url.value.trim(), active: true};
+  err.textContent = "";
+  if (!body.name || !body.keywords) return (err.textContent = "Give it a name and at least one word that starts it.");
+  if (!body.url.includes("{input}")) return (err.textContent = "Put {input} in the address where the customer's answer goes.");
+  try {
+    if (f.id.value) { body.active = actionRows.find(a => a.id === +f.id.value)?.active ?? true; await api(`/api/actions/${f.id.value}`, {method: "PUT", json: body}); toast("Saved"); }
+    else { await api("/api/actions", {method: "POST", json: body}); toast("Lookup added. Press Test to try it."); }
+    actionFormReset(); await loadActions();
+  } catch (ex) { err.textContent = ex.message; }
+};
+$("actionsList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-acttest],button[data-actedit],button[data-actkey],button[data-actdel]"); if (!b) return;
+  const d = b.dataset;
+  if (d.acttest) { const f = document.querySelector(`[data-acttestform="${d.acttest}"]`); f.classList.toggle("hidden"); f.value.focus(); return; }
+  if (d.actkey) { document.querySelector(`[data-actsecret="${d.actkey}"]`).classList.toggle("hidden"); return; }
+  if (d.actedit) {
+    const a = actionRows.find(x => x.id === +d.actedit), f = $("actionForm");
+    f.id.value = a.id; f.name.value = a.name; f.keywords.value = a.keywords; f.input_label.value = a.input_label;
+    f.input_kind.value = a.input_kind; f.url.value = a.url;
+    $("actionSave").textContent = "Save changes"; $("actionCancel").classList.remove("hidden");
+    f.scrollIntoView({behavior: "smooth", block: "center"}); return;
+  }
+  if (d.actdel) {
+    if (!confirm("Remove this lookup?")) return;
+    try { await api(`/api/actions/${d.actdel}`, {method: "DELETE"}); toast("Removed"); await loadActions(); } catch (ex) { toast(ex.message); }
+  }
+});
+$("actionsList").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, id = f.dataset.acttestform, out = document.querySelector(`[data-actout="${id}"]`);
+  const value = f.value.value.trim(); if (!value) return;
+  out.classList.remove("hidden"); out.innerHTML = `<p class="small muted">Asking your system…</p>`;
+  try {
+    const r = await api(`/api/actions/${id}/test`, {method: "POST", json: {value}});
+    out.innerHTML = `<p class="small"><b>Your system answered:</b> ${r.status ? `<span class="tag ${r.status < 300 ? "ok" : r.status === 404 ? "warn" : "bad"}">${r.status}</span>` : `<span class="tag bad">No answer</span>`}</p>
+      ${r.body ? `<pre class="small">${esc(r.body)}</pre>` : ""}<p class="small"><b>The customer would read:</b></p><div class="bubble ai">${esc(r.answer)}</div>`;
+  } catch (ex) { out.innerHTML = `<p class="err small">${esc(ex.message)}</p>`; }
 });
 
 // ---------------- My account ----------------
@@ -1431,8 +1550,31 @@ $("spamTable").addEventListener("click", async e => {
   catch (ex) { toast(ex.message); }
 });
 
+// ---------------- Tone and any language (admins) ----------------
+async function loadTone() {
+  const s = await api("/api/settings");
+  document.querySelectorAll('#toneCard input[name="tone"]').forEach(x => { x.checked = x.value === s.ai_tone; });
+  $("langAny").checked = s.any_language;
+  $("langAny").disabled = !s.any_language_ready && !s.any_language;
+  $("langAnyMsg").textContent = !s.any_language_ready ? "This needs the AI, which isn't set up on this server."
+    : s.any_language ? "On: customers who write in another language are answered in it." : "";
+}
+document.querySelectorAll('#toneCard input[name="tone"]').forEach(x => x.onchange = async () => {
+  try { await api("/api/settings", {method: "PATCH", json: {ai_tone: x.value}}); $("toneMsg").textContent = ""; toast(`Tone: ${x.closest("label").querySelector("b").textContent}`); }
+  catch (ex) { $("toneMsg").textContent = ex.message; }
+});
+$("langAny").onchange = async e => {
+  const on = e.target.checked;
+  try {
+    await api("/api/settings", {method: "PATCH", json: {any_language: on}});
+    $("langAnyMsg").textContent = on ? "On: customers who write in another language are answered in it." : "Off: English" + ($("langSpanish").checked ? " and Spanish only." : " only.");
+    toast(on ? "Any language is on" : "Any language is off");
+  } catch (ex) { e.target.checked = !on; $("langAnyMsg").textContent = ex.message; }
+};
+
 // ---------------- Languages (admins) ----------------
 async function loadLanguages() {
+  loadTone().catch(() => {});
   const r = await api("/api/settings/languages");
   const box = $("langSpanish");
   box.checked = r.spanish;
@@ -1602,10 +1744,18 @@ function waited(iso) {
   return m < 1 ? "just now" : m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 1440)} days`;
 }
 
+function fileBox(f, text) {  // a photo sent in the chat shows small; a PDF is a link (files open in a new tab)
+  const link = f.image
+    ? `<a class="chat-file" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(f.url)}" alt="${esc(f.name)}" loading="lazy"></a>`
+    : `<a class="chat-doc" href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">📄 ${esc(f.name)} <span class="muted small">${Math.max(1, Math.round(f.size / 1024))} KB</span></a>`;
+  const label = (f.image ? "📷 " : "📄 ") + f.name;
+  return link + (text && text !== label ? `<span class="cap">${esc(text)}</span>` : "");
+}
+
 function bubble(m) {
   if (m.sender === "system") return `<div class="sysmsg">${esc(m.text)}</div>`;
   const by = m.sender === "visitor" ? "Customer" : m.sender === "ai" ? "AskOwl (AI)" : esc(m.name || "Team");
-  return `<div class="bubble ${m.sender}"><span class="by">${by}</span>${esc(m.text)}</div>`;
+  return `<div class="bubble ${m.sender}" dir="auto"><span class="by">${by}</span>${m.file ? fileBox(m.file, m.text) : esc(m.text)}</div>`;
 }
 
 const LATE_LABEL = {no_reply: "No reply yet", customer_waiting: "Customer waiting", nobody_free: "Nobody free"};
@@ -1753,13 +1903,17 @@ function ibNext(d) {
   if (d.status === "done") return `<div class="ib-next done-card"><b>Done.</b> <span class="muted">If they get in touch again, it comes back here.</span></div>`;
   const chat = d.chat, inChat = chat && chat.status === "human";
   if (inChat && chat.agent?.id === me) {
-    return `<div class="ib-next live-card"><div class="ib-next-head"><b>You're in the chat</b><span class="small muted">${d.online ? "They're on the website now." : "They left the page. They'll see your messages if they come back."} AskOwl stays quiet while you're here.</span></div>
-      <form id="ibLive" class="ib-compose" novalidate><div class="composer"><textarea name="text" rows="2" maxlength="2000" placeholder="Write a message (Enter to send, Shift+Enter for a new line, / for saved replies)"></textarea>${composerTools()}</div><button class="primary">Send</button></form>
+    const where = APP_CHANNELS.has(d.channel)
+      ? (d.online ? `Your messages go to their ${channelName(d.channel)}.` : `It's been over 24 hours since their last message, so ${channelName(d.channel)} won't deliver replies until they write again.`)
+      : (d.online ? "They're on the website now." : "They left the page. They'll see your messages if they come back.");
+    return `<div class="ib-next live-card"><div class="ib-next-head"><b>You're in the chat</b><span class="small muted">${where} AskOwl stays quiet while you're here.</span></div>
+      <form id="ibLive" class="ib-compose" novalidate><div class="composer"><textarea name="text" rows="2" maxlength="2000" placeholder="Write a message (Enter to send, Shift+Enter for a new line, / for saved replies)"></textarea>${composerTools(true)}</div><button class="primary">Send</button></form>
       <div class="row"><button class="ghost" data-ib="release">Hand back to AskOwl</button><button class="ghost" data-ib="done">Finish and mark done</button></div></div>`;
   }
   if (inChat) return `<div class="ib-next"><b>${esc(chat.agent?.name || "Someone")} is talking with ${first} now.</b> <span class="muted">Only one person can be in a chat, so nobody answers twice.</span></div>`;
   if (d.next === "join") {
-    return `<div class="ib-next join-card"><div class="ib-next-head"><b><span class="online-dot"></span>${First} is on your website right now</b><span class="small muted">Join to talk live. AskOwl goes quiet while you're in the chat.</span></div>
+    const app = APP_CHANNELS.has(d.channel);
+    return `<div class="ib-next join-card"><div class="ib-next-head"><b><span class="online-dot"></span>${app ? `${First} messaged you on ${channelName(d.channel)}` : `${First} is on your website right now`}</b><span class="small muted">${app ? "Join to reply from here; they get your messages in the app. You can reply for 24 hours after their last message." : "Join to talk live."} AskOwl goes quiet while you're in the chat.</span></div>
       <div class="row"><button class="primary" data-ib="join">Join the chat</button>${d.email ? `<button class="ghost" data-ib="showemail">Reply by email instead</button>` : ""}</div>
       ${d.email ? ibEmailForm(d, true) : ""}</div>`;
   }
@@ -1861,6 +2015,18 @@ function ibWire(d) {
       lastPing = Date.now();
       api(`/api/chats/${d.chat_id}/typing`, {method: "POST"}).catch(() => {});
     });
+    const pick = live.querySelector("[data-filepick]");
+    live.querySelector('[data-tool="file"]').onclick = () => pick.click();
+    pick.onchange = async () => {
+      const file = pick.files[0]; pick.value = "";
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) return toast("Files can be up to 5 MB.");
+      const form = new FormData(); form.append("file", file, file.name);
+      const caption = live.text.value.trim(); if (caption) form.append("caption", caption);
+      toast("Sending…");
+      try { await api(`/api/chats/${d.chat_id}/files`, {method: "POST", form}); live.text.value = ""; toast("Sent"); await ibRefresh(); }
+      catch (ex) { toast(ex.message); }
+    };
     setTimeout(() => live.text.focus(), 50);
   }
   const em = $("ibEmail");
@@ -1909,9 +2075,10 @@ async function loadSaved(force = false) {
   return savedReplies;
 }
 
-function composerTools() {
+function composerTools(files = false) {
   return `<div class="composer-tools">
     <button type="button" class="tool" data-tool="saved">Saved replies</button>
+    ${files ? `<button type="button" class="tool" data-tool="file">📎 Photo or PDF</button><input type="file" class="hidden" data-filepick accept="image/jpeg,image/png,image/gif,image/webp,application/pdf">` : ""}
     <button type="button" class="tool" data-tool="suggest">✨ Suggest a reply</button>
     <span class="tool-note small muted"></span></div>
     <div class="sr-pick hidden" role="listbox" aria-label="Saved replies"></div>`;

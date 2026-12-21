@@ -147,6 +147,13 @@ _ADDED_COLUMNS = [
     ("organizations", "booking_reminders", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.52
     ("appointments", "reminder_sent_at", "TIMESTAMP"),  # v0.52
     ("users", "notify_calls", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.52
+    ("organizations", "any_language", "BOOLEAN NOT NULL DEFAULT FALSE"),  # v0.53
+    ("organizations", "ai_tone", "VARCHAR(12) NOT NULL DEFAULT 'friendly'"),  # v0.53
+    ("chats", "channel", "VARCHAR(12) NOT NULL DEFAULT 'web'"),  # v0.53
+    ("chats", "channel_user", "VARCHAR(80) NOT NULL DEFAULT ''"),  # v0.53
+    ("chats", "channel_link_id", "INTEGER"),  # v0.53
+    ("chats", "pending_action_id", "INTEGER"),  # v0.53
+    ("chat_messages", "file_id", "INTEGER"),  # v0.53
 ]
 
 

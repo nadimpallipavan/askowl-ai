@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import TypeDecorator
 
@@ -50,6 +50,8 @@ class Organization(Base):
     daily_summary: Mapped[bool] = mapped_column(Boolean, default=True)  # morning email to the owner and admins
     summary_sent_on: Mapped[str] = mapped_column(String(10), default="")  # local date of the last summary
     booking_reminders: Mapped[bool] = mapped_column(Boolean, default=True)  # email customers the day before
+    any_language: Mapped[bool] = mapped_column(Boolean, default=False)  # chat: answer in the customer's language
+    ai_tone: Mapped[str] = mapped_column(String(12), default="friendly")  # friendly | professional | short
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
@@ -299,6 +301,10 @@ class Chat(Base):
     device: Mapped[str] = mapped_column(String(80), default="")  # e.g. "iPhone · Safari"
     timezone: Mapped[str] = mapped_column(String(60), default="")  # the visitor's own, e.g. America/Chicago
     current_page: Mapped[str] = mapped_column(String(300), default="")  # the page they're on now
+    channel: Mapped[str] = mapped_column(String(12), default="web")  # web | whatsapp | messenger | instagram
+    channel_user: Mapped[str] = mapped_column(String(80), default="", index=True)  # their id on that app
+    channel_link_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # which connected account
+    pending_action_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # lookup waiting for their input
 
 
 class Contact(Base):
@@ -340,6 +346,74 @@ class ChatMessage(Base):
     author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     text: Mapped[str] = mapped_column(Text)
     ticket_id: Mapped[int | None] = mapped_column(Integer, default=None)  # the ticket an AI answer was saved as
+    file_id: Mapped[int | None] = mapped_column(Integer, nullable=True)  # a photo or PDF sent with it
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class ChatFile(Base):
+    """A photo or PDF sent in a chat (by the customer or the team). Kept in the database, deleted after
+    FILE_KEEP_DAYS. Opened only through a link that carries its random token."""
+
+    __tablename__ = "chat_files"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    chat_id: Mapped[int] = mapped_column(ForeignKey("chats.id", ondelete="CASCADE"), index=True)
+    token: Mapped[str] = mapped_column(String(48), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    mime: Mapped[str] = mapped_column(String(40))
+    size: Mapped[int] = mapped_column(Integer)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+
+
+class ChannelLink(Base):
+    """A WhatsApp number, Facebook Page or Instagram account connected to a business. Messages to it come in
+    through Meta's webhook and show up in the Inbox like website chats."""
+
+    __tablename__ = "channel_links"
+    __table_args__ = (UniqueConstraint("kind", "external_id", name="uq_channel_external"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # whatsapp | messenger | instagram
+    external_id: Mapped[str] = mapped_column(String(64))  # phone number ID, Page ID or Instagram account ID
+    label: Mapped[str] = mapped_column(String(100), default="")  # the number or page name, for people
+    token_enc: Mapped[str] = mapped_column(Text)  # access token, encrypted with the server's key
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_error: Mapped[str] = mapped_column(String(300), default="")
+    last_message_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class ChannelEvent(Base):
+    """A message id from Meta already handled, so a retried delivery isn't answered twice."""
+
+    __tablename__ = "channel_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    mid: Mapped[str] = mapped_column(String(160), unique=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+
+
+class CustomAction(Base):
+    """A lookup in the business's own system, e.g. "order status": AskOwl asks the customer for the order
+    number, calls the business's address with it, and answers from what comes back."""
+
+    __tablename__ = "custom_actions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))  # "Order status"
+    keywords: Mapped[str] = mapped_column(String(300))  # comma-separated words that start it
+    input_label: Mapped[str] = mapped_column(String(60))  # "order number"
+    input_kind: Mapped[str] = mapped_column(String(12), default="code")  # code | number | email | phone
+    url: Mapped[str] = mapped_column(String(500))  # https://… with {input}
+    secret: Mapped[str] = mapped_column(String(80))  # signs each request
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+    last_status: Mapped[str] = mapped_column(String(200), default="")
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 

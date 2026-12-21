@@ -85,3 +85,7 @@ Yes. Contacts shows everyone who left an email or phone number, or called, with 
 ## Do customers get booking reminders, and can they change their booking themselves?
 
 Yes. Every booking confirmation email has a "Change or cancel" button. It opens a simple page where the customer can move the booking to another free time or cancel it, up to an hour before; your team is told straight away and the calendar updates. Customers who booked more than 12 hours ahead also get a reminder email the day before, with the same button, which cuts no-shows. You can turn reminders off in Appointments settings. Owners and admins can also get a short summary email after every phone call (My account). Text-message reminders and call recordings come with the paid phone plan.
+
+## Can AskOwl answer in other languages, on WhatsApp, or look up orders?
+
+Yes. In Settings you can turn on "Answer in the customer's own language": the website chat then answers in 25+ languages (French, Arabic, Hindi, Chinese, Japanese and more) from your English information, with prices and numbers checked. You can also choose how it talks: Friendly, Professional or Short. Customers and your team can send photos and PDFs in the chat. Under Connections you can connect WhatsApp, Facebook Messenger and Instagram, so those messages are answered by AskOwl and show up in your Inbox, and you can add order or account lookups so AskOwl answers "Where's my order?" from your own system.

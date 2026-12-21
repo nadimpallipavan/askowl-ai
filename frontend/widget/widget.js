@@ -35,6 +35,7 @@
       finding: "Finding free times…", free: "{n} free", later: "Later dates", pickDay: "{service}: pick a day", noTimes: ". No free times this week.",
       pickTime: "{day}: pick a time", bookIt: "Book {day}, {time}", summary: "{service}, {day} at {time}", min: "min",
       booked: "You're booked: {service}, {when}.", emailed: " A confirmation is on its way to your email.",
+      attach: "Send a photo or PDF", tooBig: "Files can be up to 5 MB.", sending: "Sending…", openFile: "Open",
     },
     es: {
       title: "Chatee con nosotros", book: "Hacer una cita", ask: "Escriba su pregunta…", askLabel: "Su pregunta", send: "Enviar",
@@ -53,6 +54,7 @@
       finding: "Buscando horarios libres…", free: "{n} libres", later: "Más fechas", pickDay: "{service}: elija un día", noTimes: ". No hay horarios libres esta semana.",
       pickTime: "{day}: elija una hora", bookIt: "Reservar {day}, {time}", summary: "{service}, {day} a las {time}", min: "min",
       booked: "Su cita está confirmada: {service}, {when}.", emailed: " Le enviamos la confirmación por correo.",
+      attach: "Enviar una foto o PDF", tooBig: "Los archivos pueden tener hasta 5 MB.", sending: "Enviando…", openFile: "Abrir",
     },
   };
   var langKey = "askowl-lang-" + slug, lang = "en", langs = ["en"];
@@ -111,19 +113,23 @@
     '.rate .r.on{border-color:currentColor;font-weight:600}' +
     '.rate textarea{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;font-family:inherit;resize:vertical;min-height:48px}' +
     '.rate .go{border:0;border-radius:8px;padding:9px;color:#fff;font-weight:600;cursor:pointer;font-size:14px}' +
+    'button.clip{border:0;background:none;padding:0 4px 0 12px;cursor:pointer;color:#6b6b76;display:flex;align-items:center}button.clip:hover{color:#1b1b1f}button.clip[hidden]{display:none}' +
+    '.m .pic{display:block;max-width:220px;max-height:220px;border-radius:8px;margin:2px 0}' +
+    '.m .doc{display:inline-flex;align-items:center;gap:6px;color:inherit;font-weight:600;text-decoration:underline}' +
+    '.m .cap{display:block;margin-top:4px}' +
     '.langbtn{background:none;border:1px solid rgba(255,255,255,.55);color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:600;cursor:pointer;margin-right:6px}' +
     '.bookbtn+.langbtn{margin-left:0}.head>span+.langbtn{margin-left:auto}' +
     '</style>' +
     '<div class="panel" role="dialog" aria-label="Chat">' +
     '  <div class="head"><span><span class="title">Chat with us</span><span class="status"></span></span><button class="bookbtn" type="button" hidden>Book a time</button><button class="langbtn" type="button" hidden></button><button class="x" aria-label="Close">×</button></div>' +
     '  <div class="msgs" aria-live="polite"></div>' +
-    '  <form class="ask"><input placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button></form>' +
+    '  <form class="ask"><button class="clip" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></svg></button><input class="q" placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button><input class="pick" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" hidden></form>' +
     '  <div class="foot">AI assistant · answers from this business\'s own information</div>' +
     '</div>' +
     '<button class="btn" aria-label="Open chat">💬<span class="unread" aria-hidden="true"></span></button>';
 
   var $ = function (s) { return root.querySelector(s); };
-  var panel = $(".panel"), msgs = $(".msgs"), input = $("input"), color = "#4f46e5", greeted = false, greetingEl = null;
+  var panel = $(".panel"), msgs = $(".msgs"), input = $("input.q"), color = "#4f46e5", greeted = false, greetingEl = null;
   var officeNote = "", closedEl = null;  // "We're closed right now..." outside office hours
 
   function words() {  // the fixed words on screen, in the current language
@@ -133,6 +139,7 @@
     $(".x").setAttribute("aria-label", T("close"));
     $(".btn").setAttribute("aria-label", T("open"));
     input.setAttribute("aria-label", T("askLabel"));
+    $(".clip").setAttribute("aria-label", T("attach")); $(".clip").title = T("attach");
     $(".langbtn").textContent = T("other");
     $(".langbtn").setAttribute("aria-label", T("otherLabel"));
     $(".langbtn").setAttribute("lang", lang === "es" ? "en" : "es");
@@ -143,6 +150,7 @@
     var d = document.createElement("div");
     d.className = who === "me" ? "m me" : who === "note" ? "note" : "m bot" + (name ? " person" : "");
     if (who === "me") d.style.background = color;
+    d.dir = "auto";  // Arabic, Hebrew… read right to left
     if (name) { var n = document.createElement("span"); n.className = "who"; n.textContent = name; d.appendChild(n); }
     d.appendChild(document.createTextNode(text));
     msgs.appendChild(d);
@@ -162,7 +170,7 @@
   } catch (e) {}
   var visitorTz = "";
   try { visitorTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
-  function saveChat() { try { chat ? sessionStorage.setItem(storeKey, JSON.stringify(chat)) : sessionStorage.removeItem(storeKey); } catch (e) {} }
+  function saveChat() { $(".clip").hidden = !chat; try { chat ? sessionStorage.setItem(storeKey, JSON.stringify(chat)) : sessionStorage.removeItem(storeKey); } catch (e) {} }
   function markShown(id) { if (id) { shown[id] = 1; if (id > chat.last) chat.last = id; saveChat(); } }
 
   function setStatus(status, agent) {
@@ -173,9 +181,22 @@
     $(".foot").textContent = status === "human" ? T("footHuman") : T("foot");
   }
 
+  function addFile(f, text, who, name) {  // a photo shows small; a PDF is a link
+    var d = add("", who, name);
+    var a = document.createElement("a"); a.href = f.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    if (f.image) { var img = document.createElement("img"); img.className = "pic"; img.onload = function () { msgs.scrollTop = msgs.scrollHeight; }; img.src = f.url; img.alt = f.name; a.appendChild(img); }
+    else { a.className = "doc"; a.textContent = "📄 " + f.name; }
+    d.appendChild(a);
+    var label = (f.image ? "📷 " : "📄 ") + f.name;
+    if (text && text !== label) d.appendChild(el("span", "cap", text));
+    msgs.scrollTop = msgs.scrollHeight;
+    return d;
+  }
+
   function render(m) {
     if (shown[m.id]) return;
-    if (m.sender === "system") add(m.text, "note");
+    if (m.file) addFile(m.file, m.text, m.sender === "visitor" ? "me" : "bot", m.sender === "agent" ? m.name : "");
+    else if (m.sender === "system") add(m.text, "note");
     else if (m.sender === "visitor") add(m.text, "me");
     else add(m.text, "bot", m.sender === "agent" ? m.name : "");
     markShown(m.id);
@@ -282,6 +303,7 @@
   $(".langbtn").onclick = function () { setLang(lang === "es" ? "en" : "es", true); input.focus(); };
   words();
   loadConfig();
+  $(".clip").hidden = !chat;
   $(".btn").style.background = color;
   $(".head").style.background = color;
 
@@ -458,6 +480,27 @@
 
     services();
   }
+
+  $(".clip").onclick = function () { $(".pick").click(); };
+  $(".pick").onchange = function () {
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (!file || !chat) return;
+    if (file.size > 5 * 1024 * 1024) { add(T("tooBig"), "note"); return; }
+    var wait = add(T("sending"), "note");
+    var data = new FormData(); data.append("file", file, file.name);
+    fetch(base() + "/chats/" + chat.id + "/files", { method: "POST", headers: { "X-Chat-Key": chat.key }, body: data })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        wait.remove();
+        if (!res.ok) { add(res.j.detail || T("failed"), "note"); return; }
+        addFile(res.j.file, "", "me");
+        markShown(res.j.message_id);
+        if (res.j.answer) { add(res.j.answer, "bot"); markShown(res.j.reply_id); }
+        schedule();
+      })
+      .catch(function () { wait.remove(); add(T("offline"), "note"); });
+  };
 
   $("form.ask").onsubmit = function (e) {
     e.preventDefault();

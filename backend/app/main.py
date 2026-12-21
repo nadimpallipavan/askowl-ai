@@ -66,6 +66,10 @@ async def _hourly() -> None:
                 if any(done.values()):
                     log.info("phone numbers: %s", done)
             hq.snapshot(db)
+            from app.services import channels, files
+
+            files.sweep(db)  # chat photos and PDFs older than 90 days
+            channels.sweep(db)
 
     await asyncio.sleep(300)  # let the server settle after a restart
     while True:
