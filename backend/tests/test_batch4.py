@@ -313,3 +313,22 @@ def test_extract_kinds():
     assert actions.extract(a, "it's ana@example.com") == "ana@example.com"
     a.input_kind = "phone"
     assert actions.extract(a, "call (561) 555-0142") == "5615550142"
+
+
+def test_every_way_of_asking_for_a_person():
+    """Found on the live site: "Please connect me to a person" got an AI reply saying it couldn't transfer."""
+    from app.services.rag import wants_human
+
+    asks = [
+        "Please connect me to a person",
+        "put me through to your team",
+        "can I chat with someone from the team?",
+        "transfer me to customer service",
+        "I'd like to talk to the owner",
+        "Is there a person available?",
+        "quiero hablar con el equipo",
+    ]
+    for text in asks:
+        assert wants_human(text), text
+    for text in ["How much is a cake?", "Do you have staff parking?", "Can I get a cake for someone's birthday?"]:
+        assert not wants_human(text), text

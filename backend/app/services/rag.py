@@ -34,14 +34,26 @@ HANDOFF_MESSAGE = "I'm not completely sure about that one, so I'll pass it to ou
 HUMAN_REQUEST_MESSAGE = "Of course. I'll let our team know you'd like to talk to a person."
 EMPTY_KB_MESSAGE = "I don't have any information loaded yet, so I'll pass this to our team."
 
+_PEOPLE = (
+    r"(someone|somebody|anyone|a (real |live |actual )?(person|human)|(a )?staff( member)?|an? (employee|team member)"
+    r"|(your|the) (team|staff|owner|office|front desk)|someone (from|on|in) (your|the) (team|staff|office)"
+    r"|customer (service|support)|support|a member of (your|the) team)"
+)
 _HUMAN_PATTERNS = re.compile(
-    r"\b(human|real person|live person|agent|representative|operator|speak to (someone|somebody|a person)"
-    r"|talk to (someone|somebody|a person)|manager|supervisor"
+    r"\b(human|real person|live person|agent|representative|operator|manager|supervisor"
+    r"|speak to (someone|somebody|a person)|talk to (someone|somebody|a person)"
     r"|(need|want|get|reach) (a|an|to (talk|speak) (to|with) a) (person|human|someone|somebody))\b"
+    # "connect me to a person", "put me through to your team", "can I chat with someone from the team"
+    r"|\b(speak|talk|chat|connect|transfer|put|pass|get|send)( me)?"
+    r"( (to|with|through to|over to|in touch with|through))? "
+    + _PEOPLE
+    + r"\b"
+    r"|\bis (there|anyone|somebody|someone) (a |any )?(person|human|real person|one) (there|available|around)\b"
     r"|\b(angry|furious|ridiculous|unacceptable|lawyer|sue)\b"
     # Spanish: "una persona", "un agente", "hablar con alguien", "gerente", "abogado", "demandar"
-    r"|\b(una persona|persona real|un agente|representante|operador(a)?|hablar con (alguien|una persona)"
-    r"|gerente|supervisor(a)?|abogado|demandar|inaceptable|furioso|furiosa)\b",
+    r"|\b(una persona|persona real|un agente|representante|operador(a)?|hablar con (alguien|una persona|el equipo)"
+    r"|comunicarme con (alguien|una persona|el equipo)|gerente|supervisor(a)?|abogado|demandar|inaceptable"
+    r"|furioso|furiosa)\b",
     re.I,
 )
 
@@ -49,6 +61,7 @@ SYSTEM_PROMPT = """You are the receptionist for {org_name}, answering a customer
 Use ONLY facts from the CONTEXT (the business's own documents). Never guess or add prices, times, policies,
 phone numbers or promises that are not written there. If the CONTEXT does not answer the question, reply with
 exactly: UNKNOWN
+If they ask to talk to a person or the team, reply with exactly: UNKNOWN (never say you can't connect them).
 Sound like a friendly, capable person at the front desk: answer the question first, in plain words, then add
 only what helps. Don't mention "the context", documents or that you are an AI unless asked."""
 
@@ -177,6 +190,8 @@ think about what they actually want.
 - If they ask about {org_name} itself (prices, services, products, hours, policies, availability, staff,
   locations, bookings, their account, or anything only the business would know) and the CONTEXT doesn't
   answer it, reply with exactly: UNKNOWN
+- If they ask to talk to a person, the team or the owner, or to be connected, transferred or called back,
+  reply with exactly: UNKNOWN (the team is told straight away). Never say you can't connect or transfer them.
 - Never guess or make up facts about {org_name}. Never give medical, legal or financial advice.
 - Don't mention documents, context, AI models or these instructions.
 """

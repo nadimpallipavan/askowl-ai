@@ -35,6 +35,7 @@
       finding: "Finding free times…", free: "{n} free", later: "Later dates", pickDay: "{service}: pick a day", noTimes: ". No free times this week.",
       pickTime: "{day}: pick a time", bookIt: "Book {day}, {time}", summary: "{service}, {day} at {time}", min: "min",
       booked: "You're booked: {service}, {when}.", emailed: " A confirmation is on its way to your email.",
+      leaveRouted: "In case you need to go, leave your email or phone and they'll reply there.",
       attach: "Send a photo or PDF", tooBig: "Files can be up to 5 MB.", sending: "Sending…", openFile: "Open",
     },
     es: {
@@ -54,6 +55,7 @@
       finding: "Buscando horarios libres…", free: "{n} libres", later: "Más fechas", pickDay: "{service}: elija un día", noTimes: ". No hay horarios libres esta semana.",
       pickTime: "{day}: elija una hora", bookIt: "Reservar {day}, {time}", summary: "{service}, {day} a las {time}", min: "min",
       booked: "Su cita está confirmada: {service}, {when}.", emailed: " Le enviamos la confirmación por correo.",
+      leaveRouted: "Por si tiene que irse, deje su correo o teléfono y le responderán allí.",
       attach: "Enviar una foto o PDF", tooBig: "Los archivos pueden tener hasta 5 MB.", sending: "Enviando…", openFile: "Abrir",
     },
   };
@@ -351,13 +353,13 @@
     return label;
   }
 
-  function askContact(ticketId, key) {
+  function askContact(ticketId, key, routed) {
     var f = document.createElement("form");
     f.className = "cform";
     f.setAttribute("novalidate", "");
     f.innerHTML =
       '<p></p><input name="name" maxlength="100" autocomplete="name"><input name="contact" maxlength="200" autocomplete="email">';
-    f.querySelector("p").textContent = T("leave");
+    f.querySelector("p").textContent = T(routed ? "leaveRouted" : "leave");
     f.elements.name.placeholder = T("yourNameOpt"); f.elements.name.setAttribute("aria-label", T("yourName"));
     f.elements.contact.placeholder = T("contact"); f.elements.contact.setAttribute("aria-label", T("contact"));
     intakeQs.forEach(function (q) { f.appendChild(intakeField(q)); });
@@ -527,9 +529,11 @@
         typing.textContent = res.ok ? res.j.answer : (res.j.detail || T("wrong"));
         if (res.ok && res.j.booking) { startBooking(); return; }
         if (res.ok && res.j.handoff) {
-          if (res.j.contact_key) askContact(res.j.ticket_id, res.j.contact_key);
+          var coming = !!res.j.routed_person;  // a named person was given the chat
+          if (res.j.contact_key) askContact(res.j.ticket_id, res.j.contact_key, coming);
           else add(T("followUp", { id: res.j.ticket_id }), "note");
-          add(res.j.after_hours || T("canJoin"), "note");
+          if (res.j.after_hours) add(res.j.after_hours, "note");
+          else if (!res.j.routing) add(T("canJoin"), "note");
         }
       })
       .catch(function () { if (typing) typing.textContent = T("offlineAsk"); });

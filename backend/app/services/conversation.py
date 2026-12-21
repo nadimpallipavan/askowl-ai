@@ -68,6 +68,7 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
             note = i18n.say(lang, note) if lang not in ("en", "es") else note
             chats.add(db, chat, "system", note)
             out["routing"] = note
+            out["routed_person"] = getattr(ticket, "routed_to", None) is not None  # a named person is coming
     if answer.handoff and office.is_closed(org):
         back = office.team_back(org, lang if lang in ("en", "es") else "en")
         out["after_hours"] = i18n.say(lang, back) if lang not in ("en", "es") else back
