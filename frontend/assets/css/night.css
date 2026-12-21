@@ -215,15 +215,44 @@ a { color: var(--ink); }
   .closing .btn { width: 100%; }
 }
 
-/* Films (v0.59): one story — the business is closed, AskOwl keeps answering */
-.block.has-film { padding-top: 112px; }
-.film { position: relative; margin: 0 0 88px; aspect-ratio: 21 / 9; border-radius: 28px; overflow: hidden; background: #000; }
-.film video { width: 100%; height: 100%; object-fit: cover; }
-.film-phone video { object-position: 50% 62%; }
-.film-chat video { object-position: 50% 38%; }
-.film::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.07);
-  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(6,6,8,.55) 100%); }
+/* Films (v0.59): full-bleed scenes — the business is closed, AskOwl keeps answering */
+.block.has-film { padding: 0 0 128px; }
+.block.has-film + .block { border-top: 0; }
+.scene { position: relative; height: min(88vh, 860px); min-height: 560px; overflow: hidden; isolation: isolate; background: #000; display: flex; align-items: flex-end; }
+.scene video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+.scene::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, var(--ground) 0%, rgba(6,6,8,0) 22%, rgba(6,6,8,0) 45%, rgba(6,6,8,.72) 80%, var(--ground) 100%),
+              linear-gradient(to right, rgba(6,6,8,.7) 0%, rgba(6,6,8,0) 55%); }
+.scene-chat::before { background: linear-gradient(to bottom, var(--ground) 0%, rgba(6,6,8,0) 22%, rgba(6,6,8,0) 45%, rgba(6,6,8,.72) 80%, var(--ground) 100%),
+              linear-gradient(to left, rgba(6,6,8,.75) 0%, rgba(6,6,8,0) 55%); }
+.scene-phone video { object-position: 50% 60%; }
+.scene-chat video { object-position: 30% 40%; }
+.scene-copy { padding-bottom: 210px; }
+.scene-copy .copy { max-width: 540px; }
+.scene-copy.right { display: flex; justify-content: flex-end; }
+.scene-copy h2 { font-size: clamp(44px, 6vw, 84px); line-height: 1; letter-spacing: -.05em; text-shadow: 0 2px 30px rgba(0,0,0,.45); }
+.scene-copy p:not(.kind) { color: #d6d7df; text-shadow: 0 1px 16px rgba(0,0,0,.6); }
+.scene-copy .kind { font: 600 15px var(--body); letter-spacing: 0; text-shadow: 0 1px 12px rgba(0,0,0,.6); }
+.lift { position: relative; margin-top: -140px; display: flex; justify-content: center; }
+.lift .panel { width: min(100%, 760px); box-shadow: 0 40px 120px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.06); }
+
+@media (max-width: 1020px) {
+  .block.has-film { padding-bottom: 96px; }
+  .scene { height: 80vh; min-height: 520px; }
+  .scene-copy { padding-bottom: 160px; }
+  .lift { margin-top: -110px; }
+}
+@media (max-width: 640px) {
+  .block.has-film { padding-bottom: 72px; }
+  .scene { height: 86vh; min-height: 560px; }
+  .scene::before, .scene-chat::before { background: linear-gradient(to bottom, var(--ground) 0%, rgba(6,6,8,.05) 18%, rgba(6,6,8,.55) 45%, rgba(6,6,8,.9) 72%, var(--ground) 100%); }
+  .scene-phone video { object-position: 62% 55%; }
+  .scene-chat video { object-position: 35% 40%; }
+  .scene-booking video { object-position: 52% 50%; }
+  .scene-copy { padding-bottom: 120px; }
+  .scene-copy.right { justify-content: flex-start; }
+  .lift { margin-top: -80px; }
+}
 
 .closing.has-film { position: relative; overflow: hidden; padding: 200px 0 128px; isolation: isolate; }
 .closing-film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; opacity: 1; }
