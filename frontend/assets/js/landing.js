@@ -38,19 +38,21 @@
 
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // The example call plays in once, when it scrolls into view (skipped with reduced motion).
-  var log = document.getElementById("log");
-  if (log && !still && "IntersectionObserver" in window) {
+  // Example conversations play in once, when they scroll into view (skipped with reduced motion).
+  var plays = document.querySelectorAll(".play");
+  if (plays.length && !still && "IntersectionObserver" in window) {
     document.documentElement.classList.add("js-play");
-    var seen = new IntersectionObserver(function (entries) {
-      if (!entries[0].isIntersecting) return;
-      seen.disconnect();
-      var items = log.children;
-      for (var i = 0; i < items.length; i++) {
-        (function (el, n) { setTimeout(function () { el.classList.add("in"); }, 300 + n * 850); })(items[i], i);
-      }
-    }, { threshold: 0.35 });
-    seen.observe(log);
+    plays.forEach(function (box) {
+      var seen = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        seen.disconnect();
+        var items = box.children;
+        for (var i = 0; i < items.length; i++) {
+          (function (el, n) { setTimeout(function () { el.classList.add("in"); }, 400 + n * 900); })(items[i], i);
+        }
+      }, { threshold: 0.3 });
+      seen.observe(box);
+    });
   }
 
   // Monthly or yearly prices.
