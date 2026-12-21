@@ -114,6 +114,9 @@ def finish(db: Session, org: Organization, call: VoiceCall) -> None:
 
         if call.provider != "test":  # a test call from the dashboard isn't news for connected systems
             webhooks.emit(db, org.id, "call.ended", webhook_data(db, org, call))
+            from app.services import notifications
+
+            notifications.dispatch_call_summary(call.id)  # email the summary to owners and admins who want it
     except Exception:  # noqa: BLE001 - a summary must never break the phone line
         log.exception("call %s: summary failed", call.id)
         db.rollback()

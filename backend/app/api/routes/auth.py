@@ -37,6 +37,7 @@ def _profile(user: User) -> dict:
             "name": user.name,
             "role": user.role,
             "notify_handoffs": bool(user.notify_handoffs),
+            "notify_calls": bool(user.notify_calls),
             "has_password": user.has_password,
             "google": bool(user.google_sub),
             "platform_admin": hq.is_admin(user),
@@ -160,6 +161,8 @@ def update_me(body: ProfileIn, cur: Current = Depends(current), db: Session = De
         cur.user.name = " ".join(body.name.split())
     if body.notify_handoffs is not None:
         cur.user.notify_handoffs = body.notify_handoffs
+    if body.notify_calls is not None:
+        cur.user.notify_calls = body.notify_calls
     db.commit()
     return _profile(cur.user)
 

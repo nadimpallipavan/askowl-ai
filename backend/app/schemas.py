@@ -138,6 +138,7 @@ class NoteIn(BaseModel):
 class ProfileIn(BaseModel):
     name: str | None = Field(None, max_length=200)
     notify_handoffs: bool | None = None
+    notify_calls: bool | None = None
 
 
 class HoursIn(BaseModel):
@@ -152,6 +153,7 @@ class BookingSettingsIn(BaseModel):
     min_notice_hours: int = Field(2, ge=0, le=24 * 14)
     days_ahead: int = Field(30, ge=1, le=365)
     hours: list[HoursIn] = Field(default_factory=list, max_length=50)
+    reminders: bool = True  # email customers the day before
 
 
 class ServiceIn(BaseModel):

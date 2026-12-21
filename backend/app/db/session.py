@@ -144,6 +144,9 @@ _ADDED_COLUMNS = [
     ("tickets", "tags", "VARCHAR(200) NOT NULL DEFAULT ''"),  # v0.51
     ("organizations", "daily_summary", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.51
     ("organizations", "summary_sent_on", "VARCHAR(10) NOT NULL DEFAULT ''"),  # v0.51
+    ("organizations", "booking_reminders", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.52
+    ("appointments", "reminder_sent_at", "TIMESTAMP"),  # v0.52
+    ("users", "notify_calls", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.52
 ]
 
 

@@ -39,6 +39,7 @@ def save_settings(body: BookingSettingsIn, cur: Current = Depends(admin), db: Se
     org.booking_enabled, org.timezone = body.enabled, body.timezone
     org.booking_min_notice_hours, org.booking_days_ahead = body.min_notice_hours, body.days_ahead
     org.booking_hours = json.dumps(rows)
+    org.booking_reminders = body.reminders
     db.commit()
     return booking.settings(org)
 

@@ -88,6 +88,7 @@ def settings(org: Organization) -> dict:
         "min_notice_hours": org.booking_min_notice_hours,
         "days_ahead": org.booking_days_ahead,
         "hours": hours(org),
+        "reminders": bool(org.booking_reminders),
     }
 
 
@@ -395,3 +396,69 @@ def ics(db: Session, org: Organization) -> str:
         ]
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(line) for line in lines) + "\r\n"
+
+
+# ---------------- The customer changes or cancels their own booking ----------------
+def manage_key(appt_id: int) -> str:
+    """Secret code in the customer's "Change or cancel" link (only they get it, by email)."""
+    import hashlib
+    import hmac
+
+    from app.core import config
+
+    return hmac.new(config.SECRET_KEY.encode(), f"manage-booking:{appt_id}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def manage_url(appt: Appointment) -> str:
+    from app.core import config
+
+    return f"{config.PUBLIC_BASE_URL.rstrip('/')}/book/?a={appt.id}&k={manage_key(appt.id)}"
+
+
+def for_customer(db: Session, appt_id: int, key: str) -> tuple[Appointment, Organization]:
+    import hmac
+
+    appt = db.get(Appointment, appt_id)
+    if not appt or not hmac.compare_digest(key or "", manage_key(appt_id)):
+        raise LookupError
+    return appt, db.get(Organization, appt.org_id)
+
+
+def can_change(appt: Appointment) -> bool:
+    """Customers can change or cancel until an hour before."""
+    start = appt.start_at if appt.start_at.tzinfo else appt.start_at.replace(tzinfo=UTC)
+    return appt.status == "booked" and start - _now() > timedelta(hours=1)
+
+
+def customer_cancel(db: Session, appt: Appointment, org: Organization) -> Appointment:
+    if not can_change(appt):
+        raise BookingError("This booking can't be cancelled online any more. Please call the business.")
+    cancel(db, org, appt.id)
+    from app.services import notifications
+
+    notifications.dispatch_booking_change(appt.id, "cancelled")
+    return appt
+
+
+def reschedule(db: Session, appt: Appointment, org: Organization, start: datetime) -> Appointment:
+    if not can_change(appt):
+        raise BookingError("This booking can't be changed online any more. Please call the business.")
+    service = db.get(Service, appt.service_id) if appt.service_id else None
+    if not service or not service.active:
+        raise BookingError("This service can't be booked online any more. Please call the business.")
+    start = start.astimezone(UTC) if start.tzinfo else start.replace(tzinfo=UTC)
+    if start < _now():
+        raise BookingError("That time has already passed. Please pick a time in the future.")
+    _lock(db, org)
+    offered = {s.start for s in free_slots(db, org, service, start.astimezone(zone(org)).date())}
+    if start not in offered:
+        raise BookingError("Sorry, that time was just taken or isn't available. Please pick another time.")
+    appt.start_at, appt.end_at = start, start + timedelta(minutes=service.duration_minutes)
+    appt.reminder_sent_at = None  # a new day-before reminder for the new time
+    db.commit()
+    _webhook(db, appt, org, "appointment.rescheduled")
+    from app.services import notifications
+
+    notifications.dispatch_booking_change(appt.id, "moved")
+    notifications.dispatch_booking(appt.id, team=False)  # a fresh confirmation for the customer
+    return appt

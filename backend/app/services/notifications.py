@@ -86,17 +86,17 @@ def send_handoff_alert(ticket_id: int) -> int:
 booking_alerts_per_org = Limiter(60, 60 * 60)  # team emails about new bookings; customers always get theirs
 
 
-def dispatch_booking(appointment_id: int) -> None:
+def dispatch_booking(appointment_id: int, team: bool = True) -> None:
     """Queue the booking emails. Never raises."""
     if not email.enabled():
         return
     try:
-        _pool.submit(send_booking_emails, appointment_id)
+        _pool.submit(send_booking_emails, appointment_id, team)
     except RuntimeError:
         pass
 
 
-def send_booking_emails(appointment_id: int) -> int:
+def send_booking_emails(appointment_id: int, team: bool = True) -> int:
     """Confirmation to the customer (if they gave an email) and an alert to the team. Returns emails sent."""
     from app.db.models import Appointment
     from app.services import booking
@@ -115,7 +115,15 @@ def send_booking_emails(appointment_id: int) -> int:
 
                 lang = a.lang or "en"  # the customer's language; the team's alert below stays in English
                 c_when, svc = booking.when_text(a, org, lang), i18n.business_text(a.service_name, lang)
-                v = {"service": svc, "business": org.name, "when": c_when, "name": a.customer_name, "tz": tz_name}
+                link = booking.manage_url(a)
+                v = {
+                    "service": svc,
+                    "business": org.name,
+                    "when": c_when,
+                    "name": a.customer_name,
+                    "tz": tz_name,
+                    "link": link,
+                }
                 subject = i18n.t(lang, "email_subject", **v)
                 text = i18n.t(lang, "email_text", **v)
                 ev = {k: escape(str(x)) for k, x in v.items()}
@@ -127,7 +135,7 @@ def send_booking_emails(appointment_id: int) -> int:
                         i18n.t(lang, "email_change", **ev),
                     ],
                     button=i18n.t(lang, "email_button", **v),
-                    link=config.PUBLIC_BASE_URL,
+                    link=link,
                     footer=i18n.t(lang, "email_footer", **v),
                 )
                 try:
@@ -137,7 +145,7 @@ def send_booking_emails(appointment_id: int) -> int:
                     log.warning("booking confirmation %s failed: %s", a.id, e)
 
             people = db.scalars(select(User).where(User.org_id == org.id, User.notify_handoffs.is_(True))).all()
-            if people and booking_alerts_per_org.allow(str(org.id)):
+            if team and people and booking_alerts_per_org.allow(str(org.id)):
                 subject = f"[{org.name}] New booking: {a.service_name}, {when}"
                 link = config.app_url("appointments")
                 text = (
@@ -474,4 +482,202 @@ def send_daily_summaries(db) -> int:
                 sent += 1
             except email.EmailError as e:
                 log.warning("daily summary to user %s failed: %s", p.id, e)
+    return sent
+
+
+# ---------------- Booking reminders, changes by the customer, and call summaries ----------------
+def send_reminders(db) -> int:
+    """The day before: email customers who booked more than 12 hours ahead (a same-day booking just got its
+    confirmation). Claimed one by one in the database, so two server workers never send the same reminder."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.db.models import Appointment
+    from app.services import booking, i18n
+
+    if not email.enabled():
+        return 0
+    now = datetime.now(UTC)
+    rows = db.scalars(
+        select(Appointment).where(
+            Appointment.status == "booked",
+            Appointment.reminder_sent_at.is_(None),
+            Appointment.start_at > now + timedelta(hours=1),
+            Appointment.start_at <= now + timedelta(hours=24),
+        )
+    ).all()
+    sent = 0
+    for a in rows:
+        start, created = _utc(a.start_at), _utc(a.created_at)
+        org = db.get(Organization, a.org_id)
+        if not org or not org.booking_reminders or start - created < timedelta(hours=12):
+            continue
+        if not booking.is_email(a.customer_contact):
+            continue
+        got = db.execute(
+            update(Appointment)
+            .where(Appointment.id == a.id, Appointment.reminder_sent_at.is_(None))
+            .values(reminder_sent_at=now)
+        )
+        db.commit()
+        if got.rowcount != 1:
+            continue
+        lang = a.lang or "en"
+        link = booking.manage_url(a)
+        v = {
+            "service": i18n.business_text(a.service_name, lang),
+            "business": org.name,
+            "name": a.customer_name,
+            "when": booking.when_text(a, org, lang),
+            "tz": org.timezone or "America/New_York",
+            "link": link,
+        }
+        ev = {k: escape(str(x)) for k, x in v.items()}
+        html = email.button_message(
+            heading=i18n.t(lang, "reminder_heading", **v),
+            lines=[
+                i18n.t(lang, "reminder_hi", **ev),
+                f"<b>{ev['service']}</b><br>{ev['when']} ({ev['tz']})",
+                i18n.t(lang, "email_change", **ev),
+            ],
+            button=i18n.t(lang, "email_button", **v),
+            link=link,
+            footer=i18n.t(lang, "email_footer", **v),
+        )
+        try:
+            email.send(
+                a.customer_contact,
+                i18n.t(lang, "reminder_subject", **v),
+                i18n.t(lang, "reminder_text", **v),
+                html,
+                from_name=org.name,
+            )
+            sent += 1
+        except email.EmailError as e:
+            log.warning("booking reminder %s failed: %s", a.id, e)
+    return sent
+
+
+def _utc(d):
+    from datetime import UTC
+
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+
+def dispatch_booking_change(appointment_id: int, change: str) -> None:
+    """The customer moved or cancelled their booking: tell the team (push now, email in the background)."""
+    try:
+        with session.SessionLocal() as db:
+            from app.db.models import Appointment
+            from app.services import booking, push
+
+            a = db.get(Appointment, appointment_id)
+            org = db.get(Organization, a.org_id) if a else None
+            if not a or not org:
+                return
+            what = "moved their booking" if change == "moved" else "cancelled their booking"
+            body = (
+                f"{a.service_name}, {booking.when_text(a, org)}"
+                if change == "moved"
+                else f"{a.service_name} on {booking.when_text(a, org)}"
+            )
+            push.notify(db, org.id, None, f"{a.customer_name} {what}", body, "appointments", f"booking-{a.id}")
+    except Exception:  # noqa: BLE001 - a notification must never break the customer's change
+        log.exception("booking change alert %s failed", appointment_id)
+    if email.enabled():
+        try:
+            _pool.submit(send_booking_change, appointment_id, change)
+        except RuntimeError:
+            pass
+
+
+def send_booking_change(appointment_id: int, change: str) -> int:
+    from app.db.models import Appointment
+    from app.services import booking
+
+    sent = 0
+    try:
+        with session.SessionLocal() as db:
+            a = db.get(Appointment, appointment_id)
+            org = db.get(Organization, a.org_id) if a else None
+            if not a or not org or not booking_alerts_per_org.allow(str(org.id)):
+                return 0
+            when = booking.when_text(a, org)
+            what = f"moved their booking to {when}" if change == "moved" else f"cancelled their booking on {when}"
+            subject = f"[{org.name}] {a.customer_name} {what}"
+            link = config.app_url("appointments")
+            text = f"{a.customer_name} ({a.customer_contact}) {what}.\n\n{a.service_name}\n\nAppointments: {link}\n"
+            html = email.button_message(
+                heading=f"{org.name}: a customer {'moved' if change == 'moved' else 'cancelled'} a booking",
+                lines=[
+                    f"<b>{escape(a.customer_name)}</b> ({escape(a.customer_contact)}) {escape(what)}.",
+                    escape(a.service_name),
+                ],
+                button="Open appointments",
+                link=link,
+                footer=f"You get these emails because alerts are on in My account on {config.BRAND_NAME}.",
+            )
+            for p in db.scalars(select(User).where(User.org_id == org.id, User.notify_handoffs.is_(True))):
+                try:
+                    email.send(p.email, subject, text, html)
+                    sent += 1
+                except email.EmailError as e:
+                    log.warning("booking change email to %s failed: %s", p.id, e)
+    except Exception:  # noqa: BLE001 - background job: log, never crash
+        log.exception("booking change email %s failed", appointment_id)
+    return sent
+
+
+def dispatch_call_summary(call_id: int) -> None:
+    if not email.enabled():
+        return
+    try:
+        _pool.submit(send_call_summary, call_id)
+    except RuntimeError:
+        pass
+
+
+def send_call_summary(call_id: int) -> int:
+    """After each real call: the summary, outcome and caller, to owners and admins who want it."""
+    from app.db.models import VoiceCall
+
+    sent = 0
+    try:
+        with session.SessionLocal() as db:
+            c = db.get(VoiceCall, call_id)
+            org = db.get(Organization, c.org_id) if c else None
+            if not c or not org or c.provider == "test" or c.status in ("spam", "screening") or not c.turns:
+                return 0
+            people = db.scalars(
+                select(User).where(
+                    User.org_id == org.id, User.role.in_(("owner", "admin")), User.notify_calls.is_(True)
+                )
+            ).all()
+            if not people or not booking_alerts_per_org.allow(f"call-{org.id}"):
+                return 0
+            mins = f"{c.duration_seconds // 60} min {c.duration_seconds % 60:02d} s"
+            who = c.caller or "A caller"
+            outcome = (c.outcome or "").replace("_", " ")
+            subject = f"[{org.name}] Call from {who} ({mins}){': ' + outcome if outcome else ''}"
+            link = config.app_url("calls")
+            text = f"Call from {who}, {mins}.\n\n{c.summary}\n\nTranscript: {link}\n"
+            html = email.button_message(
+                heading=f"{org.name}: call from {who}",
+                lines=[
+                    f"<b>{escape(mins)}</b>{(' · ' + escape(outcome)) if outcome else ''}",
+                    escape(c.summary).replace("\n", "<br>"),
+                ],
+                button="Open the transcript",
+                link=link,
+                footer="You get this after every call as an owner or admin. Turn it off in My account.",
+            )
+            for p in people:
+                try:
+                    email.send(p.email, subject, text, html)
+                    sent += 1
+                except email.EmailError as e:
+                    log.warning("call summary to %s failed: %s", p.id, e)
+    except Exception:  # noqa: BLE001 - background job: log, never crash
+        log.exception("call summary %s failed", call_id)
     return sent

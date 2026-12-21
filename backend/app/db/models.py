@@ -49,6 +49,7 @@ class Organization(Base):
     late_action: Mapped[str] = mapped_column(String(8), default="move")  # move | alert, when the deadline passes
     daily_summary: Mapped[bool] = mapped_column(Boolean, default=True)  # morning email to the owner and admins
     summary_sent_on: Mapped[str] = mapped_column(String(10), default="")  # local date of the last summary
+    booking_reminders: Mapped[bool] = mapped_column(Boolean, default=True)  # email customers the day before
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx
@@ -105,6 +106,7 @@ class User(Base):
     # Bumped when the password changes; logins made before that stop working.
     token_version: Mapped[int] = mapped_column(Integer, default=0)
     notify_handoffs: Mapped[bool] = mapped_column(Boolean, default=True)  # email me when a question needs a person
+    notify_calls: Mapped[bool] = mapped_column(Boolean, default=True)  # owners/admins: email me after every call
     google_sub: Mapped[str] = mapped_column(String(64), default="")  # Google account id, once they sign in with Google
     agent_status: Mapped[str] = mapped_column(String(12), default="available")  # available | away (for routing)
     last_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # dashboard open
@@ -240,6 +242,7 @@ class Appointment(Base):
     lang: Mapped[str] = mapped_column(String(5), default="en")  # language of the confirmation email
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # the day-before email
 
 
 class ServerKey(Base):

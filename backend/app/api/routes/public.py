@@ -1,8 +1,9 @@
 """Public endpoints used by the chat widget on a business's own website. No login needed."""
 
-from datetime import date
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -73,6 +74,65 @@ def widget_config(request: Request, slug: str, lang: str | None = None, db: Sess
         "office": {"open": not office.is_closed(org), "message": office.closed_message(org, lang)},
         "paused": not plans.answering(org),
     }
+
+
+# ---------------- The customer's own "Change or cancel" page (link in their emails) ----------------
+class RescheduleIn(BaseModel):
+    start: datetime
+
+
+def _manage(db: Session, appt_id: int, k: str, request: Request):
+    _rate_limit(request)
+    try:
+        return booking.for_customer(db, appt_id, k)
+    except LookupError as e:
+        raise HTTPException(404, "This link doesn't work. Please check the email or call the business.") from e
+
+
+def _manage_state(db: Session, appt, org) -> dict:
+    lang = appt.lang or "en"
+    return {
+        "id": appt.id,
+        "business": org.name,
+        "slug": org.slug,
+        "color": org.widget_color,
+        "service": i18n.business_text(appt.service_name, lang),
+        "service_id": appt.service_id,
+        "when": booking.when_text(appt, org, lang),
+        "start": appt.start_at.isoformat(),
+        "timezone": org.timezone or "America/New_York",
+        "status": appt.status,
+        "name": appt.customer_name,
+        "lang": lang,
+        "can_change": booking.can_change(appt),
+        "today": booking.today(org).isoformat(),
+    }
+
+
+@router.get("/manage/{appt_id}")
+def manage_booking(appt_id: int, request: Request, k: str = "", db: Session = Depends(get_db)):
+    appt, org = _manage(db, appt_id, k, request)
+    return _manage_state(db, appt, org)
+
+
+@router.post("/manage/{appt_id}/cancel")
+def manage_cancel(appt_id: int, request: Request, k: str = "", db: Session = Depends(get_db)):
+    appt, org = _manage(db, appt_id, k, request)
+    try:
+        booking.customer_cancel(db, appt, org)
+    except booking.BookingError as e:
+        raise HTTPException(400, i18n.error(appt.lang or "en", str(e))) from e
+    return _manage_state(db, appt, org)
+
+
+@router.post("/manage/{appt_id}/reschedule")
+def manage_reschedule(appt_id: int, body: RescheduleIn, request: Request, k: str = "", db: Session = Depends(get_db)):
+    appt, org = _manage(db, appt_id, k, request)
+    try:
+        booking.reschedule(db, appt, org, body.start)
+    except booking.BookingError as e:
+        raise HTTPException(400, i18n.error(appt.lang or "en", str(e))) from e
+    return _manage_state(db, appt, org)
 
 
 @router.get("/{slug}/booking")

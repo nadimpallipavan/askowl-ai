@@ -1161,6 +1161,7 @@ loaders.account = async () => {
   const pf = $("profileForm");
   pf.name.value = s.user.name || "";
   pf.notify_handoffs.checked = s.user.notify_handoffs !== false;
+  pf.notify_calls.checked = s.user.notify_calls !== false;
   $("accName").textContent = s.user.name || s.user.email;
   $("accEmail").textContent = s.user.name ? s.user.email : "";
   $("accRole").textContent = ROLE_NAME[s.user.role] || "";
@@ -1176,7 +1177,7 @@ async function saveProfile(e) {
   e.preventDefault();
   const f = e.target, msg = $("profileMsg");
   try {
-    const me = await api("/api/auth/me", {method: "PATCH", json: {name: f.name.value.trim(), notify_handoffs: f.notify_handoffs.checked}});
+    const me = await api("/api/auth/me", {method: "PATCH", json: {name: f.name.value.trim(), notify_handoffs: f.notify_handoffs.checked, notify_calls: f.notify_calls.checked}});
     session.set({...session.get(), ...me});
     loaders.account();
     msg.textContent = "Saved."; setTimeout(() => (msg.textContent = ""), 2000);
@@ -1463,6 +1464,7 @@ async function loadBookingSettings() {
   const f = $("bookingForm");
   f.enabled.checked = b.enabled; f.timezone.value = b.timezone;
   f.min_notice_hours.value = b.min_notice_hours; f.days_ahead.value = b.days_ahead;
+  f.reminders.checked = b.reminders !== false;
   $("hoursRows").innerHTML = DAYS.map((d, i) => {
     const h = b.hours.find(x => x.day === i);
     return `<tr><td>${d}</td><td><input type="checkbox" data-hopen="${i}" ${h ? "checked" : ""} aria-label="Open on ${d}"></td>
@@ -1487,7 +1489,7 @@ async function saveBooking(e) {
     await api("/api/booking/settings", {method: "PUT", json: {
       enabled: f.enabled.checked, timezone: f.timezone.value.trim(),
       min_notice_hours: Math.max(0, parseInt(f.min_notice_hours.value, 10) || 0),
-      days_ahead: Math.max(1, parseInt(f.days_ahead.value, 10) || 30), hours,
+      days_ahead: Math.max(1, parseInt(f.days_ahead.value, 10) || 30), hours, reminders: f.reminders.checked,
     }});
     msg.className = "small muted"; msg.textContent = "Saved."; setTimeout(() => (msg.textContent = ""), 2000);
   } catch (ex) { msg.textContent = ex.message; }

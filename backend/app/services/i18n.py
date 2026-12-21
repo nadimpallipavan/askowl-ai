@@ -73,11 +73,16 @@ TEXT = {
         "email_subject": "Booked: {service} at {business}, {when}",
         "email_heading": "You're booked at {business}",
         "email_hi": "Hi {name}, your booking is confirmed.",
-        "email_change": "To change or cancel, reply to this email or call {business}.",
-        "email_button": "Visit {business}",
+        "email_change": "Need to change or cancel? Use the button below, or reply to this email.",
+        "email_button": "Change or cancel",
+        "reminder_subject": "Reminder: {service} at {business}, {when}",
+        "reminder_heading": "See you soon at {business}",
+        "reminder_hi": "Hi {name}, this is a reminder of your booking.",
+        "reminder_text": "Hi {name},\n\nThis is a reminder of your booking.\n\n{service}\n{when} ({tz})\n{business}\n\n"
+        "Need to change or cancel? {link}\n",
         "email_footer": "You booked through the {business} assistant.",
         "email_text": "Hi {name},\n\nYour booking is confirmed.\n\n{service}\n{when} ({tz})\n{business}\n\n"
-        "To change or cancel, reply to this email or call {business}.\n",
+        "Need to change or cancel? {link}\n",
     },
     "es": {
         "handoff": "No estoy completamente seguro de eso, así que se lo paso a nuestro equipo para que la persona "
@@ -141,11 +146,16 @@ TEXT = {
         "email_subject": "Cita confirmada: {service} en {business}, {when}",
         "email_heading": "Su cita en {business} está confirmada",
         "email_hi": "Hola {name}, su cita está confirmada.",
-        "email_change": "Para cambiarla o cancelarla, responda a este correo o llame a {business}.",
-        "email_button": "Visitar {business}",
+        "email_change": "¿Necesita cambiarla o cancelarla? Use el botón de abajo o responda a este correo.",
+        "email_button": "Cambiar o cancelar",
+        "reminder_subject": "Recordatorio: {service} en {business}, {when}",
+        "reminder_heading": "Le esperamos en {business}",
+        "reminder_hi": "Hola {name}, le recordamos su cita.",
+        "reminder_text": "Hola {name}:\n\nLe recordamos su cita.\n\n{service}\n{when} ({tz})\n{business}\n\n"
+        "¿Necesita cambiarla o cancelarla? {link}\n",
         "email_footer": "Reservó con el asistente de {business}.",
         "email_text": "Hola {name}:\n\nSu cita está confirmada.\n\n{service}\n{when} ({tz})\n{business}\n\n"
-        "Para cambiarla o cancelarla, responda a este correo o llame a {business}.\n",
+        "¿Necesita cambiarla o cancelarla? {link}\n",
     },
 }
 

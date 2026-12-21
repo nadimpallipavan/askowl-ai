@@ -46,6 +46,7 @@ EVENTS = {
     "handoff.updated": "A handoff changed: contact details left, assigned, closed or reopened",
     "appointment.booked": "An appointment was booked (website chat or by your team)",
     "appointment.cancelled": "An appointment was cancelled",
+    "appointment.rescheduled": "A customer moved their appointment to another time",
     "call.ended": "A phone call ended (with its summary and full transcript)",
 }
 KEEP_DELIVERIES = 50
@@ -201,7 +202,7 @@ def summary(event: str, data: dict) -> str:
         }.get(data.get("change", "created"), "was updated")
         return f"Ticket #{data.get('id')}: {who}{contact} {head}. Question: “{q}”"
     if event.startswith("appointment"):
-        did = "booked" if event == "appointment.booked" else "cancelled"
+        did = {"appointment.booked": "booked", "appointment.rescheduled": "moved"}.get(event, "cancelled")
         contact = f" ({data['customer_contact']})" if data.get("customer_contact") else ""
         who = f"{data.get('customer_name')}{contact}"
         return f"Appointment {did}: {data.get('service')} for {who}, {data.get('when_local')}"

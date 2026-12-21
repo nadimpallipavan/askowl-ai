@@ -15,7 +15,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.51.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.52.0">
 </head>
 <body>
 
@@ -716,6 +716,7 @@
         <form id="profileForm" class="stack narrow" novalidate>
           <label>Your name (shown on tickets you handle)<input name="name" autocomplete="name"></label>
           <label class="check"><input type="checkbox" name="notify_handoffs"> Email me when a customer's question needs a person</label>
+          <label class="check admin-only"><input type="checkbox" name="notify_calls"> Email me a summary after every phone call</label>
           <div class="row"><button class="primary">Save</button><span id="profileMsg" class="small muted"></span></div>
         </form>
       </div>
@@ -885,6 +886,7 @@
         <p class="muted small">Customers pick a free time in your website chat. AskOwl only offers times inside your opening hours that don't overlap another booking.</p>
         <form id="bookingForm" class="stack" novalidate>
           <label class="check"><input type="checkbox" name="enabled"> Let customers book online</label>
+          <label class="check"><input type="checkbox" name="reminders"> Email customers a reminder the day before, with a link to change or cancel</label>
           <div class="row wrap">
             <label class="inline">Time zone <input name="timezone" list="tzList" style="width:220px"></label>
             <label class="inline">Book at least <input name="min_notice_hours" type="number" min="0" max="336" style="width:80px"> hours ahead</label>
@@ -922,7 +924,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.51.0"></script>
+<script src="/assets/js/app.js?v=0.52.0"></script>
 <script src="/assets/js/testcall.js?v=0.41.0"></script>
 </body>
 </html>
