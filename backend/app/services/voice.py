@@ -248,7 +248,7 @@ def incoming(
 ) -> str:
     limit = plans.phone_limit(org)
     # Over the month's minutes, or the plan isn't active (trial ended, cancelled): don't answer.
-    over = (limit and minutes_this_month(db, org) >= limit) or not plans.answering(org)
+    over = (limit and minutes_this_month(db, org) >= limit) or not plans.paid(org)
     decision = spam.Decision()
     call = _find_call(db, org, call_id) if call_id else None
     if call_id and call is None:

@@ -35,7 +35,7 @@ The Growth plan costs $49 a month, or $490 a year. It includes everything in Sta
 The Pro plan costs $99 a month, or $990 a year. It includes everything in Growth, plus 1,200 phone minutes a month, 50,000 natural AI replies a month, up to 3 local phone numbers, invoice checks against your contracts, a research assistant, and setup help from a real person.
 
 # Is there a free trial?
-Yes. Every new business gets a 14-day free trial. No card is needed to start. You can cancel any time.
+Yes. Every new business gets a 14-day free trial with everything in Growth, 30 phone minutes and 1 team member besides the owner. No card is needed to start. If you don't choose a plan when it ends, the assistant pauses until you do; everything you set up is kept.
 
 # How do I get started?
 Setup takes a few minutes. Sign up with your email or Google, add your documents or import your website, then test your assistant on the Try it page, by typing or with a test phone call. When you're happy, add the chat to your website and connect your phone number.

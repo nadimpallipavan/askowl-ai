@@ -66,7 +66,7 @@ function render(s) {
   $("sConvs").textContent = s.conversations_30d.toLocaleString();
   $("sConvsSub").textContent = s.conversations_30d ? `${pct(s.solved_30d / s.conversations_30d)} solved by AI` : "none yet";
   $("sPhone").textContent = cost(s.phone_cost_month + s.ai_cost_month);
-  $("sPhoneSub").textContent = `Phone ${cost(s.phone_cost_month)} (${s.minutes_month.toLocaleString()} min) · AI ${cost(s.ai_cost_month)} (${s.ai_replies_month.toLocaleString()} replies) · ${money(s.profit_month)} left from revenue`;
+  $("sPhoneSub").textContent = `Phone ${cost(s.phone_cost_month)} (${s.minutes_month.toLocaleString()} min) · AI ${cost(s.ai_cost_month)} (${s.ai_replies_month.toLocaleString()} replies) · ${money(s.profit_month)} left from revenue · Trial AI ${cost(s.trial_ai_spend || 0)} of ${money(s.trial_ai_budget || 0)} budget`;
 
   $("funnel").innerHTML = s.funnel.map((f, i) => {
     const prev = i ? s.funnel[i - 1] : null;
@@ -84,6 +84,7 @@ function render(s) {
     : `<li class="empty">Nothing needs you right now.</li>`;
 
   $("signupChart").innerHTML = barChart(s.signups);
+  $("sources").innerHTML = (s.sources || []).map(x => `<li><span>${esc(x.source)}</span><span class="muted">${x.signups} sign-up${x.signups === 1 ? "" : "s"} · ${x.paying} paying</span></li>`).join("") || `<li class="muted">No sign-ups yet</li>`;
   $("recent").innerHTML = s.recent.map(r => `<li><span><b>${esc(r.name)}</b> <span class="tag ${STATUS_TAG[r.status] || "gray"}">${esc(r.status_name)}</span></span><span>${ago(r.created_at)}</span></li>`).join("");
 
   const h = s.health;

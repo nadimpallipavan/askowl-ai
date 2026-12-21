@@ -86,6 +86,7 @@
     'input{flex:1;border:0;padding:12px 14px;font-size:14px;outline:none}' +
     'button.send{border:0;background:none;padding:0 14px;font-weight:600;cursor:pointer}' +
     '.foot{font-size:11px;color:#9a9aa5;text-align:center;padding:4px 0 6px;background:#fff}' +
+    '.brand{display:block;font-size:11px;color:#6b6b76;text-align:center;padding:0 0 7px;background:#fff;text-decoration:none}.brand:hover{color:#1b1b1f;text-decoration:underline}.brand[hidden]{display:none}' +
     '.cform{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #e6e6ea}' +
     '.cform p{margin:0;font-size:13px;color:#1b1b1f}' +
     '.cform input,.cform textarea,.cform select{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;flex:none;font-family:inherit;background:#fff;color:#1b1b1f}' +
@@ -127,6 +128,7 @@
     '  <div class="msgs" aria-live="polite"></div>' +
     '  <form class="ask"><button class="clip" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></svg></button><input class="q" placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button><input class="pick" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" hidden></form>' +
     '  <div class="foot">AI assistant · answers from this business\'s own information</div>' +
+    '  <a class="brand" target="_blank" rel="noopener" hidden>AI chat by <b>AskOwl</b></a>' +
     '</div>' +
     '<button class="btn" aria-label="Open chat">💬<span class="unread" aria-hidden="true"></span></button>';
 
@@ -291,6 +293,7 @@
         officeNote = (cfg.office && !cfg.office.open && cfg.office.message) || "";
         if (closedEl && closedEl.parentNode) closedEl.textContent = officeNote;
         $(".langbtn").hidden = langs.length < 2;
+        if (cfg.branding && cfg.brand_url) { $(".brand").href = cfg.brand_url; $(".brand").hidden = false; }
         if (cfg.booking) { $(".bookbtn").hidden = false; $(".bookbtn").onclick = function () { startBooking(); }; }
         words();
       });

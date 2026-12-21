@@ -237,7 +237,7 @@ def buy(  # noqa: PLR0913
     number = (number or "").strip()
     if not E164.match(number):
         raise NumberError("Pick a number from the search results.")
-    if not plans.answering(org):
+    if not plans.paid(org):
         raise NumberError("Choose a plan in Billing first: your assistant is paused.")
     _check_can_buy(db, org)
     app_id = _voice_app(db, org)
@@ -459,6 +459,6 @@ def overview(db: Session, org: Organization) -> dict:
         "numbers": [to_dict(n) for n in listing(db, org)],
         "allowed": allowed(org),
         "countries": [{"code": c, "name": COUNTRY_NAMES.get(c, c)} for c in config.PHONE_COUNTRIES],
-        "answering": plans.answering(org),
+        "answering": plans.paid(org),
         "release_on": (lambda d: d.isoformat() if d else None)(release_on(org)),
     }

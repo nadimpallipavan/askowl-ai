@@ -395,3 +395,39 @@ thead th { font: 650 15px var(--head); }
   .ring { animation: none; }
   .js-play .log > * { opacity: 1; transform: none; transition: none; }
 }
+
+/* One theme top to bottom (v0.54): the practical half uses the same night colours as the rest, so the page
+   no longer flips dark → cream → dark → cream. Cards sit on a slightly lighter panel with hairline borders. */
+.day, .faq-band {
+  --linen: var(--night); --paper: var(--night-2); --ink: var(--snow); --ink-2: var(--mist); --ink-3: #6f7590;
+  --line: rgba(var(--hair-rgb), .14); --tint: rgba(var(--accent-rgb), .14); --brand: var(--accent);
+  --brand-2: var(--accent-hi); --accent-ink: var(--accent);
+  background: var(--night); color: var(--snow); border-radius: 0; margin: 0;
+}
+.day a, .faq-band a { color: var(--accent); }
+.day .band + .band, .faq-band { border-top: 1px solid var(--line); }
+.how { border-top-color: var(--line); }
+.how li::before { background: rgba(var(--accent-rgb), .08); }
+.builders li { background: var(--night-2); border-color: var(--line); color: var(--snow); }
+.code-card { background: var(--night-0); border: 1px solid var(--line); }
+.plan { background: var(--night-2); border-color: var(--line); }
+.plan.featured { background: linear-gradient(180deg, rgba(var(--accent-rgb), .10), rgba(var(--accent-rgb), .02)) , var(--night-3);
+  border-color: rgba(var(--accent-rgb), .55); color: var(--snow); }
+.plan .for, .per, .fine, .sub { color: var(--mist); }
+.plan.free { border-style: dashed; }
+.toggle { background: var(--night-2); border-color: var(--line); }
+.toggle button.on { background: var(--snow); color: var(--night); }
+.toggle button span { color: var(--accent); }
+.btn.outline { background: transparent; color: var(--snow); border-color: var(--hair-2); }
+.btn.outline:hover { border-color: rgba(var(--snow-rgb), .55); }
+.vs .us { background: rgba(var(--accent-rgb), .08); }
+.vs thead .us, .matrix td.y { color: var(--accent); }
+.faq-band { padding: 120px 0; }
+.faq summary::after, .compare-all summary::after { color: var(--mist); }
+@media (max-width: 900px) { .faq-band { padding: 84px 0; margin: 0; border-radius: 0; } }
+.plans.four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.plans.four .plan { padding: 28px 24px; }
+.plans.four .amt { font-size: 48px; }
+@media (max-width: 1180px) { .plans.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .plans.four { grid-template-columns: 1fr; } }
+.plan.featured li { color: var(--snow); } .plan.featured .for, .plan.featured .per { color: var(--mist); }

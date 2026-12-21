@@ -286,7 +286,7 @@ def handle(item: dict) -> None:
             if not link or not link.active or not _first_time(db, item["mid"]):
                 return
             org = db.get(Organization, link.org_id)
-            if not org or not plans.answering(org):
+            if not org or not plans.paid(org):
                 return
             link.last_message_at = datetime.now(timezone.utc)
             db.commit()

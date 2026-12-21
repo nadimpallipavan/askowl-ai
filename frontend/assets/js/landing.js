@@ -9,6 +9,17 @@
     return;
   }
 
+  // Where this visitor came from (an AskOwl link on a customer's chat, an ad, a post), kept for 30 days so the
+  // sign-up can say so. First touch wins. Only a short tag is kept, nothing personal.
+  try {
+    var q = new URLSearchParams(location.search);
+    var src = q.get("ref") || q.get("utm_source") || "";
+    var kept = JSON.parse(localStorage.getItem("askowl_src") || "null");
+    if (src && (!kept || Date.now() - kept.at > 30 * 864e5)) {
+      localStorage.setItem("askowl_src", JSON.stringify({src: src.slice(0, 80), at: Date.now()}));
+    }
+  } catch (e) { /* storage blocked */ }
+
   // Already logged in on this browser: offer the dashboard instead of "Log in".
   try {
     if (localStorage.getItem("askowl_session")) {

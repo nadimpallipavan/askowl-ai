@@ -3,6 +3,7 @@ capped by plan (fair use, plans.ai_limit). Over the cap the assistant still answ
 business's documents, until the next month."""
 
 import logging
+import time
 from datetime import UTC, datetime
 
 from sqlalchemy import select, update
@@ -70,8 +71,35 @@ def by_business(db: Session, month: str | None = None) -> dict[int, dict]:
     return {r.org_id: {"calls": r.calls, "cost": round(cost(r.input_tokens, r.output_tokens), 4)} for r in rows}
 
 
+_trial_cache: dict = {"at": 0.0, "month": "", "spend": 0.0}
+
+
+def trial_spend(db: Session, fresh: bool = False) -> float:
+    """This month's AI cost (US dollars) of every business now on a free trial, together. Worked out at most
+    once a minute per server worker (it's a budget, not an invoice)."""
+    month = month_key()
+    if not fresh and _trial_cache["month"] == month and time.monotonic() - _trial_cache["at"] < 60:
+        return _trial_cache["spend"]
+    rows = db.execute(
+        select(AiUsage, Organization)
+        .join(Organization, Organization.id == AiUsage.org_id)
+        .where(AiUsage.month == month)
+    ).all()
+    spend = sum(cost(u.input_tokens, u.output_tokens) for u, o in rows if plans.on_trial(o))
+    _trial_cache.update(at=time.monotonic(), month=month, spend=spend)
+    return spend
+
+
+def trial_over_budget(db: Session, org: Organization) -> bool:
+    """A trial business, and all trials together used this month's TRIAL_AI_BUDGET."""
+    return plans.on_trial(org) and plans.billing_on() and trial_spend(db) >= config.TRIAL_AI_BUDGET
+
+
 def allowed(db: Session, org: Organization) -> bool:
-    """May the AI write this business's next reply? False once the month's fair-use cap is reached."""
+    """May the AI write this business's next reply? False once the month's fair-use cap is reached, or
+    when all free trials together used this month's AI budget (protects against sign-up floods)."""
+    if trial_over_budget(db, org):
+        return False
     limit = plans.ai_limit(org)
     return not limit or this_month(db, org.id)["calls"] < limit
 
@@ -80,4 +108,8 @@ def summary(db: Session, org: Organization) -> dict:
     """For the business's Billing page."""
     used = this_month(db, org.id)["calls"]
     limit = plans.ai_limit(org)
-    return {"ai_replies": used, "ai_replies_limit": limit, "ai_over": bool(limit and used >= limit)}
+    return {
+        "ai_replies": used,
+        "ai_replies_limit": limit,
+        "ai_over": bool(limit and used >= limit),
+    }

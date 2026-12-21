@@ -1,3 +1,8 @@
+// Where a new business came from (set on the homepage from ?ref= or utm_source), sent with the sign-up.
+function signupSource() {
+  try { const k = JSON.parse(localStorage.getItem("askowl_src") || "null"); return k && Date.now() - k.at < 30 * 864e5 ? k.src : ""; }
+  catch { return ""; }
+}
 /* AskOwl AI app: auth, navigation and one loader per screen. */
 
 // ---------------- Auth ----------------
@@ -23,7 +28,7 @@ async function submitAuth(e) {
   $("authBtn").disabled = true;
   try {
     const s = authMode === "signup"
-      ? await api("/api/auth/signup", {method: "POST", json: {business_name: f.business_name.value.trim(), name: f.name.value.trim(), email, password}})
+      ? await api("/api/auth/signup", {method: "POST", json: {business_name: f.business_name.value.trim(), name: f.name.value.trim(), email, password, source: signupSource()}})
       : await api("/api/auth/login", {method: "POST", json: {email, password}});
     session.set(s);
     f.reset();
@@ -104,7 +109,7 @@ $("googleBizForm").onsubmit = async e => {
   if (name.length < 2) return (err.textContent = "Enter your business name.");
   $("googleBizBtn").disabled = true; err.textContent = "";
   try {
-    finishGoogle(await api("/api/auth/google", {method: "POST", json: {credential: googleCredential, business_name: name}}));
+    finishGoogle(await api("/api/auth/google", {method: "POST", json: {credential: googleCredential, business_name: name, source: signupSource()}}));
   } catch (ex) {
     err.textContent = ex.status === 401 ? "That Google sign-in has expired. Please sign in with Google again." : ex.message;
     if (ex.status === 401) setTimeout(hideGoogleBusiness, 2500);
@@ -2785,8 +2790,8 @@ const longDate = iso => iso ? new Date(iso).toLocaleDateString(undefined, {month
 
 function planText(b) {
   const days = b.days_left === 1 ? "1 day" : `${b.days_left} days`;
-  if (b.status === "trial") return `Your free trial has ${days} left, with everything in Growth and ${b.limits.minutes} phone minutes. Choose a plan any time; billing starts when the trial ends on ${longDate(b.trial_ends_at)}.`;
-  if (b.status === "trial_ended") return b.answering ? "Your free trial has ended. Choose a plan to keep going." : "Your free trial has ended, so your assistant isn't answering customers right now. Choose a plan and it starts again straight away; everything you set up is still here.";
+  if (b.status === "trial") return `Your free trial has ${days} left, with everything in Growth, ${b.limits.minutes} phone minutes and 1 team member besides you. Choose a plan any time; billing starts when the trial ends on ${longDate(b.trial_ends_at)}.`;
+  if (b.status === "trial_ended") return "Your free trial has ended, so your assistant isn't answering customers right now. Choose a plan and it starts again straight away; everything you set up is still here.";
   if (b.status === "past_due") return "Your last payment didn't go through. Update your card in Manage billing to keep your assistant answering.";
   if (b.status === "canceled") return b.answering ? `Your plan is cancelled and keeps working until ${longDate(b.period_end)}.` : "Your plan has ended, so your assistant isn't answering customers. Choose a plan to start again.";
   if (b.status === "early_access") return "You joined during early access, so you have every feature with no limits. Thank you for being early.";
@@ -2798,7 +2803,7 @@ async function refreshPlan() {
   const b = billing, bar = $("planBar");
   let text = "", kind = "";
   if (b.status === "trial") text = `Free trial: ${b.days_left === 1 ? "1 day" : b.days_left + " days"} left.`;
-  if (b.status === "trial_ended") { text = b.answering ? "Your free trial has ended." : "Your free trial has ended and your assistant is paused."; kind = "bad"; }
+  if (b.status === "trial_ended" && !b.answering) { text = "Your free trial has ended and your assistant is paused."; kind = "bad"; }
   if (b.status === "past_due") { text = "Your last payment failed. Update your card to keep answering."; kind = "warn"; }
   if (b.status === "canceled" && !b.answering) { text = "Your plan has ended and your assistant is paused."; kind = "bad"; }
   $("orgPlan").textContent = b.plan_name;

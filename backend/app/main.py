@@ -90,6 +90,7 @@ async def _every_minute() -> None:
             routing.check_late(db)
             notifications.send_daily_summaries(db)  # once a day per business, after 8 am its time
             notifications.send_reminders(db)  # the day-before booking reminders
+            notifications.send_trial_emails(db)  # day 3 setup, 3 days left, trial ended
 
     await asyncio.sleep(60)
     while True:

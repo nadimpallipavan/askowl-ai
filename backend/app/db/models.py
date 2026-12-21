@@ -52,6 +52,8 @@ class Organization(Base):
     booking_reminders: Mapped[bool] = mapped_column(Boolean, default=True)  # email customers the day before
     any_language: Mapped[bool] = mapped_column(Boolean, default=False)  # chat: answer in the customer's language
     ai_tone: Mapped[str] = mapped_column(String(12), default="friendly")  # friendly | professional | short
+    signup_source: Mapped[str] = mapped_column(String(80), default="")  # where they came from (?ref= / utm)
+    trial_emails: Mapped[str] = mapped_column(String(10), default="")  # trial emails sent: s=setup w=3-days e=ended
     kb_version: Mapped[int] = mapped_column(Integer, default=0)  # bumps on every doc change
     # Phone line: which carrier sends the calls, and the limits that keep costs predictable.
     voice_provider: Mapped[str] = mapped_column(String(16), default="twilio")  # twilio | telnyx

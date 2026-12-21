@@ -689,3 +689,103 @@ def send_call_summary(call_id: int) -> int:
     except Exception:  # noqa: BLE001 - background job: log, never crash
         log.exception("call summary %s failed", call_id)
     return sent
+
+
+# ---------------- Free trial emails (turn trials into paying customers) ----------------
+def trial_message(org: Organization, kind: str, r: dict | None = None) -> tuple[str, str, str]:
+    """kind: s = day 3, the chat isn't on their website yet; w = 3 days left, with what AskOwl did;
+    e = the trial ended."""
+    name = org.name
+    if kind == "s":
+        subject = f"Put {name}'s assistant on your website (2 minutes)"
+        lines = [
+            "Your AskOwl assistant is ready, but it isn't on your website yet, so customers can't use it.",
+            "Open Website & phone in your dashboard, copy the one line shown there, and paste it into your site "
+            "(guides for WordPress, Wix, Squarespace, Shopify and Webflow are right there).",
+            "Prefer not to touch the website? Use the button there to email the steps to your web developer.",
+        ]
+        button, link = "Add it to my website", config.app_url("install")
+    elif kind == "w":
+        r = r or {}
+        bits = [
+            f"{r.get('answered_by_ai', 0)} questions answered by the assistant",
+            f"{r.get('passed_to_team', 0)} customers passed to your team",
+            f"{r.get('bookings', 0)} bookings",
+        ]
+        if r.get("calls"):
+            bits.append(f"{r['calls']} phone calls")
+        subject = f"3 days left on your AskOwl trial: here's what it did for {name}"
+        lines = [
+            "Your free trial ends in 3 days. So far your assistant handled:",
+            " · ".join(bits) + ".",
+            "Choose a plan now and nothing changes for your customers: the assistant keeps answering, and you "
+            "won't be charged until the trial ends.",
+        ]
+        button, link = "Choose a plan", config.app_url("billing")
+    else:
+        subject = f"Your AskOwl trial for {name} has ended"
+        lines = [
+            "Your free trial has ended, so your assistant has stopped answering customers for now.",
+            "Everything you set up is still there: your information, conversations, team and settings. Choose a "
+            "plan and it starts answering again straight away.",
+        ]
+        button, link = "Choose a plan", config.app_url("billing")
+    text = "\n\n".join(lines) + f"\n\n{button}: {link}\n"
+    html = email.button_message(
+        heading=subject,
+        lines=[escape(x) for x in lines],
+        button=button,
+        link=link,
+        footer=f"You get this because you started a free trial of {config.BRAND_NAME}.",
+    )
+    return subject, text, html
+
+
+def send_trial_emails(db) -> int:
+    """The three trial emails, each once per business (claimed in the database, safe with two workers)."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.services import plans, reports
+
+    if not email.enabled() or not plans.billing_on():
+        return 0
+    now, sent = datetime.now(UTC), 0
+    for org in db.scalars(select(Organization).where(Organization.plan == "trial")).all():
+        end = (
+            org.trial_ends_at.replace(tzinfo=UTC)
+            if org.trial_ends_at and not org.trial_ends_at.tzinfo
+            else org.trial_ends_at
+        )
+        start = org.created_at.replace(tzinfo=UTC) if org.created_at and not org.created_at.tzinfo else org.created_at
+        if not end or not start:
+            continue
+        done = org.trial_emails or ""
+        kind = ""
+        if "e" not in done and end <= now < end + timedelta(days=3):
+            kind = "e"
+        elif "w" not in done and now < end <= now + timedelta(days=3) and now - start >= timedelta(days=5):
+            kind = "w"
+        elif "s" not in done and org.widget_seen_at is None and now - start >= timedelta(days=3) and now < end:
+            kind = "s"
+        if not kind:
+            continue
+        got = db.execute(
+            update(Organization)
+            .where(Organization.id == org.id, Organization.trial_emails == done)
+            .values(trial_emails=done + kind)
+        )
+        db.commit()
+        if got.rowcount != 1:
+            continue
+        r = reports.build(db, org, days=14) if kind == "w" else None
+        subject, text, html = trial_message(org, kind, r)
+        owners = db.scalars(select(User).where(User.org_id == org.id, User.role.in_(("owner", "admin")))).all()
+        for p in owners:
+            try:
+                email.send(p.email, subject, text, html, from_name="AskOwl")
+                sent += 1
+            except email.EmailError as e:
+                log.warning("trial email to user %s failed: %s", p.id, e)
+    return sent

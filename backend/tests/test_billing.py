@@ -182,6 +182,20 @@ def test_trial_end_pauses_only_with_billing_on(client, monkeypatch):
     assert client.get("/api/tickets", headers=h).status_code == 200  # the dashboard still works
 
 
+def test_trial_allows_one_team_member(client):
+    boss = signup(client, "Seat Dental", "boss@seatdental.com", plan="trial")
+    h = boss["headers"]
+    r = client.post(
+        "/api/team/invites", json={"email": "one@seatdental.com", "role": "agent", "send_email": False}, headers=h
+    )
+    assert r.status_code == 201, r.text
+    r = client.post(
+        "/api/team/invites", json={"email": "two@seatdental.com", "role": "agent", "send_email": False}, headers=h
+    )
+    assert r.status_code == 402 and "1 team member" in r.json()["detail"]
+    assert client.get("/api/billing", headers=h).json()["limits"]["seats"] == 2
+
+
 def test_early_access_keeps_everything(client):
     boss = signup(client, "Early Dental", "boss@earlydental.com")
     b = client.get("/api/billing", headers=boss["headers"]).json()

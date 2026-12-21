@@ -34,6 +34,10 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 # What one million tokens cost AskOwl (US dollars), for the AI cost in AskOwl HQ. Defaults: Claude Haiku 5.5.
 AI_PRICE_INPUT = float(os.getenv("AI_PRICE_INPUT", "0.10"))
 AI_PRICE_OUTPUT = float(os.getenv("AI_PRICE_OUTPUT", "0.50"))
+# Free trials: the most AskOwl spends on AI for ALL businesses on a trial together each month (US dollars).
+# Once reached, trial chats answer straight from documents until the 1st. 0 = no AI during trials.
+TRIAL_AI_BUDGET = float(os.getenv("TRIAL_AI_BUDGET", "15"))
+SIGNUPS_PER_IP_DAY = int(os.getenv("SIGNUPS_PER_IP_DAY", "3"))  # new accounts from one address a day; 0 = off
 AI_COST_ALERT = float(os.getenv("AI_COST_ALERT", "5"))  # HQ flags a business whose AI costs more this month
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")  # fast and low-cost; answers come from documents
 ANTHROPIC_VERSION = os.getenv("ANTHROPIC_VERSION", "2026-10-21")

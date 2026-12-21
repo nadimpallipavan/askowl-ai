@@ -293,7 +293,7 @@ fieldset.radios input { width:auto; margin-top:3px }
 .bill-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin:28px 0 12px }
 .bill-head h2 { font-size:20px; margin:0 }
 .bill-head .seg { max-width:340px }
-.bill-plans { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-bottom:12px }
+.bill-plans { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; margin-bottom:12px }
 .bplan { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px; display:flex; flex-direction:column; position:relative }
 .bplan.popular { border:2px solid var(--brand); padding:19px }
 .bplan.current { background:#fafafc }

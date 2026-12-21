@@ -221,3 +221,4 @@ body.locked { overflow: hidden }
 /* Nocturne: headline numbers and titles match the website's headlines. */
 .mrr { font-weight: 600; letter-spacing: -0.05em; }
 .dr-head h1 { font-weight: 650; font-size: 26px; letter-spacing: -0.03em; }
+.sub-h { font-size: 14px; margin: 18px 0 4px; color: var(--muted); font-weight: 600 }

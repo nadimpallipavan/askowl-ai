@@ -11,6 +11,7 @@ class SignupRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(..., min_length=8, max_length=200)
     name: str = Field("", max_length=200)
+    source: str = Field("", max_length=120)  # where they came from: ?ref= or utm_source on the homepage
 
 
 class LoginRequest(BaseModel):
@@ -199,6 +200,7 @@ class SiteImportIn(BaseModel):
 class GoogleSignIn(BaseModel):
     credential: str = Field(..., min_length=20, max_length=5000)  # Google's signed ID token
     business_name: str = Field("", max_length=120)  # only when creating a new account
+    source: str = Field("", max_length=120)
 
 
 class GoogleJoin(BaseModel):

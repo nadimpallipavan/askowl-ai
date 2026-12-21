@@ -154,6 +154,8 @@ _ADDED_COLUMNS = [
     ("chats", "channel_link_id", "INTEGER"),  # v0.53
     ("chats", "pending_action_id", "INTEGER"),  # v0.53
     ("chat_messages", "file_id", "INTEGER"),  # v0.53
+    ("organizations", "signup_source", "VARCHAR(80) NOT NULL DEFAULT ''"),  # v0.55
+    ("organizations", "trial_emails", "VARCHAR(10) NOT NULL DEFAULT ''"),  # v0.55
 ]
 
 

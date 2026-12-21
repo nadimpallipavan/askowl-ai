@@ -95,6 +95,7 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
             "id": org.id,
             "name": org.name,
             "slug": org.slug,
+            "source": org.signup_source or "",
             "owner": owners.get(org.id, ""),
             "created_at": _aware(org.created_at).isoformat() if org.created_at else None,
             "plan": st["plan"],
@@ -137,6 +138,19 @@ def _billing_mode() -> str:
     return "test" if config.STRIPE_SECRET_KEY.startswith(("sk_test", "rk_test")) else "live"
 
 
+def _sources(rows: list[dict]) -> list[dict]:
+    """Where sign-ups came from (a customer's chat link, an ad, ...) and how many now pay."""
+    out: dict[str, dict] = {}
+    for r in rows:
+        key = r.get("source") or "direct"
+        if key.startswith("chat-"):
+            key = "AskOwl link on a customer's chat"
+        d = out.setdefault(key, {"source": key, "signups": 0, "paying": 0})
+        d["signups"] += 1
+        d["paying"] += 1 if r.get("status") in ("active", "past_due") else 0
+    return sorted(out.values(), key=lambda x: -x["signups"])
+
+
 def summary(db: Session) -> dict:
     now = _now()
     rows = businesses(db)
@@ -177,6 +191,9 @@ def summary(db: Session) -> dict:
         "phone_cost_month": round(minutes * rate + lines * 1.0, 2),
         "ai_cost_month": round(sum(r["ai_cost_month"] for r in rows), 4),
         "ai_replies_month": sum(r["ai_replies_month"] for r in rows),
+        "trial_ai_spend": round(usage.trial_spend(db, fresh=True), 4),  # all free trials, this month
+        "trial_ai_budget": config.TRIAL_AI_BUDGET,
+        "sources": _sources(rows),
         "profit_month": round(mrr - sum(r["cost_month"] for r in rows), 2),
         "signups": [{"date": d.isoformat(), "count": per_day[d]} for d in days],
         "billing": _billing_mode(),

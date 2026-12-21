@@ -50,11 +50,35 @@ def session_for(user: User) -> dict:
     return {"token": create_token(user.id, user.org_id, user.token_version or 0), **_profile(user)}
 
 
+_signups: dict[str, list[float]] = {}
+
+
+def _signup_allowed(ip: str) -> bool:
+    """At most SIGNUPS_PER_IP_DAY new accounts a day from one address (stops trial farming)."""
+    import time
+
+    if not config.SIGNUPS_PER_IP_DAY:
+        return True
+    now = time.time()
+    recent = [t for t in _signups.get(ip, []) if now - t < 86400]
+    if len(recent) >= config.SIGNUPS_PER_IP_DAY:
+        _signups[ip] = recent
+        return False
+    _signups[ip] = recent + [now]
+    if len(_signups) > 5000:
+        _signups.clear()
+    return True
+
+
 @router.post("/signup", status_code=201)
-def signup(body: SignupRequest, db: Session = Depends(get_db)):
+def signup(body: SignupRequest, request: Request, db: Session = Depends(get_db)):
     """Create a new business account and its owner."""
+    if not _signup_allowed(client_ip(request)):
+        raise HTTPException(429, "Too many new accounts from this connection today. Please try again tomorrow.")
     try:
-        user = orgs.create_org_with_owner(db, body.business_name, body.email, body.password, body.name)
+        user = orgs.create_org_with_owner(
+            db, body.business_name, body.email, body.password, body.name, source=body.source
+        )
     except orgs.EmailTakenError as e:
         raise HTTPException(409, str(e)) from e
     return session_for(user)
@@ -107,9 +131,17 @@ def google(body: GoogleSignIn, request: Request, db: Session = Depends(get_db)):
     if len(body.business_name.strip()) < 2:
         # New person: the page asks for the business name, then sends the same token again.
         return {"need_business": True, "email": claims["email"], "name": claims.get("name", "")}
+    if not _signup_allowed(ip):
+        raise HTTPException(429, "Too many new accounts from this connection today. Please try again tomorrow.")
     try:
         user = orgs.create_org_with_owner(
-            db, body.business_name, claims["email"], None, claims.get("name", ""), google_sub=claims["sub"]
+            db,
+            body.business_name,
+            claims["email"],
+            None,
+            claims.get("name", ""),
+            google_sub=claims["sub"],
+            source=body.source,
         )
     except orgs.EmailTakenError as e:
         raise HTTPException(409, str(e)) from e

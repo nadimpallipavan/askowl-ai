@@ -9,6 +9,7 @@
 The assistant stops answering customers (chat and phone) when a trial has ended without a plan, when a
 plan was cancelled and its paid time ran out, or when a payment has failed for more than GRACE_DAYS.
 The dashboard keeps working, so the business can choose a plan and carry on where it left off.
+During the trial the owner can add 1 team member (2 logins in total).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -69,6 +70,7 @@ PLANS: dict[str, dict] = {
             "15,000 natural AI replies a month",
             "Slack, Zapier and webhook connections",
             "Developer API",
+            "Your own brand only: no AskOwl link on your chat",
             "Import up to 50 website pages",
             "Unlimited team members",
         ],
@@ -95,7 +97,7 @@ PLANS: dict[str, dict] = {
         ],
     },
 }
-TRIAL = {"name": "Free trial", "minutes": 30, "ai": 1000, "seats": None, "pages": 50, "numbers": 1,
+TRIAL = {"name": "Free trial", "minutes": 30, "ai": 300, "seats": 2, "pages": 50, "numbers": 1,
          "features": {"connections", "api"}}  # fmt: skip
 EARLY = {"name": "Early access", "minutes": None, "ai": None, "seats": None, "pages": 200, "numbers": 1,
          "features": set(FEATURE_NAMES)}  # fmt: skip
@@ -117,6 +119,41 @@ def billing_on() -> bool:
 def start_trial(org: Organization) -> None:
     org.plan = "trial"
     org.trial_ends_at = _now() + timedelta(days=config.TRIAL_DAYS)
+
+
+def ended(org: Organization) -> bool:
+    """The trial or paid time is over without a plan: the assistant is paused until one is chosen."""
+    if not billing_on():  # nothing to pay with: never lock anyone out
+        return False
+    now = _now()
+    if org.plan in PLANS and org.subscription_status in ("active", "past_due", "canceled"):
+        end = _aware(org.current_period_end)
+        if org.subscription_status == "canceled":
+            return not (end and end > now)
+        if org.subscription_status == "past_due":
+            return not (end is None or end + timedelta(days=GRACE_DAYS) > now)
+        return False
+    if org.plan == "trial" or org.plan in PLANS:
+        trial_end = _aware(org.trial_ends_at)
+        return bool(trial_end and trial_end <= now)
+    return False
+
+
+def on_trial(org: Organization) -> bool:
+    """Using trial allowances right now (a trial, or a plan chosen but not paid yet)."""
+    return limits(org) is TRIAL
+
+
+def shows_branding(org: Organization) -> bool:
+    """A small "AI chat by AskOwl" link under the chat: trials and Starter. Growth and Pro hide it."""
+    if on_trial(org):
+        return True
+    return org.plan == "starter" and org.subscription_status in ("active", "past_due", "canceled")
+
+
+def paid(org: Organization) -> bool:
+    """The assistant is on: trial, paid plan or early access (not ended)."""
+    return not ended(org)
 
 
 def limits(org: Organization) -> dict:
@@ -152,8 +189,7 @@ def state(org: Organization) -> dict:
                 status, answering = "trial_ended", False
     else:
         status = "early_access"
-    if not billing_on():  # nothing to pay with: never lock anyone out
-        answering = True
+    answering = not ended(org)
     lim = limits(org)
     return {
         "plan": org.plan if org.plan in PLANS or org.plan == "trial" else "early_access",
@@ -177,7 +213,7 @@ def state(org: Organization) -> dict:
 
 def paused_since(org: Organization) -> datetime | None:
     """When the assistant stopped answering customers, or None while it answers."""
-    if state(org)["answering"]:
+    if paid(org):
         return None
     if org.plan in PLANS and org.subscription_status == "canceled":
         return _aware(org.current_period_end) or _now()
@@ -188,7 +224,7 @@ def paused_since(org: Organization) -> datetime | None:
 
 
 def answering(org: Organization) -> bool:
-    return state(org)["answering"]
+    return paid(org)
 
 
 def included_minutes(org: Organization) -> int | None:
@@ -244,6 +280,10 @@ def seats_used(db: Session, org: Organization) -> int:
 def check_seat(db: Session, org: Organization) -> None:
     seats = limits(org)["seats"]
     if seats is not None and seats_used(db, org) >= seats:
+        if limits(org) is TRIAL:
+            raise HTTPException(
+                402, "The free trial includes 1 team member besides you. Choose a plan in Billing to add more people."
+            )
         raise HTTPException(
             402, f"Your plan includes {seats} team members. Choose Growth or Pro in Billing for unlimited members."
         )
