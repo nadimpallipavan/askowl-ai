@@ -25,6 +25,8 @@ TEXT = {
         "call_offer_declined": "No problem. What else can I help you with?",
         "empty": "I don't have any information loaded yet, so I'll pass this to our team.",
         "book_start": "Sure, let's find you a time. Pick a service below.",
+        "book_change": "To change or cancel, use the link in your booking confirmation email. Or leave your email "
+        "or phone below and the team will sort it out for you.",
         "book_closed": "Booking online isn't available in this chat. Leave your email or phone below and the team "
         "will get back to you to find a time.",
         "chat_greeting": "Hi! I'm the {name} assistant. How can I help?",
@@ -106,6 +108,8 @@ TEXT = {
         "call_offer_declined": "Muy bien. ¿En qué más puedo ayudarle?",
         "empty": "Todavía no tengo información cargada, así que le paso esto a nuestro equipo.",
         "book_start": "Claro, busquemos un horario. Elija un servicio abajo.",
+        "book_change": "Para cambiar o cancelar, use el enlace de su correo de confirmación. O deje su correo o "
+        "teléfono abajo y el equipo lo resolverá.",
         "book_closed": "No se pueden reservar citas en este chat. Deje su correo o teléfono abajo y el equipo "
         "le responderá para buscar un horario.",
         "chat_greeting": "¡Hola! Soy el asistente de {name}. ¿En qué le puedo ayudar?",

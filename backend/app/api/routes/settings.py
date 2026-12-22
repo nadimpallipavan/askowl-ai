@@ -1,10 +1,12 @@
 import json
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, admin, current
 from app.core import config
+from app.core.ratelimit import Limiter
 from app.db.session import get_db
 from app.schemas import IntakeIn, LanguagesIn, OfficeHoursIn, SettingsUpdate
 from app.services import (
@@ -23,6 +25,7 @@ from app.services import (
 )
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
+_check_limit = Limiter(30, 3600)  # website checks per business per hour
 
 
 def _settings(org) -> dict:
@@ -77,6 +80,18 @@ def update_settings(body: SettingsUpdate, cur: Current = Depends(admin), db: Ses
         setattr(cur.org, field, (value or None) if field in optional else value)
     db.commit()
     return _settings(cur.org)
+
+
+class InstallCheckIn(BaseModel):
+    url: str = Field(..., min_length=4, max_length=300)
+
+
+@router.post("/install-check")
+def install_check(body: InstallCheckIn, cur: Current = Depends(admin)):
+    """Is the chat code on the owner's website? (opens the page and looks for it)"""
+    if not _check_limit.allow(f"install:{cur.org.id}"):
+        raise HTTPException(429, "Please wait a few minutes before checking again.")
+    return install.check(cur.org, body.url)
 
 
 @router.post("/logo")

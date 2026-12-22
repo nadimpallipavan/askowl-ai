@@ -42,12 +42,17 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
         return {"answer": looked_up, "handoff": False, "message_id": m.id, "action": True}
 
     last = next((t for role, t in reversed(chats.history(db, chat)) if role == "assistant"), "")
-    if booking_form and booking.is_open(db, org) and (booking.wants_booking(text) or booking.day_reply(text, last)):
+    wants = booking.wants_booking(text) or booking.day_reply(text, last) or booking.yes_to_booking(text, last)
+    if booking_form and booking.is_open(db, org) and wants:
         reply = i18n.say(lang, "book_start")  # the widget opens its booking form
         m = chats.add(db, chat, "ai", reply)
         return {"answer": reply, "handoff": False, "booking": True, "message_id": m.id}
 
-    if booking.wants_booking(text) and not booking.is_open(db, org):
+    if booking.change_request(text):
+        # Change or cancel: the link in their confirmation email does it, or the team does.
+        answer = rag.Answer(question=text, answer=i18n.say(lang, "book_change"), confidence=0.0, handoff=True,
+                            lang=lang, mode="booking_change")
+    elif booking.wants_booking(text) and not booking.is_open(db, org):
         # Online booking is off: say so plainly (never promise times) and pass it to the team.
         answer = rag.Answer(question=text, answer=i18n.say(lang, "book_closed"), confidence=0.0, handoff=True,
                             lang=lang, mode="booking_off")

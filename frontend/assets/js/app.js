@@ -1752,6 +1752,19 @@ $("themeBtn").addEventListener("click", () => {
 });
 showTheme();
 
+// ---------------- "Check my website" (is the chat code on their site?) ----------------
+$("installCheck").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const out = $("installCheckOut"), btn = e.target.querySelector("button");
+  out.className = "check-out"; out.textContent = "Checking your website…"; btn.disabled = true;
+  try {
+    const r = await api("/api/settings/install-check", {method: "POST", json: {url: e.target.url.value.trim()}});
+    out.classList.add(r.status === "found" ? "ok" : r.status === "error" ? "bad" : "warn");
+    out.textContent = (r.status === "found" ? "✓ " : "") + r.message;
+  } catch (ex) { out.classList.add("bad"); out.textContent = ex.message; }
+  finally { btn.disabled = false; }
+});
+
 // ---------------- Chat look: logo, colour, live preview ----------------
 function paintPreview(color, name, logoUrl, greeting) {
   $("cpHead").style.background = color; $("cpBtn").style.background = color;

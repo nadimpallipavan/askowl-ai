@@ -16,7 +16,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.60.1">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.61.0">
 </head>
 <body>
 
@@ -499,6 +499,10 @@
             </div>
           </li>
           <li><b>Open your website.</b> The chat bubble appears in the bottom-right corner, and the status at the top of this card changes to <b>Live</b> within a minute.</li>
+          <li><b>Check it.</b> Type your website address and AskOwl looks for your chat code right now.
+            <form class="check-row" id="installCheck"><input name="url" placeholder="www.yourbusiness.com" autocomplete="url" required><button class="primary" type="submit">Check my website</button></form>
+            <p class="check-out hidden" id="installCheckOut" role="status"></p>
+          </li>
         </ol>
       </div>
       <div class="card" id="numbersCard">

@@ -70,6 +70,14 @@ _RULES = {
             rf"|understood|makes sense|good to know|nice){_END}",
         ),
         (
+            "bye",
+            r"^\W*(?:(?:ok(?:ay)?|alright|great|perfect|cool|thanks?(?: you)?|thank u|thx)[\s,.!]*)*"
+            r"(?:bye|goodbye|good bye|bye bye|see (?:you|ya)(?: later| soon)?"
+            r"|have a (?:good|great|nice) (?:day|one|night)"
+            r"|take care|that'?s all|that'?s it|nothing else|no(?:pe)?,? (?:thanks?|thank you|that'?s all|i'?m good)"
+            r"|i'?m (?:good|all set|done)(?:,? thanks?(?: you)?)?|all good)(?:[\s,.!]*(?:thanks?(?: you)?|bye))*\W*$",
+        ),
+        (
             "here",
             rf"^\W*(?:can (?:you|u) hear me|are (?:you|u) (?:there|still there)|is anyone there"
             rf"|anybody there|is someone there){_END}",
@@ -86,6 +94,11 @@ _RULES = {
         ("help", r"^\W*¿?\s*(?:qu[eé] (?:puede|puedes) hacer|(?:en )?qu[eé] me (?:puede|puedes) ayudar)\W*$"),
         ("thanks", r"^\W*(?:muchas )?gracias(?: por (?:todo|su ayuda|tu ayuda))?\W*$"),
         ("ok", r"^\W*(?:perfecto|muy bien|vale|excelente|de acuerdo|entiendo|bueno)\W*$"),
+        (
+            "bye",
+            r"^\W*(?:(?:ok|vale|gracias|muchas gracias)[\s,.!]*)*(?:adi[oó]s|hasta luego|hasta pronto|chao|chau"
+            r"|eso es todo|nada m[aá]s|no,? gracias|que tenga (?:un )?buen d[ií]a)(?:[\s,.!]*gracias)*\W*$",
+        ),
         ("here", r"^\W*¿?\s*(?:me (?:oye|escucha|oyes|escuchas)|(?:est[aá]s?) (?:ah[ií]))\W*$"),
     ],
 }
@@ -104,6 +117,8 @@ REPLIES = {
         "thanks": "You're welcome! Is there anything else I can help you with?",
         "ok": "Great! What else can I help you with?",
         "here": "Yes, I'm here and I can hear you. How can I help?",
+        "bye": "Thanks for chatting with {org}! Have a great day.",
+        "emoji": "😊 Anything else I can help you with?",
     },
     "es": {
         "greeting": "¡Hola! Gracias por comunicarse con {org}. ¿En qué puedo ayudarle hoy?",
@@ -118,6 +133,8 @@ REPLIES = {
         "thanks": "¡De nada! ¿Hay algo más en que pueda ayudarle?",
         "ok": "¡Perfecto! ¿En qué más puedo ayudarle?",
         "here": "Sí, aquí estoy y le escucho. ¿En qué puedo ayudarle?",
+        "bye": "¡Gracias por escribir a {org}! Que tenga un buen día.",
+        "emoji": "😊 ¿Algo más en que pueda ayudarle?",
     },
 }
 
@@ -133,6 +150,8 @@ def kind(text: str, lang: str = "en") -> str:
     """What kind of small talk the whole message is ("how_are_you", "greeting", ...), or "" for a real
     question (answered from the documents)."""
     text = (text or "").strip()
+    if text and not re.search(r"\w", text) and re.search(r"[^\s?!.,¿¡]", text):
+        return "emoji"  # only emoji or symbols, like 👍 or 🙏
     rest = strip_greeting(text)
     if text and not rest.strip(" ?!.,¿¡"):
         return "greeting"

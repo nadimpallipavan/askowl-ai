@@ -5,23 +5,74 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <title>AskOwl HQ</title>
-  <meta name="theme-color" content="#090c18">
+  <meta name="theme-color" content="#07070a">
+  <script>try { if (localStorage.getItem("askowl-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
   <link rel="icon" href="/assets/owl.svg?v=0.45.0" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/hq.css?v=0.55.0">
+  <link rel="stylesheet" href="/assets/css/hq.css?v=0.61.0">
 </head>
 <body>
 <header class="bar">
   <div class="bar-in">
     <a class="mark" href="/hq/"><img src="/assets/owl.svg" alt="" width="28" height="28"><span>AskOwl <b>HQ</b></span></a>
     <div class="env" id="env"></div>
-    <div class="who"><span id="who"></span><a href="/app/">My business dashboard</a></div>
+    <div class="who"><button class="theme-btn" id="themeBtn" type="button"><span class="t-ico" aria-hidden="true"></span><span class="t-lbl">Light mode</span></button><span id="who"></span><a href="/app/">My business dashboard</a></div>
   </div>
   <nav class="tabs" aria-label="HQ sections">
-    <a href="#revenue">Revenue</a><a href="#todo">Follow-ups <span class="tab-n" id="todoTab"></span></a><a href="#attention">Needs attention</a><a href="#businesses">Businesses</a><a href="#leads">Leads <span class="tab-n" id="leadTab"></span></a><a href="#growth">Growth</a><a href="#health">Platform</a>
+    <a href="#attention">Needs attention</a><a href="#todo">Follow-ups <span class="tab-n" id="todoTab"></span></a><a href="#businesses">Businesses</a><a href="#leads">Leads <span class="tab-n" id="leadTab"></span></a><a href="#growth">Growth</a><a href="#revenue">Revenue</a><a href="#health">Platform</a>
   </nav>
 </header>
 
 <main id="main" class="hidden">
+  <section class="today" id="today" aria-label="Today at a glance">
+    <div><b id="tMrr">–</b><span>Monthly revenue</span></div>
+    <div><b id="tPaying">–</b><span>Paying businesses</span></div>
+    <div><b id="tTrials">–</b><span id="tTrialsSub">On free trial</span></div>
+    <div><b id="tNew">–</b><span>New this week</span></div>
+    <div id="tAttnBox"><b id="tAttn">–</b><span>Need attention</span></div>
+    <div><b id="tConvs">–</b><span>Conversations, 24 h</span></div>
+  </section>
+  <div class="two">
+    <section class="panel" id="attention">
+      <h2>Needs attention <span class="count" id="attnCount"></span></h2>
+      <p class="lede">Businesses worth a personal email today, most urgent first.</p>
+      <ul class="attn" id="attn"></ul>
+    </section>
+    <section class="panel" id="todo">
+      <div class="panel-head"><h2>Follow-ups <span class="count" id="todoCount"></span></h2><span class="muted-s">Reminders you set on a business or a lead. Add one from any record.</span></div>
+      <ul class="todo" id="todoList"></ul>
+    </section>
+  </div>
+
+  <section class="panel" id="businesses">
+    <div class="panel-head">
+      <h2>Businesses</h2>
+      <form id="filter" class="filter" role="search">
+        <input name="q" placeholder="Search name or email" aria-label="Search businesses">
+        <select name="status" aria-label="Filter by status"><option value="">Everyone</option><option value="trial">On trial</option><option value="trial_ended">Trial ended</option><option value="active">Paying</option><option value="past_due">Payment failed</option><option value="canceled">Cancelled</option><option value="early_access">Free access</option></select>
+      </form>
+    </div>
+    <div class="table"><table id="bizTable"><thead><tr><th>Business</th><th>Signed up</th><th>Plan</th><th class="num">Pays</th><th class="num">Docs</th><th class="num">Conversations</th><th class="num">Phone</th><th class="num">AI replies</th><th class="num">Cost · left</th><th>Last active</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+  <section class="panel" id="leads">
+    <div class="panel-head"><h2>Leads <span class="count" id="leadCount"></span></h2><span class="muted-s" id="leadNote">People who left their email or phone in the chat on AskOwl's homepage.</span></div>
+    <div class="table"><table id="leadTable"><thead><tr><th>Who</th><th>What they asked</th><th>When</th><th>Signed up?</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <div class="two">
+    <section class="panel" id="growth">
+      <h2>Growth funnel</h2>
+      <p class="lede">How far businesses get after signing up. The biggest drop is where to help next.</p>
+      <ol class="funnel" id="funnel"></ol>
+    </section>
+    <section class="panel">
+      <h2>New sign-ups</h2>
+      <div id="signupChart"></div>
+      <ul class="recent" id="recent"></ul>
+      <h3 class="sub-h">Where they came from</h3>
+      <ul class="recent" id="sources"></ul>
+    </section>
+  </div>
+
   <section class="hero" id="revenue" aria-label="Revenue">
     <div class="hero-num">
       <p class="eyebrow-like">Monthly recurring revenue</p>
@@ -48,51 +99,9 @@
     <div class="stat"><span class="k">Costs this month</span><span class="v" id="sPhone">–</span><span class="s" id="sPhoneSub"></span></div>
   </section>
 
-  <div class="two">
-    <section class="panel" id="growth">
-      <h2>Growth funnel</h2>
-      <p class="lede">How far businesses get after signing up. The biggest drop is where to help next.</p>
-      <ol class="funnel" id="funnel"></ol>
-    </section>
-    <section class="panel" id="attention">
-      <h2>Needs attention <span class="count" id="attnCount"></span></h2>
-      <p class="lede">Businesses worth a personal email today, most urgent first.</p>
-      <ul class="attn" id="attn"></ul>
-    </section>
-  </div>
-
-  <div class="two">
-    <section class="panel">
-      <h2>New sign-ups</h2>
-      <div id="signupChart"></div>
-      <ul class="recent" id="recent"></ul>
-      <h3 class="sub-h">Where they came from</h3>
-      <ul class="recent" id="sources"></ul>
-    </section>
-    <section class="panel" id="health">
+  <section class="panel" id="health">
       <h2>Platform</h2>
       <dl class="health" id="healthList"></dl>
-    </section>
-  </div>
-
-  <section class="panel" id="todo">
-    <div class="panel-head"><h2>Follow-ups <span class="count" id="todoCount"></span></h2><span class="muted-s">Reminders you set on a business or a lead. Add one from any record.</span></div>
-    <ul class="todo" id="todoList"></ul>
-  </section>
-
-  <section class="panel" id="businesses">
-    <div class="panel-head">
-      <h2>Businesses</h2>
-      <form id="filter" class="filter" role="search">
-        <input name="q" placeholder="Search name or email" aria-label="Search businesses">
-        <select name="status" aria-label="Filter by status"><option value="">Everyone</option><option value="trial">On trial</option><option value="trial_ended">Trial ended</option><option value="active">Paying</option><option value="past_due">Payment failed</option><option value="canceled">Cancelled</option><option value="early_access">Free access</option></select>
-      </form>
-    </div>
-    <div class="table"><table id="bizTable"><thead><tr><th>Business</th><th>Signed up</th><th>Plan</th><th class="num">Pays</th><th class="num">Docs</th><th class="num">Conversations</th><th class="num">Phone</th><th class="num">AI replies</th><th class="num">Cost · left</th><th>Last active</th><th></th></tr></thead><tbody></tbody></table></div>
-  </section>
-  <section class="panel" id="leads">
-    <div class="panel-head"><h2>Leads <span class="count" id="leadCount"></span></h2><span class="muted-s" id="leadNote">People who left their email or phone in the chat on AskOwl's homepage.</span></div>
-    <div class="table"><table id="leadTable"><thead><tr><th>Who</th><th>What they asked</th><th>When</th><th>Signed up?</th><th></th></tr></thead><tbody></tbody></table></div>
   </section>
   <p class="foot">Business-level numbers only. Customers' conversations and documents stay private to each business. Actions here are logged.</p>
 </main>
@@ -115,6 +124,6 @@
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/hq.js?v=0.55.0"></script>
+<script src="/assets/js/hq.js?v=0.61.0"></script>
 </body>
 </html>

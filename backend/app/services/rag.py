@@ -13,6 +13,7 @@ Answer: LLM grounded in the retrieved sections when a key is set, otherwise the 
 Handoff: caller asks for a person / sounds upset, or no section is a confident match.
 """
 
+import difflib
 import json
 import logging
 import re
@@ -425,6 +426,9 @@ class OrgIndex:
         if not self.items:
             return
         corpus = [f"{h}\n{h}\n{t}" for _, _, h, t in self.items]
+        # The documents' own words, for fixing customers' typos ("cleanign" -> "cleaning")
+        found = {w for doc in corpus for w in _TOKEN.findall(doc.lower())}
+        self.words = sorted(w for w in found if len(w) > 3 and not w.isdigit())
         self.vectorizer = TfidfVectorizer(analyzer=_analyze, sublinear_tf=True)
         self.matrix = self.vectorizer.fit_transform(corpus)
         vectors = [c.embedding for c, _ in rows]
@@ -437,6 +441,33 @@ class OrgIndex:
         if self.vectorizer is None:
             return set()
         return {t for t in self.vectorizer.vocabulary_ if " " not in t}
+
+    _COMMON_TYPOS = {
+        "mcuh": "much", "muhc": "much", "hwo": "how", "waht": "what", "wat": "what", "whta": "what", "teh": "the",
+        "wher": "where", "whre": "where", "were": "where", "u": "you", "ur": "your", "yuo": "you", "pls": "please",
+        "plz": "please", "prise": "price", "prce": "price", "cots": "cost", "opne": "open", "tommorow": "tomorrow",
+        "tomorow": "tomorrow", "tmrw": "tomorrow", "appt": "appointment", "insurence": "insurance", "adress": "address",
+    }
+
+    def correct(self, question: str) -> str:
+        """The question with misspelled words swapped for the closest word the documents use
+        ("how mcuh is a cleanign" -> "how mcuh is a cleaning"). Unchanged when nothing is close."""
+        words = getattr(self, "words", [])
+        if not words:
+            return question
+        known = set(words)
+
+        def fix(m: re.Match) -> str:
+            w = m.group(0)
+            low = w.lower()
+            if low in self._COMMON_TYPOS:
+                return self._COMMON_TYPOS[low]
+            if len(low) < 4 or low in known or low in _STOP or low.isdigit():
+                return w
+            close = difflib.get_close_matches(low, words, n=1, cutoff=0.8)
+            return close[0] if close else w
+
+        return re.sub(r"[A-Za-záéíóúüñÁÉÍÓÚÜÑ]+", fix, question)
 
     def coverage(self, question: str, heading: str, text: str) -> float:
         """Share of the question's key words that appear in the section. A single shared word
@@ -650,6 +681,10 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
     chat = smalltalk.reply(org, question, "en")
     if chat:  # "How are you?", "Who am I speaking with?": answered like a receptionist, nothing to look up
         return Answer(question, chat, 1.0, False, mode="smalltalk")
+    if re.fullmatch(r"\W*(yes|yeah|yep|no|nope|nah|s[ií]|no gracias)\W*", question, re.I) and (
+        not history or not llm.is_enabled()
+    ):  # a bare yes/no with nothing to answer: never searched (it would match any "Yes, we ..." sentence)
+        return Answer(question, smalltalk.REPLIES["en"]["ok"], 1.0, False, mode="smalltalk")
     said, question = question, smalltalk.strip_greeting(question) or question  # "Hi, how much is HBO?"
     if org.office_hours_enabled and office.asks_if_open(question):  # live answer from the office hours
         return Answer(question, office.open_answer(org, "en"), 1.0, False, mode="hours")
@@ -664,6 +699,13 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
         again = _find(index, question)
         if again[1]:
             hits, confident, mode = again
+    if not confident:  # spelling mistakes: try again with the documents' own spelling
+        fixed = index.correct(search)
+        if fixed != search:
+            again = _find(index, fixed)
+            if again[1]:
+                hits, confident, mode = again
+                search = fixed
     if not hits:
         return Answer(question, i18n.t("en", "empty"), 0.0, True, mode=mode)
     sources = _sources(hits)

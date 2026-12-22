@@ -72,3 +72,16 @@ def test_booking_typos_and_day_replies_open_the_form(client):
 
     assert booking.day_reply("saturday", "Tell me what day suits you and I'll check the times.")
     assert not booking.day_reply("saturday", "We are open Saturday 9 to 1.")
+
+
+def test_goodbyes_and_emoji_are_not_passed_to_the_team():
+    from app.services import booking, smalltalk
+
+    for msg in ("ok thank you bye", "bye", "no thanks", "that's all, thanks", "I'm good thanks"):
+        assert smalltalk.kind(msg) == "bye", msg
+    assert smalltalk.kind("👍") == "emoji"
+    assert smalltalk.kind("bye, how much is a cleaning?") == ""  # a real question is still answered
+    assert booking.change_request("cancel my booking please") and not booking.change_request("change my email")
+    assert booking.yes_to_booking("yes please", "Would you like to book one?")
+    assert not booking.yes_to_booking("yes", "Is there anything else?")
+    assert booking.wants_booking("can I come in?") and booking.wants_booking("appoinment")

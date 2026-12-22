@@ -889,3 +889,11 @@ select { max-width:100% } .card { min-width:0 }
 :root[data-theme="light"] .live-pill.on { color:#7a4e10 }
 :root[data-theme="light"] .drop { background:rgba(240,185,107,.06) }
 :root[data-theme="light"] ::selection { background:rgba(240,185,107,.35) }
+.check-row { display:flex; gap:8px; margin:10px 0 6px; max-width:560px }
+.check-row input { flex:1; margin:0 }
+.check-row button { white-space:nowrap }
+.check-out { margin:6px 0 2px; padding:10px 12px; border-radius:10px; font-size:14px; border:1px solid var(--line); background:var(--card-2) }
+.check-out.ok { background:var(--okbg); color:var(--ok); border-color:transparent }
+.check-out.warn { background:var(--warnbg); color:var(--warn); border-color:transparent }
+.check-out.bad { background:var(--badbg); color:var(--bad); border-color:transparent }
+@media (max-width: 640px) { .check-row { flex-direction:column } }

@@ -31,6 +31,7 @@ _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _BOOK = re.compile(
     r"\b(book|booking|appointment|appt|reserve|reservation|schedule (a|an|my|me)|make an? (visit|time)"
     r"|(free|open|available) (slots?|times?|appointments?)|availability|when can i come"
+    r"|can i come (in|by|over)|fit me in|get an? (appointment|slot|time)"
     # Spanish: "hacer una cita", "reservar", "agendar", "turno", "horarios disponibles"
     r"|(hacer|sacar|pedir|programar|agendar) (una )?cita|reserv(ar|o|a)|reservación|reservacion|agendar"
     r"|turno|horarios? disponibles?|¿?cuándo puedo ir)\b",
@@ -129,6 +130,24 @@ def wants_booking(message: str) -> bool:
     if _CHANGE.search(message):
         return False
     return bool(_BOOK.search(message) or _BOOK_TYPO.search(message))
+
+
+_YES = re.compile(
+    r"^\s*(yes|yeah|yep|yup|sure|ok|okay|please|yes please|sounds good|let'?s do it|s[ií]|claro|vale|por favor)"
+    r"[\s!.,]*(please|thanks|thank you|por favor)?[\s!.]*$",
+    re.I,
+)
+_ABOUT_BOOKING = re.compile(r"\b(book\w*|appointment|reserv\w*|cita|turno|visit)\b", re.I)
+
+
+def change_request(message: str) -> bool:
+    """"Cancel my booking", "can I reschedule my appointment?" (the team or the link in their email handles it)."""
+    return bool(_CHANGE.search(message)) and bool(_ABOUT_BOOKING.search(message) or _BOOK_TYPO.search(message))
+
+
+def yes_to_booking(message: str, last_reply: str) -> bool:
+    """A plain "yes" right after AskOwl offered to book ("Would you like to book one?")."""
+    return bool(_YES.match(message)) and bool(_ABOUT_BOOKING.search(last_reply or ""))
 
 
 def day_reply(message: str, last_reply: str) -> bool:
