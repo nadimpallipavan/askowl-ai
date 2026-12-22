@@ -1454,7 +1454,8 @@ loaders.settings = async () => {
   const s = await api("/api/settings");
   const f = $("settingsForm");
   f.name.value = s.name; f.greeting.value = s.greeting; f.greeting.placeholder = s.default_greeting;
-  f.handoff_number.value = s.handoff_number; f.widget_color.value = s.widget_color;
+  f.handoff_number.value = s.handoff_number;
+  showBrand(s);
   f.voice_style.innerHTML = s.voices.map(v => `<option value="${v.key}" data-accent="${v.accent}" data-gender="${v.gender}">${esc(v.label)}</option>`).join("");
   f.voice_style.value = s.voice_style;
   f.voice_realtime.checked = !!s.voice_realtime;
@@ -1727,13 +1728,69 @@ async function saveSettings(e) {
   const f = e.target;
   try {
     const s = await api("/api/settings", {method: "PATCH", json: {
-      name: f.name.value.trim(), greeting: f.greeting.value, handoff_number: f.handoff_number.value.trim(), widget_color: f.widget_color.value,
+      name: f.name.value.trim(), greeting: f.greeting.value, handoff_number: f.handoff_number.value.trim(),
       voice_style: f.voice_style.value, voice_realtime: f.voice_realtime.checked,
     }});
     const sess = session.get(); sess.org.name = s.name; session.set(sess); $("orgName").textContent = s.name;
+    showBrand(s);
     $("settingsMsg").textContent = "Saved."; setTimeout(() => ($("settingsMsg").textContent = ""), 2000);
   } catch (ex) { $("settingsMsg").textContent = ex.message; }
 }
+
+// ---------------- Light / dark (remembered in this browser; dark is the default) ----------------
+function showTheme() {
+  const light = document.documentElement.dataset.theme === "light";
+  $("themeBtn").querySelector(".t-lbl").textContent = light ? "Dark mode" : "Light mode";
+  $("themeBtn").setAttribute("aria-label", light ? "Switch to dark mode" : "Switch to light mode");
+  document.querySelector('meta[name="theme-color"]').content = light ? "#f6f6f8" : "#07070a";
+}
+$("themeBtn").addEventListener("click", () => {
+  const light = document.documentElement.dataset.theme !== "light";
+  if (light) document.documentElement.dataset.theme = "light"; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem("askowl-theme", light ? "light" : "dark"); } catch (e) { /* private mode */ }
+  showTheme();
+});
+showTheme();
+
+// ---------------- Chat look: logo, colour, live preview ----------------
+function paintPreview(color, name, logoUrl, greeting) {
+  $("cpHead").style.background = color; $("cpBtn").style.background = color;
+  $("cpMe").style.background = color; $("cpSend").style.color = color;
+  $("cpName").textContent = name || "Your business";
+  if (greeting !== undefined) $("cpGreeting").textContent = greeting;
+  const show = !!logoUrl;
+  for (const id of ["cpLogo", "logoImg"]) { $(id).hidden = !show; if (show) $(id).src = logoUrl; }
+  $("logoEmpty").hidden = show; $("logoRemove").hidden = !show;
+  $("brandHex").textContent = color.toUpperCase();
+}
+let brandState = {};
+function showBrand(s) {
+  brandState = {color: s.widget_color, name: s.name, logo: s.widget_logo_url || "", greeting: s.greeting || s.default_greeting};
+  $("brandColor").value = s.widget_color;
+  paintPreview(brandState.color, brandState.name, brandState.logo, brandState.greeting);
+}
+$("brandColor").addEventListener("input", (e) => paintPreview(e.target.value, brandState.name, brandState.logo));
+$("brandSave").addEventListener("click", async () => {
+  try {
+    showBrand(await api("/api/settings", {method: "PATCH", json: {widget_color: $("brandColor").value}}));
+    $("brandMsg").textContent = "Saved. Your chat uses it now."; setTimeout(() => ($("brandMsg").textContent = ""), 2500);
+  } catch (ex) { $("brandMsg").textContent = ex.message; }
+});
+$("logoFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  if (file.size > 300 * 1024) { $("brandMsg").textContent = "Logos can be up to 300 KB."; return; }
+  const form = new FormData(); form.append("file", file, file.name);
+  $("brandMsg").textContent = "Uploading…";
+  try {
+    showBrand(await api("/api/settings/logo", {method: "POST", form}));
+    $("brandMsg").textContent = "Logo saved. Your chat shows it now.";
+  } catch (ex) { $("brandMsg").textContent = ex.message; }
+});
+$("logoRemove").addEventListener("click", async () => {
+  try { showBrand(await api("/api/settings/logo", {method: "DELETE"})); $("brandMsg").textContent = "Logo removed."; }
+  catch (ex) { $("brandMsg").textContent = ex.message; }
+});
 
 // ---------------- Inbox ----------------
 // One list of customers who need a person. Each conversation shows the next step (join the chat, reply by email,

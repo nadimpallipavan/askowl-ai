@@ -70,7 +70,7 @@ PLANS: dict[str, dict] = {
             "15,000 natural AI replies a month",
             "Slack, Zapier and webhook connections",
             "Developer API",
-            "Your own brand only: no AskOwl link on your chat",
+            "Your logo and colours on the chat",
             "Import up to 50 website pages",
             "Unlimited team members",
         ],
@@ -145,10 +145,8 @@ def on_trial(org: Organization) -> bool:
 
 
 def shows_branding(org: Organization) -> bool:
-    """A small "AI chat by AskOwl" link under the chat: trials and Starter. Growth and Pro hide it."""
-    if on_trial(org):
-        return True
-    return org.plan == "starter" and org.subscription_status in ("active", "past_due", "canceled")
+    """"Powered by AskOwl AI" under every chat, on every plan. The business's own name and logo sit on top."""
+    return True
 
 
 def paid(org: Organization) -> bool:

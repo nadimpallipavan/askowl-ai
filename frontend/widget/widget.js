@@ -22,7 +22,7 @@
       title: "Chat with us", book: "Book a time", ask: "Type your question…", askLabel: "Your question", send: "Send",
       foot: "AI assistant · answers from this business's own information", footHuman: "You're chatting with a person",
       here: "{name} from the team is here", someone: "Someone", messageTo: "Message {name}…", theTeam: "the team",
-      hi: "Hi! How can I help?", open: "Open chat", close: "Close", other: "Español", otherLabel: "Cambiar a español",
+      hi: "Hi! How can I help?", powered: "Powered by", open: "Open chat", close: "Close", other: "Español", otherLabel: "Cambiar a español",
       leave: "Leave your email or phone and the team will get back to you.", yourNameOpt: "Your name (optional)",
       yourName: "Your name", contact: "Email or phone", sendDetails: "Send my details", choose: "Choose…",
       needContact: "Please enter an email or phone number.", needName: "Please enter your name.", answer: "Please answer: ",
@@ -42,7 +42,7 @@
       title: "Chatee con nosotros", book: "Hacer una cita", ask: "Escriba su pregunta…", askLabel: "Su pregunta", send: "Enviar",
       foot: "Asistente con IA · responde con la información de este negocio", footHuman: "Está chateando con una persona",
       here: "{name} del equipo está aquí", someone: "Alguien", messageTo: "Mensaje para {name}…", theTeam: "el equipo",
-      hi: "¡Hola! ¿En qué le puedo ayudar?", open: "Abrir el chat", close: "Cerrar", other: "English", otherLabel: "Switch to English",
+      hi: "¡Hola! ¿En qué le puedo ayudar?", powered: "Con la tecnología de", open: "Abrir el chat", close: "Cerrar", other: "English", otherLabel: "Switch to English",
       leave: "Deje su correo o teléfono y el equipo se comunicará con usted.", yourNameOpt: "Su nombre (opcional)",
       yourName: "Su nombre", contact: "Correo o teléfono", sendDetails: "Enviar mis datos", choose: "Elija…",
       needContact: "Escriba un correo o un número de teléfono.", needName: "Escriba su nombre.", answer: "Por favor responda: ",
@@ -72,21 +72,21 @@
   root.innerHTML =
     '<style>' +
     '*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}' +
-    '.btn{position:relative;width:56px;height:56px;border-radius:50%;border:0;color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.2);font-size:24px}' +
-    '.panel{display:none;position:absolute;right:0;bottom:70px;width:340px;max-width:calc(100vw - 40px);height:460px;max-height:calc(100vh - 110px);background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.22);overflow:hidden;flex-direction:column}' +
+    '.btn{position:relative;width:58px;height:58px;border-radius:50%;border:0;color:#fff;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.25);display:grid;place-items:center;transition:transform .15s}.btn:hover{transform:scale(1.05)}' +
+    '.panel{display:none;position:absolute;right:0;bottom:70px;width:340px;max-width:calc(100vw - 40px);height:540px;max-height:calc(100vh - 110px);background:#fff;border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.04);overflow:hidden;flex-direction:column}' +
     '.panel.open{display:flex}' +
-    '.head{padding:14px 16px;color:#fff;font-weight:600;font-size:15px;display:flex;justify-content:space-between;align-items:center}' +
+    '.head{padding:14px 14px 14px 16px;color:#fff;font-weight:650;font-size:15.5px;display:flex;justify-content:space-between;align-items:center;gap:10px;background-image:linear-gradient(135deg,rgba(255,255,255,.16),rgba(0,0,0,.08))}.head>span{display:flex;align-items:center;gap:10px;min-width:0}.hlogo{width:36px;height:36px;flex:none;border-radius:10px;background:#fff;object-fit:contain;padding:3px;box-shadow:0 1px 4px rgba(0,0,0,.15)}.hlogo[hidden]{display:none}.tt{display:flex;flex-direction:column;min-width:0}.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
     '.x{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}' +
     '.msgs{flex:1;overflow-y:auto;padding:14px;background:#f7f7f9;display:flex;flex-direction:column;gap:8px}' +
-    '.m{max-width:85%;padding:9px 12px;border-radius:12px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}' +
+    '.m{max-width:85%;padding:9px 13px;border-radius:16px;font-size:14px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}' +
     '.bot{background:#fff;border:1px solid #e6e6ea;align-self:flex-start;color:#1b1b1f}' +
     '.me{align-self:flex-end;color:#fff}' +
     '.note{font-size:12px;color:#6b6b76;align-self:flex-start}' +
     'form{display:flex;border-top:1px solid #e6e6ea}' +
     'input{flex:1;border:0;padding:12px 14px;font-size:14px;outline:none}' +
     'button.send{border:0;background:none;padding:0 14px;font-weight:600;cursor:pointer}' +
-    '.foot{font-size:11px;color:#9a9aa5;text-align:center;padding:4px 0 6px;background:#fff}' +
-    '.brand{display:block;font-size:11px;color:#6b6b76;text-align:center;padding:0 0 7px;background:#fff;text-decoration:none}.brand:hover{color:#1b1b1f;text-decoration:underline}.brand[hidden]{display:none}' +
+    '.foot{font-size:11px;color:#9a9aa5;text-align:center;padding:6px 10px 0;background:#fff}' +
+    '.brand{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;color:#6b6b76;padding:3px 0 9px;background:#fff;text-decoration:none}.brand b{color:#1b1b1f;font-weight:650}.brand svg{flex:none}.brand:hover b{text-decoration:underline}.brand[hidden]{display:none}' +
     '.cform{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #e6e6ea}' +
     '.cform p{margin:0;font-size:13px;color:#1b1b1f}' +
     '.cform input,.cform textarea,.cform select{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;flex:none;font-family:inherit;background:#fff;color:#1b1b1f}' +
@@ -124,13 +124,13 @@
     '.bookbtn+.langbtn{margin-left:0}.head>span+.langbtn{margin-left:auto}' +
     '</style>' +
     '<div class="panel" role="dialog" aria-label="Chat">' +
-    '  <div class="head"><span><span class="title">Chat with us</span><span class="status"></span></span><button class="bookbtn" type="button" hidden>Book a time</button><button class="langbtn" type="button" hidden></button><button class="x" aria-label="Close">×</button></div>' +
+    '  <div class="head"><span><img class="hlogo" alt="" hidden><span class="tt"><span class="title">Chat with us</span><span class="status"></span></span></span><button class="bookbtn" type="button" hidden>Book a time</button><button class="langbtn" type="button" hidden></button><button class="x" aria-label="Close">×</button></div>' +
     '  <div class="msgs" aria-live="polite"></div>' +
     '  <form class="ask"><button class="clip" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.1l-9.2 9.2a6 6 0 01-8.5-8.5l9.2-9.2a4 4 0 015.7 5.7l-9.2 9.2a2 2 0 01-2.8-2.8l8.5-8.5"/></svg></button><input class="q" placeholder="Type your question…" aria-label="Your question" maxlength="1000"><button class="send" type="submit">Send</button><input class="pick" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" hidden></form>' +
     '  <div class="foot">AI assistant · answers from this business\'s own information</div>' +
-    '  <a class="brand" target="_blank" rel="noopener" hidden>AI chat by <b>AskOwl</b></a>' +
+    '  <a class="brand" target="_blank" rel="noopener" hidden><svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f0b96b" d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span class="pw">Powered by</span> <b>AskOwl AI</b></a>' +
     '</div>' +
-    '<button class="btn" aria-label="Open chat">💬<span class="unread" aria-hidden="true"></span></button>';
+    '<button class="btn" aria-label="Open chat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.4-5.4A8.5 8.5 0 1 1 21 12z"/></svg><span class="unread" aria-hidden="true"></span></button>';
 
   var $ = function (s) { return root.querySelector(s); };
   var panel = $(".panel"), msgs = $(".msgs"), input = $("input.q"), color = "#4f46e5", greeted = false, greetingEl = null;
@@ -144,6 +144,7 @@
     $(".btn").setAttribute("aria-label", T("open"));
     input.setAttribute("aria-label", T("askLabel"));
     $(".clip").setAttribute("aria-label", T("attach")); $(".clip").title = T("attach");
+    $(".pw").textContent = T("powered");
     $(".langbtn").textContent = T("other");
     $(".langbtn").setAttribute("aria-label", T("otherLabel"));
     $(".langbtn").setAttribute("lang", lang === "es" ? "en" : "es");
@@ -293,6 +294,8 @@
         officeNote = (cfg.office && !cfg.office.open && cfg.office.message) || "";
         if (closedEl && closedEl.parentNode) closedEl.textContent = officeNote;
         $(".langbtn").hidden = langs.length < 2;
+        $(".hlogo").onerror = function () { this.hidden = true; };
+        if (cfg.logo) { $(".hlogo").src = cfg.logo; $(".hlogo").alt = cfg.name; $(".hlogo").hidden = false; } else { $(".hlogo").hidden = true; }
         if (cfg.branding && cfg.brand_url) { $(".brand").href = cfg.brand_url; $(".brand").hidden = false; }
         if (cfg.booking) { $(".bookbtn").hidden = false; $(".bookbtn").onclick = function () { startBooking(); }; }
         words();

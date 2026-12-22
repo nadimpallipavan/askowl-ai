@@ -156,6 +156,9 @@ _ADDED_COLUMNS = [
     ("chat_messages", "file_id", "INTEGER"),  # v0.53
     ("organizations", "signup_source", "VARCHAR(80) NOT NULL DEFAULT ''"),  # v0.55
     ("organizations", "trial_emails", "VARCHAR(10) NOT NULL DEFAULT ''"),  # v0.55
+    ("organizations", "widget_logo", "TEXT NOT NULL DEFAULT ''"),  # v0.60: the business's chat logo
+    ("organizations", "widget_logo_type", "VARCHAR(20) NOT NULL DEFAULT ''"),
+    ("organizations", "widget_logo_v", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

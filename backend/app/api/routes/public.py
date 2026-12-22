@@ -12,7 +12,7 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn, RatingIn
-from app.services import booking, chats, conversation, files, i18n, install, intake, office, plans, tickets
+from app.services import booking, chats, conversation, files, i18n, install, intake, logo, office, plans, tickets
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -56,6 +56,24 @@ def calendar_feed(token: str, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/{slug}/logo")
+def widget_logo(slug: str, db: Session = Depends(get_db)):
+    """The business's chat logo (an image they uploaded; checked to be PNG, JPEG or WebP)."""
+    found = logo.data(_org(db, slug))
+    if not found:
+        raise HTTPException(404, "No logo.")
+    body, mime = found
+    return Response(
+        body,
+        media_type=mime,
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'",
+        },
+    )
+
+
 @router.get("/{slug}/config")
 def widget_config(request: Request, slug: str, lang: str | None = None, db: Session = Depends(get_db)):
     org = _org(db, slug)
@@ -73,7 +91,8 @@ def widget_config(request: Request, slug: str, lang: str | None = None, db: Sess
         "intake": [intake.localized(q, lang) for q in intake.questions(org, "web")],
         "office": {"open": not office.is_closed(org), "message": office.closed_message(org, lang)},
         "paused": not plans.answering(org),
-        # Trials and Starter: a small "AI chat by AskOwl" link, so customers' websites tell others about AskOwl.
+        "logo": logo.url(org),
+        # "Powered by AskOwl AI" under every chat, so customers' websites tell others about AskOwl.
         "branding": plans.shows_branding(org),
         "brand_url": f"{config.PUBLIC_BASE_URL.rstrip('/')}/?ref=chat-{org.slug}",
     }

@@ -7,7 +7,8 @@
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="robots" content="noindex">
   <link rel="manifest" href="/app/manifest.json">
-  <meta name="theme-color" content="#090c18">
+  <meta name="theme-color" content="#07070a">
+  <script>try { if (localStorage.getItem("askowl-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
   <link rel="icon" href="/assets/owl.svg?v=0.45.0" type="image/svg+xml">
   <link rel="icon" type="image/png" sizes="192x192" href="/app/icons/icon-192.png?v=0.45.0">
   <link rel="apple-touch-icon" href="/app/icons/apple-touch-icon.png">
@@ -15,7 +16,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.55.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.60.1">
 </head>
 <body>
 
@@ -162,7 +163,8 @@
     <div class="side-foot">
       <div class="muted small" id="userEmail"></div>
       <div class="muted small" id="userRole"></div>
-      <button class="link" id="logout">Log out</button>
+      <div class="side-actions"><button class="theme-btn" id="themeBtn" type="button" aria-label="Switch to light mode"><span class="t-ico" aria-hidden="true"></span><span class="t-lbl">Light mode</span></button>
+      <button class="link" id="logout">Log out</button></div>
     </div>
   </aside>
 
@@ -844,7 +846,7 @@
     <div class="view hidden" data-view="settings">
       <header class="page-head"><div><h1>Settings</h1><p class="lede">Your business details, office hours, languages and how the assistant behaves.</p></div></header>
       <div class="jump" role="navigation" aria-label="Settings sections">
-        <a href="#" data-jump="settingsForm">Business</a><a href="#" data-jump="intakeCard">Handoff questions</a><a href="#" data-jump="officeCard">Office hours</a><a href="#" data-jump="bookingCard">Booking</a><a href="#" data-jump="toneCard">How it talks</a><a href="#" data-jump="langCard">Languages</a><a href="#" data-jump="spamCard">Spam calls</a>
+        <a href="#" data-jump="settingsForm">Business</a><a href="#" data-jump="brandCard">Chat look</a><a href="#" data-jump="intakeCard">Handoff questions</a><a href="#" data-jump="officeCard">Office hours</a><a href="#" data-jump="bookingCard">Booking</a><a href="#" data-jump="toneCard">How it talks</a><a href="#" data-jump="langCard">Languages</a><a href="#" data-jump="spamCard">Spam calls</a>
       </div>
       <div class="card">
         <form id="settingsForm" class="stack">
@@ -858,9 +860,40 @@
           <p class="muted small" id="voiceNote">Callers hear a natural Amazon Polly voice with this accent. The preview uses the closest voice your browser has, so it may sound a little different.</p>
           <label class="check"><input type="checkbox" name="voice_realtime"> Real-time calls (beta)</label>
           <p class="muted small">The assistant starts speaking as soon as the first sentence of its answer is ready, and callers can interrupt it, like talking to a person. Works with Twilio and Telnyx. If the live connection fails, the call carries on in the standard way.</p>
-          <label>Widget color<input name="widget_color" type="color"></label>
           <div class="row"><button class="primary">Save</button><span id="settingsMsg" class="muted small"></span></div>
         </form>
+      </div>
+
+      <div class="card" id="brandCard">
+        <h2>How the chat looks on your website</h2>
+        <p class="muted small">Your customers see your logo, your business name and your colour. "Powered by AskOwl AI" shows in small type at the bottom.</p>
+        <div class="brand-grid">
+          <div class="stack">
+            <div class="logo-row">
+              <div class="logo-box" id="logoBox"><img id="logoImg" alt="Your logo" hidden><span id="logoEmpty">No logo</span></div>
+              <div class="stack tight">
+                <label class="ghost file-btn">Upload logo<input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp" hidden></label>
+                <button type="button" class="link" id="logoRemove" hidden>Remove logo</button>
+              </div>
+            </div>
+            <p class="muted small">PNG, JPG or WebP, up to 300 KB. A square image works best.</p>
+            <label>Chat colour<span class="color-row"><input id="brandColor" type="color"><code id="brandHex"></code></span></label>
+            <div class="row"><button class="primary" type="button" id="brandSave">Save colour</button><span id="brandMsg" class="muted small"></span></div>
+          </div>
+          <figure class="chat-preview" aria-label="Preview of your chat">
+            <div class="cp-panel">
+              <div class="cp-head" id="cpHead"><img id="cpLogo" alt="" hidden><span><b id="cpName">Your business</b><small>Replies instantly</small></span><span class="cp-x" aria-hidden="true">×</span></div>
+              <div class="cp-body">
+                <p class="cp-bot" id="cpGreeting">Hi! How can I help?</p>
+                <p class="cp-me" id="cpMe">Are you open on Sunday?</p>
+                <p class="cp-bot">Yes, from 10 AM to 4 PM. Would you like to book a time?</p>
+              </div>
+              <div class="cp-input"><span>Type your question…</span><b id="cpSend">Send</b></div>
+              <div class="cp-brand"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f0b96b" d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Powered by <b>AskOwl AI</b></div>
+            </div>
+            <span class="cp-btn" id="cpBtn" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3 21l1.4-5.4A8.5 8.5 0 1 1 21 12z"/></svg></span>
+          </figure>
+        </div>
       </div>
 
       <div class="card" id="intakeCard">

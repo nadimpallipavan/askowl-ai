@@ -40,6 +40,10 @@ class Organization(Base):
     greeting: Mapped[str | None] = mapped_column(Text, default=None)
     handoff_number: Mapped[str | None] = mapped_column(String(32), default=None)
     widget_color: Mapped[str] = mapped_column(String(16), default="#4f46e5")
+    # The business's own logo for the chat header (PNG/JPEG/WebP, base64; small, so it lives in the row)
+    widget_logo: Mapped[str] = mapped_column(Text, default="")
+    widget_logo_type: Mapped[str] = mapped_column(String(20), default="")
+    widget_logo_v: Mapped[int] = mapped_column(Integer, default=0)  # bumps on change, so browsers fetch the new one
     widget_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # chat loaded on their site
     widget_seen_host: Mapped[str] = mapped_column(String(255), default="")  # ...on this website
     crm_tags: Mapped[str] = mapped_column(String(300), default="")  # HQ labels, comma-separated

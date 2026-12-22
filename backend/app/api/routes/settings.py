@@ -1,13 +1,26 @@
 import json
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import Current, admin, current
 from app.core import config
 from app.db.session import get_db
 from app.schemas import IntakeIn, LanguagesIn, OfficeHoursIn, SettingsUpdate
-from app.services import booking, embeddings, i18n, install, intake, llm, office, semantic, translate, voice, voices
+from app.services import (
+    booking,
+    embeddings,
+    i18n,
+    install,
+    intake,
+    llm,
+    logo,
+    office,
+    semantic,
+    translate,
+    voice,
+    voices,
+)
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -21,6 +34,7 @@ def _settings(org) -> dict:
         "default_greeting": voice.default_greeting(org.name),
         "handoff_number": org.handoff_number or "",
         "widget_color": org.widget_color,
+        "widget_logo_url": logo.url(org),
         "voice_webhook_url": f"{base}/voice/{org.slug}/incoming",
         "voice_status_url": f"{base}/voice/{org.slug}/status",
         "voice_provider": org.voice_provider,
@@ -61,6 +75,25 @@ def update_settings(body: SettingsUpdate, cur: Current = Depends(admin), db: Ses
             continue
         value = value.strip()
         setattr(cur.org, field, (value or None) if field in optional else value)
+    db.commit()
+    return _settings(cur.org)
+
+
+@router.post("/logo")
+async def upload_logo(file: UploadFile = File(...), cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """The business's own logo, shown in the chat header on their website."""
+    data = await file.read(logo.MAX_BYTES + 1)
+    try:
+        logo.save(cur.org, data)
+    except logo.LogoError as e:
+        raise HTTPException(400, str(e)) from e
+    db.commit()
+    return _settings(cur.org)
+
+
+@router.delete("/logo")
+def remove_logo(cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    logo.clear(cur.org)
     db.commit()
     return _settings(cur.org)
 

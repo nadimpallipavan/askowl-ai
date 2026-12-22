@@ -54,14 +54,14 @@ def test_trial_ai_budget_and_branding(client, monkeypatch):
     assert usage.allowed(db, org) is True
     db.close()
 
-    # Paying on Growth: no budget limit, no AskOwl link. Starter keeps the link.
+    # Paying on Growth: no budget limit. "Powered by AskOwl AI" shows on every plan.
     period = datetime.now(UTC) + timedelta(days=20)
     set_plan(slug, "growth", subscription_status="active", current_period_end=period)
     monkeypatch.setattr(config, "TRIAL_AI_BUDGET", 0)
     db, org = _org(slug)
     assert usage.allowed(db, org) is True
     db.close()
-    assert client.get(f"/api/public/{slug}/config").json()["branding"] is False
+    assert client.get(f"/api/public/{slug}/config").json()["branding"] is True
     set_plan(slug, "starter")
     assert client.get(f"/api/public/{slug}/config").json()["branding"] is True
 
