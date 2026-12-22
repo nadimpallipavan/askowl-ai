@@ -104,3 +104,17 @@
     })
     .catch(function () { /* the homepage works without the API */ });
 })();
+
+/* v0.64 Proof strip: light the visitor's current hour on the 24-hour bar. */
+(function () {
+  var bar = document.querySelector(".pf-day .day");
+  if (!bar) return;
+  var d = new Date(), h = d.getHours(), cell = bar.querySelector('[data-h="' + h + '"]');
+  if (cell) cell.className = "now";
+  var cap = document.getElementById("dayNow");
+  if (cap) {
+    var t = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+    var late = h < 8 || h >= 18 || d.getDay() === 0 || d.getDay() === 6;
+    cap.textContent = "It's " + t + " for you" + (late ? ", when most offices are closed. AskOwl is still answering." : ". AskOwl answers at this hour and every other one.");
+  }
+})();

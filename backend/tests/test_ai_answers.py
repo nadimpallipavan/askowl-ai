@@ -21,7 +21,7 @@ class FakeClaude:
         self.calls = []
         self.reply = None  # set per test: str, or a function(system, user) -> str
 
-    def __call__(self, system, user, max_tokens=400):
+    def __call__(self, system, user, max_tokens=400, **_kw):
         self.calls.append((system, user))
         if system.startswith("Rewrite"):
             return "Does the HBO package include cloud DVR?" if "DVR" in user else user.rsplit("LAST MESSAGE: ", 1)[-1]

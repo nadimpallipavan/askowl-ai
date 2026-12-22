@@ -178,8 +178,21 @@ function showAuth() {
 const loaders = {};
 let current = "overview";
 
-const ADMIN_VIEWS = new Set(["reports", "research", "install", "connections", "developers", "invoices", "team", "settings", "billing"]);  // appointments: everyone
+const ADMIN_VIEWS = new Set(["guide", "reports", "research", "install", "connections", "developers", "invoices", "team", "settings", "billing"]);  // appointments: everyone
 const isAgent = () => session.get()?.user?.role === "agent";
+
+// "Teach AskOwl": the team's answer to a handed-off question becomes a quick answer, so next time the
+// assistant answers it itself. Owners and admins only (agents can't change what the assistant knows).
+function teachBox(question) {
+  if (isAgent() || !question) return "";
+  return `<label class="teach"><input type="checkbox" name="teach"> <span>Teach AskOwl this answer, so it answers “${esc(question.slice(0, 70))}${question.length > 70 ? "…" : ""}” itself next time</span></label>`;
+}
+async function teachAfter(form, question, answer) {
+  if (!form?.teach?.checked || !question || !answer) return;
+  try { await api("/api/documents/quick-answer", {method: "POST", json: {question, answer}}); toast("AskOwl learned this answer"); form.teach.checked = false; }
+  catch (ex) { toast(`Sent, but AskOwl couldn't learn it: ${ex.message}`); }
+}
+const lastQuestion = d => (d.tickets || []).filter(t => t.question).at(-1)?.question || "";
 
 function go(view) {
   if (view === "chats") view = "inbox";  // old links to Live chats
@@ -352,6 +365,27 @@ async function refreshBadge() {
 }
 
 // ---------------- Overview ----------------
+// Start here: the setup guide. Steps tick themselves off as the business finishes them.
+loaders.guide = async () => {
+  const [s, docs, st] = await Promise.all([api("/api/settings"), api("/api/documents"), api("/api/stats")]);
+  $("g-snippet").textContent = s.widget_snippet;
+  const slug = session.get().org.slug;
+  $("g-demo").href = `/widget/demo.html?business=${encodeURIComponent(slug)}`;
+  const ins = st.install || {};
+  const steps = {"g-docs": docs.length > 0, "g-try": (st.tickets?.total || 0) > 0, "g-web": !!ins.widget_host};
+  let done = 0;
+  for (const [id, ok] of Object.entries(steps)) {
+    $(id).classList.toggle("done", ok); if (ok) done++;
+    $(id).querySelector(".gs-state").textContent = ok ? "Done" : "To do";
+  }
+  if (docs.length) $("g-docs").querySelector(".gs-state").textContent = `Done · ${docs.length} document${docs.length > 1 ? "s" : ""}`;
+  if (ins.widget_host) $("g-web").querySelector(".gs-state").textContent = `Live on ${ins.widget_host}`;
+  $("g-look").classList.toggle("done", !!s.widget_logo_url);
+  $("guideProgress").textContent = done === 3 ? "You're live" : `${done} of 3 done`;
+  $("guideProgress").classList.toggle("ok", done === 3);
+  const b = $("guideBadge"); b.textContent = 3 - done; b.classList.toggle("hidden", done === 3);
+};
+
 loaders.overview = async () => {
   const [st, docs, cases, recent] = await Promise.all([
     api("/api/stats"), api("/api/documents"), api("/api/eval/cases"), api("/api/tickets?limit=500"),
@@ -567,8 +601,8 @@ loaders.knowledge = async () => {
   if (imports[0]) showImport(imports[0]);
   if (imports[0]?.status === "running" && !importTimer) watchImport(imports[0].id).catch(() => {});
   $("docTable").querySelector("tbody").innerHTML = docs.length ? docs.map(d => `
-    <tr><td>${d.source_url ? `<span class="tag gray">Website</span> <a href="${esc(d.source_url)}" target="_blank" rel="noopener">${esc(d.filename)}</a>` : esc(d.filename)}</td><td>${d.chunk_count}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td>${when(d.created_at)}</td>
-    <td><button class="danger" data-del="${d.id}" data-name="${esc(d.filename)}">Remove</button></td></tr>`).join("")
+    <tr><td>${d.source_url ? `<span class="tag gray">Website</span> <a href="${esc(d.source_url)}" target="_blank" rel="noopener">${esc(d.filename)}</a>` : esc(d.filename)}${d.internal ? ` <span class="tag warn">Team only</span>` : ""}${d.removed ? `<div class="removed">🔒 Removed for safety: ${esc(d.removed)}</div>` : ""}</td><td>${d.chunk_count}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td>${when(d.created_at)}</td>
+    <td class="doc-acts"><button class="ghost small-btn" data-internal="${d.id}" data-on="${d.internal ? 1 : 0}" title="${d.internal ? "Let the assistant use this with customers again" : "Keep it for your team; the assistant never uses it with customers"}">${d.internal ? "Use in answers" : "Team only"}</button><button class="danger" data-del="${d.id}" data-name="${esc(d.filename)}">Remove</button></td></tr>`).join("")
     : `<tr><td colspan="5" class="muted">No documents yet. Upload your FAQs, price list, policies or manuals.</td></tr>`;
 };
 
@@ -627,7 +661,8 @@ async function uploadFiles(fileList) {
   try {
     const r = await api("/api/documents", {method: "POST", form});
     const errs = r.errors.map(e => `<div class="err">${esc(e.filename)}: ${esc(e.error)}</div>`).join("");
-    $("uploadMsg").innerHTML = `<p class="muted">Added ${r.added.length} file(s).</p>${errs}`;
+    const cleaned = r.added.filter(d => d.removed);
+    $("uploadMsg").innerHTML = `<p class="muted">Added ${r.added.length} file(s).</p>${cleaned.map(d => `<p class="removed">🔒 In ${esc(d.filename)} we removed ${esc(d.removed)} before saving. Customers and the AI never see them.</p>`).join("")}${errs}`;
   } catch (ex) { $("uploadMsg").innerHTML = `<div class="err">${esc(ex.message)}</div>`; }
   $("fileInput").value = "";
   loaders.knowledge();
@@ -753,6 +788,7 @@ async function showTicket(id, scroll = true) {
     rf.querySelectorAll("button").forEach(b => b.disabled = true);
     try {
       await api(`/api/tickets/${t.id}/reply`, {method: "POST", json: {body, close}});
+      await teachAfter(rf, t.question, body);
       toast(close ? "Reply sent and ticket marked done" : "Reply sent to the customer");
       loaders.tickets(); refreshBadge();
     } catch (ex) { toast(ex.message); rf.querySelectorAll("button").forEach(b => b.disabled = false); }
@@ -771,7 +807,7 @@ function replyBox(t) {
     return `<form id="ticketReplyForm" class="reply-form" novalidate>
       <h3 class="mt">Reply to ${who}</h3>
       <textarea name="body" maxlength="5000" rows="5" placeholder="Write your answer. It's emailed to ${esc(t.contact.trim())} from your business name."></textarea>
-      <div class="row">${done}</div>
+      ${teachBox(t.question)}<div class="row">${done}</div>
       <p class="small muted">If they write back, their answer goes straight to your email inbox.${t.chat_id ? " If their chat is still open, they see it there too." : ""}</p></form>`;
   }
   const phone = (t.contact || t.caller || "").replace(/[^\d+]/g, "");
@@ -1108,7 +1144,49 @@ const hookResult = d => !d ? `<span class="muted">Nothing sent yet</span>`
   : d.ok ? `<span class="tag ok">Delivered</span> <span class="muted small">${esc(HOOK_EVENT_NAMES[d.event] || d.event)} · ${when(d.at)}</span>`
   : `<span class="tag bad">Failed</span> <span class="small">${esc(d.error)}</span> <span class="muted small">${esc(HOOK_EVENT_NAMES[d.event] || d.event)} · ${when(d.at)}</span>`;
 
+// Tools the AI can use (MCP): connect a server, then switch on the tools customers may use.
+async function loadTools() {
+  const r = await api("/api/tools");
+  $("toolsForm").classList.toggle("hidden", !r.available);
+  $("toolsErr").textContent = r.available ? "" : "Tools are on the Growth plan and up.";
+  $("toolsList").innerHTML = r.servers.map(s => `
+    <div class="tool-srv" data-srv="${s.id}">
+      <div class="tool-head"><b>${esc(s.name)}</b><span class="muted small">${esc(s.url)}</span>
+        <span class="tag ${s.active ? "ok" : "gray"}">${s.active ? "On" : "Paused"}</span>
+        <span class="muted small">${s.uses ? `Used ${s.uses} time${s.uses > 1 ? "s" : ""}` : "Not used yet"}${s.last_status ? ` · ${esc(s.last_status)}` : ""}</span></div>
+      <div class="tool-list">${s.tools.map(t => `<label class="check"><input type="checkbox" data-tool="${esc(t.name)}" ${t.enabled ? "checked" : ""}>
+        <span><b>${esc(t.name)}</b> <span class="muted small">${esc(t.description || "")}</span></span></label>`).join("")}</div>
+      <div class="row"><button class="ghost" data-toolact="save">Save tools</button><button class="ghost" data-toolact="refresh">Refresh list</button>
+        <button class="ghost" data-toolact="pause">${s.active ? "Pause" : "Turn on"}</button><button class="danger" data-toolact="remove">Remove</button></div>
+    </div>`).join("");
+  $("toolsList").querySelectorAll("[data-toolact]").forEach(b => b.onclick = async () => {
+    const box = b.closest("[data-srv]"), id = box.dataset.srv, act = b.dataset.toolact;
+    const s = r.servers.find(x => String(x.id) === id);
+    try {
+      if (act === "save") {
+        const enabled = [...box.querySelectorAll("[data-tool]:checked")].map(x => x.dataset.tool);
+        await api(`/api/tools/${id}`, {method: "PATCH", json: {enabled}}); toast(enabled.length ? `${enabled.length} tool(s) on` : "All tools off");
+      } else if (act === "refresh") { await api(`/api/tools/${id}/refresh`, {method: "POST"}); toast("Tool list refreshed"); }
+      else if (act === "pause") { await api(`/api/tools/${id}`, {method: "PATCH", json: {enabled: s.tools.filter(t => t.enabled).map(t => t.name), active: !s.active}}); toast(s.active ? "Paused" : "Turned on"); }
+      else if (act === "remove") { if (!confirm(`Remove ${s.name}? AskOwl stops using its tools.`)) return; await api(`/api/tools/${id}`, {method: "DELETE"}); toast("Removed"); }
+      await loadTools();
+    } catch (ex) { toast(ex.message); }
+  });
+}
+$("toolsForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, btn = $("toolsAdd");
+  if (!f.url.value.trim()) return ($("toolsErr").textContent = "Enter the tool server's address.");
+  btn.disabled = true; btn.textContent = "Connecting…"; $("toolsErr").textContent = "";
+  try {
+    const s = await api("/api/tools", {method: "POST", json: {name: f.name.value, url: f.url.value.trim(), key: f.key.value}});
+    f.reset(); toast(`Connected: ${s.tools.length} tools found. Switch on the ones customers may use.`); await loadTools();
+  } catch (ex) { $("toolsErr").textContent = ex.message; }
+  btn.disabled = false; btn.textContent = "Connect and list tools";
+};
+
 loaders.connections = async () => {
+  loadTools().catch(ex => { $("toolsErr").textContent = ex.message; });
   loadApps().catch(ex => { $("appsErr").textContent = ex.message; });
   loadActions().catch(ex => { $("actionErr").textContent = ex.message; });
   const r = await api("/api/webhooks");
@@ -2024,7 +2102,7 @@ function ibNext(d) {
       ? (d.online ? `Your messages go to their ${channelName(d.channel)}.` : `It's been over 24 hours since their last message, so ${channelName(d.channel)} won't deliver replies until they write again.`)
       : (d.online ? "They're on the website now." : "They left the page. They'll see your messages if they come back.");
     return `<div class="ib-next live-card"><div class="ib-next-head"><b>You're in the chat</b><span class="small muted">${where} AskOwl stays quiet while you're here.</span></div>
-      <form id="ibLive" class="ib-compose" novalidate><div class="composer"><textarea name="text" rows="2" maxlength="2000" placeholder="Write a message (Enter to send, Shift+Enter for a new line, / for saved replies)"></textarea>${composerTools(true)}</div><button class="primary">Send</button></form>
+      <form id="ibLive" class="ib-compose" novalidate><div class="composer"><textarea name="text" rows="2" maxlength="2000" placeholder="Write a message (Enter to send, Shift+Enter for a new line, / for saved replies)"></textarea>${composerTools(true)}</div><button class="primary">Send</button>${teachBox(lastQuestion(d))}</form>
       <div class="row"><button class="ghost" data-ib="release">Hand back to AskOwl</button><button class="ghost" data-ib="done">Finish and mark done</button></div></div>`;
   }
   if (inChat) return `<div class="ib-next"><b>${esc(chat.agent?.name || "Someone")} is talking with ${first} now.</b> <span class="muted">Only one person can be in a chat, so nobody answers twice.</span></div>`;
@@ -2049,7 +2127,7 @@ function ibEmailForm(d, hidden = false) {
   return `<form id="ibEmail" class="ib-email ${hidden ? "hidden" : ""}" novalidate>
     <div class="ib-next-head"><b>Reply by email to ${esc(d.email)}</b><span class="small muted">Sent from your business name. If they write back, it comes to your own inbox.</span></div>
     <div class="composer"><textarea name="body" rows="5" maxlength="5000" placeholder="Write your answer… (/ for saved replies)"></textarea>${composerTools()}</div>
-    <div class="row"><button class="primary" value="close">Send and mark done</button><button class="ghost" value="send">Send</button></div></form>`;
+    ${teachBox(lastQuestion(d))}<div class="row"><button class="primary" value="close">Send and mark done</button><button class="ghost" value="send">Send</button></div></form>`;
 }
 
 function ibRender(d) {
@@ -2119,7 +2197,7 @@ function ibWire(d) {
       e.preventDefault();
       const box = live.text, text = box.value.trim(); if (!text) return;
       box.disabled = true;
-      try { await api(`/api/chats/${d.chat_id}/reply`, {method: "POST", json: {text}}); box.value = ""; await ibRefresh(); }
+      try { await api(`/api/chats/${d.chat_id}/reply`, {method: "POST", json: {text}}); box.value = ""; await teachAfter(live, lastQuestion(d), text); await ibRefresh(); }
       catch (ex) { toast(ex.message); }
       box.disabled = false; box.focus();
     };
@@ -2152,7 +2230,7 @@ function ibWire(d) {
     const body = em.body.value.trim(), close = e.submitter?.value === "close";
     if (!body) return toast("Write your reply first");
     em.querySelectorAll("button").forEach(b => b.disabled = true);
-    after(api(`/api/inbox/${encodeURIComponent(d.ref)}/email`, {method: "POST", json: {body, close}}),
+    after(api(`/api/inbox/${encodeURIComponent(d.ref)}/email`, {method: "POST", json: {body, close}}).then(() => teachAfter(em, lastQuestion(d), body)),
       close ? "Reply sent and marked done" : "Reply sent").finally(() => em.querySelectorAll("button").forEach(b => b.disabled = false));
   };
   const called = $("ibCalled");
@@ -2806,13 +2884,22 @@ window.addEventListener("askowl:logout", showAuth);
 
 document.querySelectorAll("#nav a[data-view]").forEach(a => (a.onclick = () => go(a.dataset.view)));
 document.addEventListener("click", async (e) => {
-  const t = e.target.closest("[data-go],[data-del],[data-close],[data-reopen],[data-delcase],[data-copy],[data-status]");
+  const t = e.target.closest("[data-go],[data-del],[data-internal],[data-close],[data-reopen],[data-delcase],[data-copy],[data-status]");
   if (!t) return;
   try {
-    if (t.dataset.go) go(t.dataset.go);
+    if (t.dataset.go) {
+      go(t.dataset.go);
+      const f = t.dataset.focus && $(t.dataset.focus);
+      if (f) setTimeout(() => { f.scrollIntoView({behavior: "smooth", block: "center"}); (f.querySelector?.("input") || f).focus?.(); if (f.type === "file") f.click(); }, 250);
+    }
     else if (t.dataset.del) {
       if (!confirm(`Remove ${t.dataset.name}? The assistant will stop using it.`)) return;
       await api(`/api/documents/${t.dataset.del}`, {method: "DELETE"}); toast("Removed"); loaders.knowledge();
+    }
+    else if (t.dataset.internal) {
+      const on = t.dataset.on !== "1";
+      await api(`/api/documents/${t.dataset.internal}`, {method: "PATCH", json: {internal: on}});
+      toast(on ? "Team only: the assistant won't use it with customers" : "The assistant uses it again"); loaders.knowledge();
     }
     else if (t.dataset.close) await setTicket(t.dataset.close, "closed", "mail" in t.dataset);
     else if (t.dataset.reopen) await setTicket(t.dataset.reopen, "handoff");

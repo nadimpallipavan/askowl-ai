@@ -87,6 +87,11 @@
     'button.send{border:0;background:none;padding:0 14px;font-weight:600;cursor:pointer}' +
     '.foot{font-size:11px;color:#9a9aa5;text-align:center;padding:6px 10px 0;background:#fff}' +
     '.brand{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;color:#6b6b76;padding:3px 0 9px;background:#fff;text-decoration:none}.brand b{color:#1b1b1f;font-weight:650}.brand svg{flex:none}.brand:hover b{text-decoration:underline}.brand[hidden]{display:none}' +
+    // Phones: the chat fills the screen like an app (no page peeking out), big enough to type without zooming
+    '@media (max-width:480px){.panel{position:fixed;left:0;right:0;top:0;bottom:0;width:100%;max-width:none;height:100%;max-height:none;border-radius:0}' +
+    '.head{padding-top:max(14px,env(safe-area-inset-top))}.bookbtn,.langbtn{white-space:nowrap}.bookbtn{padding:6px 10px}' +
+    '.title{font-size:16px}input,textarea,select{font-size:16px!important}.brand{padding-bottom:max(9px,env(safe-area-inset-bottom))}' +
+    '.btn.away{display:none}}' +
     '.cform{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #e6e6ea}' +
     '.cform p{margin:0;font-size:13px;color:#1b1b1f}' +
     '.cform input,.cform textarea,.cform select{border:1px solid #d9d9e0;border-radius:8px;padding:8px 10px;font-size:14px;flex:none;font-family:inherit;background:#fff;color:#1b1b1f}' +
@@ -108,7 +113,7 @@
     '.unread{position:absolute;top:-2px;right:-2px;width:14px;height:14px;border-radius:50%;background:#e11d48;border:2px solid #fff;display:none}' +
     '.unread.on{display:block}' +
     '.status{font-size:12px;font-weight:400;opacity:.9;display:block}' +
-    '.bookbtn{background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto;margin-right:8px}' +
+    '.bookbtn{white-space:nowrap;flex:none;background:rgba(255,255,255,.18);border:0;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto;margin-right:8px}' +
     '.typing{font-size:12px;color:#6b6b76;align-self:flex-start;font-style:italic}' +
     '.rate{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:14px;color:#1b1b1f}' +
     '.rate p{margin:0}.rate .row{display:flex;gap:8px}' +
@@ -317,6 +322,7 @@
 
   $(".btn").onclick = function () {
     panel.classList.toggle("open");
+    $(".btn").classList.toggle("away", panel.classList.contains("open"));
     $(".unread").classList.remove("on");
     if (panel.classList.contains("open")) {
       if (!greeted) {
@@ -328,7 +334,7 @@
     }
   };
   if (chat) schedule();
-  $(".x").onclick = function () { panel.classList.remove("open"); };
+  $(".x").onclick = function () { panel.classList.remove("open"); $(".btn").classList.remove("away"); };
 
   // Lets the page open the chat from its own button: window.AskOwlChat.open()
   window.AskOwlChat = {

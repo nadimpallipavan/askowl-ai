@@ -53,14 +53,14 @@ def for_business(org, db=None):
         _METER.reset(token)
 
 
-def _record(input_tokens: int, output_tokens: int) -> None:
+def _record(input_tokens: int, output_tokens: int, factor: float = 1.0) -> None:
     meter = _METER.get()
     if meter is None:
         return
     try:
         from app.services import usage
 
-        usage.record(meter.org_id, input_tokens, output_tokens)
+        usage.record(meter.org_id, round(input_tokens * factor), round(output_tokens * factor))
     except Exception:  # noqa: BLE001
         log.exception("Could not record AI usage")
 
@@ -80,9 +80,15 @@ def is_enabled() -> bool:
     return configured() and (meter is None or meter.allowed)
 
 
-def generate(system: str, user: str, max_tokens: int = 400) -> str | None:
+def smart_available() -> bool:
+    return config.LLM_PROVIDER == "anthropic" and config.SMART_ROUTING and bool(config.ANTHROPIC_SMART_MODEL)
+
+
+def generate(system: str, user: str, max_tokens: int = 400, smart: bool = False) -> str | None:
+    """smart=True uses the stronger model for a hard question (when smart routing is on)."""
     if not is_enabled():
         return None
+    use_smart = smart and smart_available()
     try:
         if config.LLM_PROVIDER == "anthropic":
             r = httpx.post(
@@ -93,17 +99,17 @@ def generate(system: str, user: str, max_tokens: int = 400) -> str | None:
                     "content-type": "application/json",
                 },
                 json={
-                    "model": config.ANTHROPIC_MODEL,
+                    "model": config.ANTHROPIC_SMART_MODEL if use_smart else config.ANTHROPIC_MODEL,
                     "max_tokens": max_tokens,
                     "system": system,
                     "messages": [{"role": "user", "content": user}],
                 },
-                timeout=config.LLM_TIMEOUT,
+                timeout=config.LLM_TIMEOUT * (2 if use_smart else 1),
             )
             r.raise_for_status()
             data = r.json()
             u = data.get("usage") or {}
-            _record(u.get("input_tokens", 0), u.get("output_tokens", 0))
+            _record(u.get("input_tokens", 0), u.get("output_tokens", 0), config.SMART_COST_FACTOR if use_smart else 1.0)
             return "".join(b.get("text", "") for b in data["content"]).strip()
 
         r = httpx.post(
@@ -126,6 +132,33 @@ def generate(system: str, user: str, max_tokens: int = 400) -> str | None:
         return data["choices"][0]["message"]["content"].strip()
     except Exception as exc:  # never crash a live phone call because the LLM failed
         log.warning("AI answer failed, using the document text instead: %s", exc)
+        return None
+
+
+def tool_turn(system: str, messages: list, tools: list, max_tokens: int = 500) -> list | None:
+    """One turn of the AI with tools (Claude only): the reply's content blocks (text and tool_use), or None
+    if the AI is off or failed. Used by tools.py for connected tools."""
+    if not is_enabled() or config.LLM_PROVIDER != "anthropic":
+        return None
+    try:
+        r = httpx.post(
+            "https://api.anthropic.com/v1/messages",
+            headers={
+                "x-api-key": config.ANTHROPIC_API_KEY,
+                "anthropic-version": config.ANTHROPIC_VERSION,
+                "content-type": "application/json",
+            },
+            json={"model": config.ANTHROPIC_MODEL, "max_tokens": max_tokens, "system": system,
+                  "messages": messages, "tools": tools},  # fmt: skip
+            timeout=config.LLM_TIMEOUT * 2,
+        )
+        r.raise_for_status()
+        data = r.json()
+        u = data.get("usage") or {}
+        _record(u.get("input_tokens", 0), u.get("output_tokens", 0))
+        return data.get("content") or []
+    except Exception as exc:  # noqa: BLE001 - a tool turn failing just means the team answers
+        log.warning("AI tool turn failed: %s", exc)
         return None
 
 

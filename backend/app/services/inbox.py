@@ -404,7 +404,7 @@ def suggest(db: Session, org: Organization, ref: str) -> dict:
     if not question.strip():
         raise InboxError("There's no customer question to answer yet.")
     with llm.for_business(org, db):
-        a = rag.answer(db, org, question, lang, channel="chat", history=history)
+        a = rag.answer(db, org, question, lang, channel="chat", history=history, team=True)
     if a.handoff:
         return {"text": "", "note": "Your documents don't answer this one, so write your own reply.", "sources": []}
     return {

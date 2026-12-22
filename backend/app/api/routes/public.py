@@ -12,7 +12,20 @@ from app.core.ratelimit import Limiter, client_ip
 from app.db.models import Chat, Organization, Service
 from app.db.session import get_db
 from app.schemas import AskRequest, BookIn, ContactIn, RatingIn
-from app.services import booking, chats, conversation, files, i18n, install, intake, logo, office, plans, tickets
+from app.services import (
+    booking,
+    chats,
+    conversation,
+    files,
+    i18n,
+    install,
+    intake,
+    logo,
+    office,
+    plans,
+    privacy,
+    tickets,
+)
 
 router = APIRouter(prefix="/api/public", tags=["public widget"])
 
@@ -232,9 +245,16 @@ def public_ask(slug: str, body: AskRequest, request: Request, db: Session = Depe
     out["chat_id"] = chat.id
     out["lang"] = lang
     chats.note_visitor(db, chat, body.visitor_id, body.tz, request.headers.get("user-agent", ""), body.page)
+    question, removed = privacy.scrub_message(body.question)
     try:
-        chats.add(db, chat, "visitor", body.question)
-        return out | conversation.respond(db, org, chat, body.question, lang)
+        chats.add(db, chat, "visitor", question)
+        if removed:  # a card or social security number: never kept, and the customer is told why
+            note = i18n.say(lang, "private_removed")
+            chats.add(db, chat, "ai", note)
+            reply = conversation.respond(db, org, chat, question, lang)
+            reply["answer"] = note + ("\n\n" + reply["answer"] if reply.get("answer") else "")
+            return out | reply | {"private_removed": True}
+        return out | conversation.respond(db, org, chat, question, lang)
     except chats.ChatError as e:
         raise HTTPException(400, str(e)) from e
 

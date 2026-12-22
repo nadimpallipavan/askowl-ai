@@ -170,6 +170,8 @@ class Document(Base):
     chars: Mapped[int] = mapped_column(Integer, default=0)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     source_url: Mapped[str] = mapped_column(String(500), default="")  # set for pages imported from a website
+    removed: Mapped[str] = mapped_column(String(200), default="")  # private details taken out, e.g. "1 password"
+    internal: Mapped[bool] = mapped_column(Boolean, default=False)  # team only: never used in answers to customers
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     chunks: Mapped[list["Chunk"]] = relationship(back_populates="document", cascade="all, delete-orphan")
@@ -420,6 +422,25 @@ class CustomAction(Base):
     input_kind: Mapped[str] = mapped_column(String(12), default="code")  # code | number | email | phone
     url: Mapped[str] = mapped_column(String(500))  # https://… with {input}
     secret: Mapped[str] = mapped_column(String(80))  # signs each request
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    uses: Mapped[int] = mapped_column(Integer, default=0)
+    last_status: Mapped[str] = mapped_column(String(200), default="")
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class ToolServer(Base):
+    """A connected tool server (MCP): the business's own system, like stock, orders or bookings. The owner
+    picks which of its tools AskOwl may use; when the documents can't answer, the AI can call them."""
+
+    __tablename__ = "tool_servers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(60))
+    url: Mapped[str] = mapped_column(String(500))
+    auth_sealed: Mapped[str] = mapped_column(Text, default="")  # Authorization header, encrypted
+    tools_json: Mapped[str] = mapped_column(Text, default="[]")  # [{name, description, schema, enabled}]
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     uses: Mapped[int] = mapped_column(Integer, default=0)
     last_status: Mapped[str] = mapped_column(String(200), default="")

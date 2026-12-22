@@ -162,6 +162,8 @@ _ADDED_COLUMNS = [
     ("organizations", "email_verified", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.62 (older: verified)
     ("organizations", "verify_token_hash", "VARCHAR(64) NOT NULL DEFAULT ''"),
     ("organizations", "verify_sent_at", "TIMESTAMP WITH TIME ZONE"),
+    ("documents", "removed", "VARCHAR(200) NOT NULL DEFAULT ''"),  # v0.65 private details taken out
+    ("documents", "internal", "BOOLEAN NOT NULL DEFAULT FALSE"),  # v0.66 team-only documents
 ]
 
 

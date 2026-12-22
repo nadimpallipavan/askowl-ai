@@ -43,6 +43,11 @@ SIGNUP_VERIFY_EMAIL = os.getenv("SIGNUP_VERIFY_EMAIL", "true").lower() == "true"
 SIGNUP_ONE_PER_DOMAIN = os.getenv("SIGNUP_ONE_PER_DOMAIN", "true").lower() == "true"  # one business per company domain
 AI_COST_ALERT = float(os.getenv("AI_COST_ALERT", "5"))  # HQ flags a business whose AI costs more this month
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")  # fast and low-cost; answers come from documents
+# Harder questions (several parts, comparisons, "what if") go to a stronger model; set SMART_ROUTING=false to
+# use ANTHROPIC_MODEL for everything. SMART_COST_FACTOR counts its tokens at that many times the normal price.
+ANTHROPIC_SMART_MODEL = os.getenv("ANTHROPIC_SMART_MODEL", "claude-sonnet-5-5")
+SMART_ROUTING = os.getenv("SMART_ROUTING", "true").lower() == "true"
+SMART_COST_FACTOR = float(os.getenv("SMART_COST_FACTOR", "3"))
 ANTHROPIC_VERSION = os.getenv("ANTHROPIC_VERSION", "2026-10-21")
 LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "12"))  # seconds; a caller is waiting, so fall back quickly
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
@@ -53,6 +58,12 @@ CONFIDENCE_THRESHOLD = float(os.getenv("CONFIDENCE_THRESHOLD", "0.08"))
 # Share of the question's key words that must appear in the matched section.
 MIN_COVERAGE = float(os.getenv("MIN_COVERAGE", "0.6"))
 TOP_K = int(os.getenv("TOP_K", "3"))
+# Repeated questions reuse their answer for this long (0 turns the answer cache off). See answer_cache.py.
+# Connected tools (MCP): local addresses only for testing on your own computer, never in production.
+MCP_ALLOW_PRIVATE = os.getenv("MCP_ALLOW_PRIVATE", "false").lower() == "true"
+MCP_TIMEOUT = float(os.getenv("MCP_TIMEOUT", "10"))
+MCP_MAX_CALLS = int(os.getenv("MCP_MAX_CALLS", "3"))  # tool calls per answer
+ANSWER_CACHE_SECONDS = int(os.getenv("ANSWER_CACHE_SECONDS", "86400"))
 
 # Voice: number a human agent answers on when the AI hands off (E.164, e.g. +15615550123).
 HUMAN_HANDOFF_NUMBER = os.getenv("HUMAN_HANDOFF_NUMBER", "")

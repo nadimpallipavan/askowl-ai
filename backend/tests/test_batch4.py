@@ -26,7 +26,7 @@ class FakeClaude:
     def __init__(self):
         self.calls = []
 
-    def __call__(self, system, user, max_tokens=400):
+    def __call__(self, system, user, max_tokens=400, **_kw):
         self.calls.append((system, user))
         if system.startswith("Rewrite"):
             return user.rsplit("LAST MESSAGE: ", 1)[-1]

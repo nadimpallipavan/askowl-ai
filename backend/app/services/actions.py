@@ -112,9 +112,25 @@ def get(db: Session, org: Organization, action_id: int) -> CustomAction:
 
 
 # ---------------- In a conversation ----------------
+_NOT_A_LOOKUP = re.compile(
+    r"\b(can|could|may|would) (i|we) (place an? |make an? )?order\b"
+    r"|\b(want|like|wanna|need|going) to (place an? )?order\b"
+    r"|\border (a|an|some|one|two|three|\d+)\b|\bhow much\b|\bcost\b|\bprice\b|\bhow do (i|you)\b",
+    re.I,
+)
+
+
 def matches(a: CustomAction, text: str) -> bool:
+    """The message is about looking something up ("where's my order?"), not placing an order, asking a price
+    or complaining (those get the normal answer or a person)."""
     low = f" {text.lower()} "
-    return any(re.search(rf"(?<!\w){re.escape(k)}", low) for k in a.keywords.split(",") if k)
+    if not any(re.search(rf"(?<!\w){re.escape(k)}", low) for k in a.keywords.split(",") if k):
+        return False
+    if extract(a, text):  # a number is in the message: it's a lookup
+        return True
+    from app.services import rag
+
+    return not _NOT_A_LOOKUP.search(text) and not rag.complaint(text)
 
 
 def extract(a: CustomAction, text: str) -> str | None:

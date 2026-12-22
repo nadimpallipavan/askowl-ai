@@ -31,6 +31,7 @@ from app.api.routes import (
     spam,
     team,
     tickets,
+    tools,
     voice,
     webhooks,
 )
@@ -67,6 +68,7 @@ modules = (
     files,
     channels,
     actions,
+    tools,
 )
 for module in modules:
     api_router.include_router(module.router)

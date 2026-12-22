@@ -276,7 +276,7 @@ def _download(link: ChannelLink, media: dict) -> bytes | None:
 
 def handle(item: dict) -> None:
     """Answer one customer message (runs in the background)."""
-    from app.services import chats, conversation, i18n, plans
+    from app.services import chats, conversation, i18n, plans, privacy
 
     with SessionLocal() as db:
         try:
@@ -316,6 +316,7 @@ def handle(item: dict) -> None:
                         return
                 if not text:
                     return
+            text, _removed = privacy.scrub_message(text)
             chats.add(db, chat, "visitor", text)
             conversation.respond(db, org, chat, text, lang, booking_form=False)
         except Exception:  # noqa: BLE001 - one bad message must never stop the others

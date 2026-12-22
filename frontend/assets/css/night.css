@@ -608,3 +608,63 @@ p.m.them { align-self: flex-end; max-width: 78%; padding: 10px 14px; border-radi
   .toggle { align-self: stretch; display: grid; grid-template-columns: 1fr 1fr; }
   .toggle button { padding: 10px 6px; }
 }
+
+/* v0.63: phones — shorter examples, even rhythm, nothing crowded */
+@media (max-width: 760px) {
+  .block, .lux, .closing { padding: 56px 0; }
+  .block.has-film { padding-bottom: 56px; }
+  .section-title, .lux .copy h2, .scene-copy h2 { font-size: 36px; line-height: 1.04; }
+  .lux .copy p:not(.kind), .scene-copy p:not(.kind) { font-size: 15.5px; line-height: 1.55; }
+  .lux-grid, .lux-grid.flip { gap: 26px; }
+  /* the call: first question and answer, then the booked card */
+  .call .lines > .ln:nth-child(3), .call .lines > .ln:nth-child(4) { display: none; }
+  .call .wave { height: 32px; margin: 10px 0 2px; }
+  .call .done { margin-top: 2px; }
+  /* the chat: one question and its answer, then the quick buttons */
+  .cw-body > :nth-child(3), .cw-body > :nth-child(4), .cw-body > :nth-child(5) { display: none; }
+  .cw-head { padding: 13px 14px; }
+  /* booking film: a band, not a screen */
+  .scene { height: 46vh; min-height: 340px; }
+  .scene-copy { padding-bottom: 84px; }
+  /* details cards fit their text */
+  .details .spec { align-items: flex-start; }
+  .details .spec div { padding: 20px 18px 22px; }
+  .steps { gap: 22px 16px; }
+  .facts p { font-size: 12px; }
+  .faq summary { font-size: 16px; padding: 16px 0; }
+}
+
+/* v0.64 Proof strip: each fact is shown, not just stated. 87 dots for 87 test questions, a 24-hour bar
+   lit at the visitor's own hour, and the actual line of code. Amber still means "answered". */
+.proof .facts-row > div { display: flex; flex-direction: column; gap: 16px; }
+.proof .pf-big { margin: 0; font: 600 34px/1 var(--head); letter-spacing: -.035em; color: var(--ink); }
+.proof .pf-cap { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); max-width: 30ch; }
+.dots { display: grid; grid-template-columns: repeat(18, 9px); gap: 6px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); }
+.dots i.o { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ink-3); }
+.key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 6px 1px 0; vertical-align: middle; }
+.key.a { background: var(--amber); }
+.key.o { box-shadow: inset 0 0 0 1.5px var(--ink-3); margin-left: 12px; }
+.day { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; height: 34px; align-items: end; max-width: 300px; }
+.day i { display: block; height: 100%; border-radius: 2px; background: rgba(240, 185, 107, .28); }
+.day i.now { background: var(--amber); box-shadow: 0 0 14px rgba(240, 185, 107, .65); }
+.day-scale { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; white-space: nowrap; max-width: 300px; font-size: 11px; color: var(--ink-3); margin-top: -8px; }
+.snip { display: block; font: 13px/1.6 var(--mono); padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--raised); color: var(--ink-2); white-space: normal; word-break: normal; overflow-wrap: break-word; max-width: 320px; }
+.day-scale span:nth-child(1) { grid-column: 1 / span 6; } .day-scale span:nth-child(2) { grid-column: 7 / span 6; }
+.day-scale span:nth-child(3) { grid-column: 13 / span 6; } .day-scale span:nth-child(4) { grid-column: 19 / span 6; }
+.snip .nw { white-space: nowrap; }
+.snip .t { color: var(--ink-3); } .snip .k { color: var(--ink-2); } .snip .v { color: var(--amber); }
+@media (prefers-reduced-motion: no-preference) {
+  .day i.now { animation: pf-pulse 2.4s ease-in-out infinite; }
+  @keyframes pf-pulse { 50% { box-shadow: 0 0 4px rgba(240, 185, 107, .3); } }
+}
+@media (max-width: 900px) {
+  .proof .facts-row { grid-template-columns: 1fr; }
+  .proof .facts-row > div, .proof .facts-row > div + div { padding: 26px 0; border-left: 0; }
+  .proof .facts-row > div + div { border-top: 1px solid var(--line); }
+  .proof .pf-big { font-size: 28px; }
+  .dots { grid-template-columns: repeat(22, minmax(0, 9px)); gap: 5px; }
+  .day, .day-scale, .snip { max-width: none; }
+}
+@media (max-width: 380px) { .dots { grid-template-columns: repeat(18, 8px); } .dots i { width: 8px; height: 8px; } }

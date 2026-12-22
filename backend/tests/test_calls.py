@@ -96,7 +96,7 @@ def test_ai_written_summary_when_a_key_is_set(client, monkeypatch):
     h, slug = _biz(client, "Call Spa", "boss@callspa.com")
     seen = {}
 
-    def fake_generate(system, user, max_tokens=400):
+    def fake_generate(system, user, max_tokens=400, **_kw):
         seen["transcript"] = user
         return "Caller asked about Saturday hours and was told 9am to 5pm. No follow-up needed."
 

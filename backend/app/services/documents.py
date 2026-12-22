@@ -5,7 +5,7 @@ import json
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document, Organization
-from app.services import embeddings, ingest, semantic
+from app.services import embeddings, ingest, privacy, semantic
 
 
 class EmptyDocumentError(ValueError):
@@ -19,7 +19,9 @@ def add_document(db: Session, org: Organization, filename: str, data: bytes, con
 def add_text(
     db: Session, org: Organization, filename: str, text: str, content_type: str = "", source_url: str = ""
 ) -> Document:
-    """Store already-extracted text (Markdown-style headings split it into sections)."""
+    """Store already-extracted text (Markdown-style headings split it into sections). Private details
+    (card numbers, passwords, secret keys…) are removed first: see privacy.py."""
+    text, found = privacy.scrub(text)
     pieces = ingest.chunk(filename, text)
     if not pieces:
         raise EmptyDocumentError("No readable text found. Scanned PDFs need OCR first.")
@@ -33,6 +35,7 @@ def add_text(
         chars=len(text),
         chunk_count=len(pieces),
         source_url=source_url,
+        removed=privacy.summary(found),
     )
     db.add(doc)
     db.flush()
@@ -48,6 +51,15 @@ def add_text(
                 semantic_vec=semantic.pack(meaning[i]) if meaning is not None else "",
             )
         )
+    org.kb_version += 1
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+def set_internal(db: Session, org: Organization, doc: Document, internal: bool) -> Document:
+    """Team only (internal=True): kept for the team, never used in answers to customers."""
+    doc.internal = bool(internal)
     org.kb_version += 1
     db.commit()
     db.refresh(doc)

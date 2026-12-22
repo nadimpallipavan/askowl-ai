@@ -904,3 +904,52 @@ select { max-width:100% } .card { min-width:0 }
 .ok-note { background:var(--okbg); color:var(--ok); border-radius:10px; padding:10px 12px; font-size:14px; margin:0 0 10px }
 .verify-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--warnbg); color:var(--ink); border:1px solid rgba(245,176,74,.35); border-radius:12px; padding:10px 16px; margin-bottom:14px; font-size:14px }
 .verify-bar b { color:var(--warn) }
+
+/* v0.64 Teach AskOwl from a team reply */
+.ib-compose { flex-wrap: wrap }
+.teach { flex-basis: 100%; display: flex; flex-direction: row; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.4; color: var(--muted, #8a93a3); margin: 10px 0 4px; cursor: pointer }
+.teach input { width: auto; flex: none; min-height: 0; padding: 0; margin: 2px 0 0;  accent-color: var(--accent, #2bb39b) }
+.teach span { flex: 1 }
+.teach:has(input:checked) { color: inherit }
+
+/* v0.65 Start here guide + safety */
+.how .flow { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; counter-reset: f }
+.how .flow li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2) }
+.how .flow li + li::before { content: ""; position: absolute; left: -15px; top: 50%; width: 15px; height: 1px; background: var(--line-2) }
+.how .flow b { font-size: 15px } .how .flow span:not(.flow-ico) { color: var(--muted); font-size: 13.5px; line-height: 1.5 }
+.flow-ico { font-size: 22px; line-height: 1 }
+.gsteps { list-style: none; margin: 0; padding: 0; counter-reset: g }
+.gsteps > li { counter-increment: g; position: relative; padding: 18px 0 18px 46px; border-top: 1px solid var(--line) }
+.gsteps > li:first-child { border-top: 0; padding-top: 6px }
+.gsteps > li::before { content: counter(g); position: absolute; left: 0; top: 18px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 650; font-size: 14px; border: 1px solid var(--line-2); color: var(--ink) }
+.gsteps > li:first-child::before { top: 6px }
+.gsteps > li.done::before { content: "✓"; background: #1f9d74; border-color: #1f9d74; color: #fff }
+.gsteps p { margin: 6px 0 12px; color: var(--muted); max-width: 70ch; line-height: 1.55 }
+.gs-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap }
+.gs-head b { font-size: 15.5px }
+.gs-state { font-size: 12px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--muted) }
+.gsteps > li.done .gs-state { color: #3ccf9c; border-color: rgba(60, 207, 156, .4) }
+.g-snippet { white-space: pre-wrap; word-break: normal; overflow-wrap: anywhere; margin: 0 0 12px; max-width: 760px }
+.guide-progress { font-size: 13px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line-2); color: var(--muted) }
+.guide-progress.ok { color: #3ccf9c; border-color: rgba(60, 207, 156, .4) }
+.guide-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+.plain { margin: 4px 0 10px; padding-left: 20px; line-height: 1.6 } .plain li { margin: 6px 0; color: var(--muted) }
+.ticks { list-style: none; margin: 4px 0 10px; padding: 0 }
+.ticks li { position: relative; padding-left: 26px; margin: 10px 0; color: var(--muted); line-height: 1.5 }
+.ticks li::before { content: "✓"; position: absolute; left: 0; top: 0; color: #3ccf9c; font-weight: 700 }
+.ticks b { color: var(--ink); font-weight: 600 }
+.safe-line { margin: 10px 2px 14px; color: var(--muted) }
+.removed { font-size: 12.5px; color: #3ccf9c; margin-top: 4px }
+@media (max-width: 900px) {
+  .how .flow, .guide-two { grid-template-columns: 1fr }
+  .how .flow li + li::before { left: 50%; top: -15px; width: 1px; height: 15px }
+  .gsteps > li { padding-left: 42px }
+  .gsteps .row { flex-wrap: wrap } .gsteps .row > * { flex: 1 1 auto; justify-content: center; text-align: center }
+}
+:root[data-theme="light"] .ticks li::before, :root[data-theme="light"] .removed, :root[data-theme="light"] .gsteps > li.done .gs-state, :root[data-theme="light"] .guide-progress.ok { color: #0d7a57 }
+
+/* v0.66 Team-only documents, AI tools */
+.doc-acts { white-space: nowrap; display: flex; gap: 6px; justify-content: flex-end }
+.tool-srv { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 12px }
+.tool-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; margin-bottom: 8px }
+.tool-list { display: grid; gap: 4px; margin: 6px 0 10px }

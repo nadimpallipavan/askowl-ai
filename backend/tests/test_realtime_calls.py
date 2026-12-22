@@ -27,7 +27,7 @@ class FakeStream:
         self.pieces: list[str] = []
         self.calls = 0
 
-    def __call__(self, system, user, max_tokens=400):
+    def __call__(self, system, user, max_tokens=400, **_kw):
         self.calls += 1
         yield from self.pieces
 

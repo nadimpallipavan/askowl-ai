@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,8 @@ def _doc(d: Document) -> dict:
         "chars": d.chars,
         "chunk_count": d.chunk_count,
         "source_url": d.source_url,
+        "removed": d.removed or "",
+        "internal": bool(d.internal),
         "created_at": d.created_at.isoformat(),
     }
 
@@ -66,6 +69,19 @@ def chunks(doc_id: int, cur: Current = Depends(current), db: Session = Depends(g
         raise HTTPException(404, "Document not found.")
     rows = db.scalars(select(Chunk).where(Chunk.document_id == doc.id).order_by(Chunk.position))
     return [{"heading": c.heading, "text": c.text} for c in rows]
+
+
+class DocumentUpdate(BaseModel):
+    internal: bool
+
+
+@router.patch("/{doc_id}")
+def update(doc_id: int, body: DocumentUpdate, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    """Make a document team only (the assistant never uses it with customers), or available again."""
+    doc = db.get(Document, doc_id)
+    if not doc or doc.org_id != cur.org.id:
+        raise HTTPException(404, "Document not found.")
+    return _doc(documents.set_internal(db, cur.org, doc, body.internal))
 
 
 @router.delete("/{doc_id}", status_code=204)

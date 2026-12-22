@@ -22,6 +22,10 @@ def client(tmp_path_factory):
     config.SIGNUPS_PER_IP_DAY = 0
     config.SIGNUP_ONE_PER_DOMAIN = False  # tests reuse company domains
     config.SIGNUP_VERIFY_EMAIL = False  # test_signup_rules turns these on
+    config.ANSWER_CACHE_SECONDS = 0  # test_layers turns the answer cache on
+    from app.services import answer_cache
+
+    answer_cache.clear()
     session.reset_engine()
     from app.main import app
 

@@ -11,7 +11,15 @@ from app.services import translate
 
 TEXT = {
     "en": {
-        "handoff": "I'm not completely sure about that one, so I'll pass it to our team so the right person can help.",
+        "handoff": "That's a good one for our team. I've passed it on so the right person can help you.",
+        "handoff_partial": "I've passed your message to our team so they can confirm the rest.",
+        "handoff_more": "Got it, I've added that for the team. They'll see the whole conversation.",
+        "complaint": "I'm really sorry about that. I've passed this to our team right away so a person can look "
+        "into it and make it right.",
+        "guardrail": "I'm here to help with questions about our business, so I can't do that. What would you like "
+        "to know?",
+        "private_removed": "For your safety I removed the card or ID number from your message, so it isn't stored. "
+        "Please don't share it in chat; our team will never ask for it here.",
         "human": "Of course. I'll let our team know you'd like to talk to a person.",
         "routed": "{name} from our team will be with you in a moment.",
         "file_received": "Thanks, I've got your file. I can't open files myself, so I've passed it to our team.",
@@ -93,8 +101,15 @@ TEXT = {
         "Need to change or cancel? {link}\n",
     },
     "es": {
-        "handoff": "No estoy completamente seguro de eso, así que se lo paso a nuestro equipo para que la persona "
-        "indicada le ayude.",
+        "handoff": "Esa es una buena pregunta para nuestro equipo. Ya se la pasé para que la persona indicada "
+        "le ayude.",
+        "handoff_partial": "Le pasé su mensaje a nuestro equipo para que confirme lo demás.",
+        "handoff_more": "Entendido, lo agregué para el equipo. Verán toda la conversación.",
+        "complaint": "Lo siento mucho. Ya se lo pasé a nuestro equipo para que una persona lo revise y lo resuelva.",
+        "guardrail": "Estoy aquí para ayudar con preguntas sobre nuestro negocio, así que no puedo hacer eso. "
+        "¿Qué le gustaría saber?",
+        "private_removed": "Por su seguridad quité el número de tarjeta o identificación de su mensaje, así que no se "
+        "guarda. Por favor no lo comparta en el chat; nuestro equipo nunca se lo pedirá aquí.",
         "human": "Claro. Le aviso a nuestro equipo que desea hablar con una persona.",
         "routed": "{name}, de nuestro equipo, le atenderá en un momento.",
         "file_received": "Gracias, recibí su archivo. No puedo abrir archivos, así que se lo pasé a nuestro equipo.",

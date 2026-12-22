@@ -18,7 +18,8 @@ import json
 import logging
 import re
 import time
-from dataclasses import dataclass, field
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
@@ -56,11 +57,44 @@ _HUMAN_PATTERNS = re.compile(
     re.I,
 )
 
+_COMPLAINT = re.compile(
+    r"\b(disappoint\w*|damaged|broken|wrong (order|item|cake|size|food)|never (arrived|came|showed)|late (again)?"
+    r"|refund|complain\w*|complaint|terrible|awful|horrible|worst|rude|useless|ridiculous|unacceptable"
+    r"|not happy|unhappy|poor service|bad service|angry|furious|upset|scam|rip[- ]?off"
+    r"|nobody (answered|called|replied|got back)|no one (answered|called|replied|got back)"
+    r"|decepcionad[oa]|da[ñn]ad[oa]|reembolso|queja|terrible|p[ée]simo|enojad[oa]|molest[oa])\b",
+    re.I,
+)
+
+
+def complaint(text: str) -> bool:
+    """An unhappy customer: they get an apology and a person, never a lookup or a document answer."""
+    return bool(_COMPLAINT.search(text or ""))
+
+
+_HANDOFF_MARK = re.compile(r"\s*\bHANDOFF\b[.!]?\s*$")
+_UNKNOWN_ANYWHERE = re.compile(r"\bUNKNOWN\b")
+
+
+def _clean(text: str) -> tuple[str, str]:
+    """("unknown" | "partial" | "answer", text without the markers). UNKNOWN anywhere means unknown:
+    the code word must never reach a customer."""
+    if _UNKNOWN_ANYWHERE.search(text):
+        return "unknown", ""
+    if _HANDOFF_MARK.search(text) or re.search(r"\bHANDOFF\b", text):
+        return "partial", re.sub(r"\s*\bHANDOFF\b[.!]?", "", text).strip()
+    return "answer", text
+
+
 SYSTEM_PROMPT = """You are the receptionist for {org_name}, answering a customer.
 Use ONLY facts from the CONTEXT (the business's own documents). Never guess or add prices, times, policies,
 phone numbers or promises that are not written there. If the CONTEXT does not answer the question, reply with
 exactly: UNKNOWN
 If they ask to talk to a person or the team, reply with exactly: UNKNOWN (never say you can't connect them).
+If the CONTEXT only partly answers (for example they want something specific that the documents don't confirm,
+like an order for a date, a flavour or a number of people), share the facts that help in one or two sentences,
+then write HANDOFF on its own last line (the team is told and confirms the rest). Use UNKNOWN only when nothing
+in the CONTEXT helps.
 Sound like a friendly, capable person at the front desk: answer the question first, in plain words, then add
 only what helps. Don't mention "the context", documents or that you are an AI unless asked."""
 
@@ -161,21 +195,43 @@ def _spoken(text: str) -> str:
     return re.sub(r"[*#_`>|]+", "", " ".join(ln.strip() for ln in lines if ln.strip())).strip()
 
 
+_HARD = re.compile(
+    r"\b(compare|comparison|difference|differ|versus|vs\.?|which (?:one|is|would|should)|better|cheaper|"
+    r"what if|in case|depends|either|both|as well as|and also|instead of|rather than|combine|together with|"
+    r"how many .* (?:if|for)|total|altogether|recommend|suit|best for|explain why|why (?:is|do|does|can't))\b",
+    re.I,
+)
+
+
+def hard(question: str) -> bool:
+    """A question that needs more thinking than a lookup: several parts, a comparison, a 'what if', a
+    recommendation, or a long message. These go to the stronger model when smart routing is on."""
+    q = question.strip()
+    return len(q.split()) >= 22 or q.count("?") >= 2 or bool(_HARD.search(q))
+
+
 def _write(org: Organization, context: str, question: str, channel: str, history, lang_name: str = "") -> str | None:
-    """A natural answer written from the documents, or None (no AI configured, failed, or a made-up number)."""
+    """A natural answer written from the documents, or None (no AI configured, failed, or a made-up number).
+    Hard questions use the stronger model; if the fast model can't answer from relevant documents, the
+    stronger model gets one more try before the question goes to the team (not on calls: too slow)."""
     system, user, max_tokens = _prompt(org, context, question, channel, history, lang_name)
-    text = llm.generate(system, user, max_tokens=max_tokens)
+    smart = channel != "voice" and hard(question)
+    text = llm.generate(system, user, max_tokens=max_tokens + (120 if smart else 0), smart=smart)
     if text is None:
         return None
-    text = text.strip()
-    if text.upper().startswith("UNKNOWN"):
+    kind, text = _clean(text.strip())
+    if kind == "unknown" and not smart and channel != "voice" and llm.smart_available() and context.strip():
+        again = llm.generate(system, user, max_tokens=max_tokens, smart=True)
+        if again:
+            kind, text = _clean(again.strip())
+    if kind == "unknown" or not text:
         return "UNKNOWN"
     if channel == "voice":
         text = _spoken(text)
     if not grounded(text, context, question):
         log.warning("AI answer had a number not in the documents; using the document text instead")
         return None
-    return text
+    return ("PARTIAL:" + text) if kind == "partial" else text
 
 
 CONVERSE_PROMPT = """You are {org_name}'s virtual assistant (an AI), talking with a customer like a friendly,
@@ -186,11 +242,13 @@ think about what they actually want.
 - If they ask about you ("tell me about yourself", "what do you do"), say you're {org_name}'s virtual
   assistant: you answer questions about {org_name} and can pass them to the team whenever they want a person.
   If the CONTEXT says what {org_name} does, you may give a one-sentence summary of it.
-- If it's small talk or a general everyday question that needs nothing specific about {org_name}, reply
-  naturally and briefly, the way a helpful person would, then offer to help with anything about {org_name}.
+- If it's small talk or a general everyday question that needs nothing specific about {org_name} (a quick
+  sum, a word's meaning, a friendly remark), reply naturally and briefly, the way a helpful person would,
+  then offer to help with anything about {org_name}.
 - If they ask about {org_name} itself (prices, services, products, hours, policies, availability, staff,
-  locations, bookings, their account, or anything only the business would know) and the CONTEXT doesn't
-  answer it, reply with exactly: UNKNOWN
+  locations, bookings, their account, or anything only the business would know) and the CONTEXT has facts
+  that help, share those facts in one or two sentences and write HANDOFF on its own last line (the team
+  confirms the rest). If nothing in the CONTEXT helps, reply with exactly: UNKNOWN
 - If they ask to talk to a person, the team or the owner, or to be connected, transferred or called back,
   reply with exactly: UNKNOWN (the team is told straight away). Never say you can't connect or transfer them.
 - Never guess or make up facts about {org_name}. Never give medical, legal or financial advice.
@@ -204,14 +262,16 @@ def _converse(org: Organization, context: str, question: str, channel: str, hist
     system = CONVERSE_PROMPT.format(org_name=org.name) + "\n" + STYLE.get(channel, STYLE["chat"]) + _tone(org)
     convo = _history_text(history)
     user = (f"CONVERSATION SO FAR:\n{convo}\n\n" if convo else "") + f"CONTEXT:\n{context}\n\nCUSTOMER: {question}"
-    text = (llm.generate(system, user, max_tokens=160 if channel == "voice" else 260) or "").strip()
-    if not text or text.upper().startswith("UNKNOWN"):
+    smart = channel != "voice" and hard(question)
+    reply = llm.generate(system, user, max_tokens=160 if channel == "voice" else 260, smart=smart)
+    kind, text = _clean((reply or "").strip())
+    if kind == "unknown" or not text:
         return None
     if channel == "voice":
         text = _spoken(text)
     if not grounded(text, context, question):  # a number we can't check: don't risk it
         return None
-    return text
+    return ("PARTIAL:" + text) if kind == "partial" else text
 
 
 _BUSINESS_WORDS = frozenset(  # stemmed when used (the stemmer is defined further down)
@@ -557,7 +617,10 @@ class OrgIndex:
         return hits, mode
 
 
-_cache: dict[int, tuple[tuple, OrgIndex]] = {}
+_cache: dict[tuple[int, bool], tuple[tuple, OrgIndex]] = {}
+# Team-only documents are searched only for the team (Suggest a reply), never for customers. Set by
+# answer(..., team=True) for the length of one answer.
+_TEAM: ContextVar[bool] = ContextVar("rag_team", default=False)
 
 
 def _meaning_vectors(db: Session, chunks: list[Chunk]) -> np.ndarray | None:
@@ -579,21 +642,20 @@ def _meaning_vectors(db: Session, chunks: list[Chunk]) -> np.ndarray | None:
 
 
 def get_index(db: Session, org: Organization) -> OrgIndex:
+    team = _TEAM.get()
     key = (org.kb_version, embeddings.is_enabled(), semantic.available())
-    cached = _cache.get(org.id)
+    cached = _cache.get((org.id, team))
     if cached and cached[0] == key:
         return cached[1]
     from app.db.models import Document
 
-    rows = db.execute(
-        select(Chunk, Document.filename)
-        .join(Document, Chunk.document_id == Document.id)
-        .where(Chunk.org_id == org.id)
-        .order_by(Chunk.document_id, Chunk.position)
-    ).all()
+    q = select(Chunk, Document.filename).join(Document, Chunk.document_id == Document.id).where(Chunk.org_id == org.id)
+    if not team:  # customers never get answers from team-only documents
+        q = q.where(Document.internal.is_(False))
+    rows = db.execute(q.order_by(Chunk.document_id, Chunk.position)).all()
     chunks = [c for c, _ in rows]
     index = OrgIndex([(c, f) for c, f in rows], _meaning_vectors(db, chunks))
-    _cache[org.id] = (key, index)
+    _cache[(org.id, team)] = (key, index)
     return index
 
 
@@ -688,6 +750,8 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
     said, question = question, smalltalk.strip_greeting(question) or question  # "Hi, how much is HBO?"
     if org.office_hours_enabled and office.asks_if_open(question):  # live answer from the office hours
         return Answer(question, office.open_answer(org, "en"), 1.0, False, mode="hours")
+    if complaint(question):
+        return Answer(question, i18n.t("en", "complaint"), 1.0, True, mode="complaint")
     if wants_human(question):
         return Answer(question, i18n.t("en", "human"), 1.0, True)
     index = get_index(db, org)
@@ -711,8 +775,15 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
     sources = _sources(hits)
     context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
     if not confident:
-        if llm.is_enabled() and not _about_the_business(index, search):
+        if llm.is_enabled():
             chat = _converse(org, context, search, channel, history)
+            if chat and not chat.startswith("PARTIAL:") and _about_the_business(index, search):
+                chat = None  # a business question answered without saying what's confirmed: never risk a guess
+            if chat and chat.startswith("PARTIAL:"):
+                # A business question the documents only partly answer: the facts that help, then the team
+                text = chat.removeprefix("PARTIAL:")
+                return Answer(said, f"{text} {i18n.t('en', 'handoff_partial')}", hits[0].score, True, sources,
+                              context, mode + "+partial")
             if chat:  # an everyday question: answered like a person would (no business facts)
                 return Answer(said, chat, hits[0].score, False, mode="smalltalk+ai")
         return Answer(said, i18n.t("en", "handoff"), hits[0].score, True, sources, context, mode)
@@ -726,10 +797,44 @@ def answer(
     lang: str = "en",
     channel: str = "chat",
     history: list[tuple[str, str]] | None = None,
+    team: bool = False,
 ) -> Answer:
-    """Answer a customer from the business's documents (AI use counted against the business)."""
+    """Answer a customer from the business's documents (AI use counted against the business).
+
+    Around the answer: the guardrails (guard.py) screen the message first and check the reply last, and a
+    repeated standalone question reuses its earlier answer (answer_cache.py). team=True is for drafts the
+    team sees (Suggest a reply): team-only documents are searched too, and nothing is cached."""
+    from app.services import answer_cache, guard
+
     with llm.for_business(org, db):
-        return _answer(db, org, question, lang, channel, history)
+        if guard.takeover(question):
+            log.info("Guardrail: refused a message that tried to change the assistant's instructions")
+            return Answer(question, i18n.say(lang, "guardrail"), 1.0, False, mode="guardrail", lang=lang)
+        use_cache = not team and (not history or not needs_rewrite(question))
+        if use_cache:
+            hit = answer_cache.get(org, question, lang, channel)
+            if hit is not None:
+                return replace(hit, question=question, mode=hit.mode + "+cached", ms=0)
+        token = _TEAM.set(team)
+        try:
+            a = _answer(db, org, question, lang, channel, history)
+        finally:
+            _TEAM.reset(token)
+        if a.handoff and channel == "chat" and not wants_human(question) and not complaint(question):
+            from app.services import tools  # the documents can't answer: the business's own tools might
+
+            got = tools.answer_with_tools(db, org, question, history)
+            if got:
+                a = replace(a, answer=got[0], handoff=False, confidence=1.0, sources=[], context="",
+                            mode="tool:" + (",".join(dict.fromkeys(got[1])) or "ask"))
+        text, changed = guard.check_reply(a.answer)
+        if "prompt" in changed:
+            a = replace(a, answer=i18n.say(lang, "guardrail"), handoff=False, mode="guardrail", sources=[])
+        elif changed:
+            a = replace(a, answer=text, mode=a.mode + "+redacted")
+        if use_cache:
+            answer_cache.put(org, question, lang, channel, a)
+        return a
 
 
 def _answer(
@@ -761,7 +866,18 @@ def _answer(
     score = d.hits[0].score
     written = _write(org, d.context, d.search, channel, history)
     if written == "UNKNOWN":
+        chat = _converse(org, d.context, d.search, channel, history)  # an everyday question, or partial facts
+        if chat and chat.startswith("PARTIAL:"):
+            text = chat.removeprefix("PARTIAL:")
+            return Answer(question, f"{text} {i18n.t('en', 'handoff_partial')}", score, True, d.sources, d.context,
+                          d.mode + "+partial")
+        if chat and not _about_the_business(get_index(db, org), d.search):
+            return Answer(question, chat, score, False, mode="smalltalk+ai")
         return Answer(question, i18n.t("en", "handoff"), score, True, d.sources, d.context, d.mode)
+    if written and written.startswith("PARTIAL:"):
+        text = written.removeprefix("PARTIAL:")
+        return Answer(question, f"{text} {i18n.t('en', 'handoff_partial')}", score, True, d.sources, d.context,
+                      d.mode + "+partial")
     if written:
         return Answer(question, written, score, False, d.sources, d.context, d.mode + "+ai")
     return Answer(question, _offline(d.hits, d.search, d.mode), score, False, d.sources, d.context, d.mode)
@@ -780,9 +896,22 @@ def answer_stream(
     history: list[tuple[str, str]] | None = None,
     speak_handoff: bool = True,
 ) -> Answer:
-    """answer(), spoken sentence by sentence (see _answer_stream). AI use counted against the business."""
+    """answer(), spoken sentence by sentence (see _answer_stream). AI use counted against the business.
+    The same guardrails apply: a takeover attempt is refused, and every sentence is checked before it's said."""
+    from app.services import guard
+
+    if guard.takeover(question):
+        text = i18n.say(lang, "guardrail")
+        emit(text)
+        return Answer(question, text, 1.0, False, mode="guardrail", lang=lang)
+
+    def safe_emit(sentence: str) -> None:
+        clean, changed = guard.check_reply(sentence)
+        if clean:
+            emit(clean)
+
     with llm.for_business(org, db):
-        return _answer_stream(db, org, question, emit, lang, channel, history, speak_handoff)
+        return _answer_stream(db, org, question, safe_emit, lang, channel, history, speak_handoff)
 
 
 def _answer_stream(
@@ -829,14 +958,21 @@ def _answer_stream(
     system, user, max_tokens = _prompt(org, d.context, d.search, channel, history)
     buffer, spoken = "", []
     stop = ""  # "unknown" (not in the documents) or "number" (a made-up number)
+    partial = False  # the AI shared what helps and wrote HANDOFF: the team confirms the rest
 
     def flush(part: str) -> None:
-        nonlocal stop
+        nonlocal stop, partial
         part = _spoken(part) if channel == "voice" else part.strip()
         if not part:
             return
-        if not spoken and part.upper().startswith("UNKNOWN"):
+        if _UNKNOWN_ANYWHERE.search(part):
             stop = "unknown"
+        elif re.search(r"\bHANDOFF\b", part):
+            partial = True
+            part = re.sub(r"\s*\bHANDOFF\b[.!]?", "", part).strip()
+            if part and grounded(part, d.context, d.search):
+                spoken.append(part)
+                say(part)
         elif not grounded(part, d.context, d.search):
             log.warning("AI sentence had a number not in the documents; stopping the AI answer there")
             stop = "number"
@@ -854,6 +990,11 @@ def _answer_stream(
     if not stop and buffer.strip():
         flush(buffer)
 
+    if spoken and (partial or stop == "unknown"):  # helpful facts said; the team confirms the rest
+        rest = i18n.t("en", "handoff_partial")
+        say(rest, True)
+        return done(Answer(question, " ".join(spoken) + " " + rest, score, True, d.sources, d.context,
+                           d.mode + "+partial"))
     if spoken:  # everything said so far passed the checks
         return done(Answer(question, " ".join(spoken), score, False, d.sources, d.context, d.mode + "+ai"))
     if stop == "unknown":

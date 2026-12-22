@@ -36,7 +36,10 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
     if chat.status == "human":  # someone from the team is in the chat: AskOwl stays quiet
         return {"answer": None, "handoff": False, "human": True}
 
-    looked_up = actions.handle(db, org, chat, text, lang)
+    if rag.complaint(text) and chat.pending_action_id:  # an unhappy customer: no more "what's your order number?"
+        chat.pending_action_id = None
+        db.commit()
+    looked_up = None if rag.complaint(text) else actions.handle(db, org, chat, text, lang)
     if looked_up is not None:  # an order or account lookup (or a question for its number)
         m = chats.add(db, chat, "ai", looked_up)
         return {"answer": looked_up, "handoff": False, "message_id": m.id, "action": True}
@@ -58,6 +61,12 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
                             lang=lang, mode="booking_off")
     else:
         answer = rag.answer(db, org, text, lang, channel="chat", history=chats.history(db, chat))
+    if answer.handoff and chat.status in ("waiting", "human") and answer.mode not in ("complaint",) \
+            and not rag.wants_human(text):
+        # The team already has this conversation: don't repeat the hand-off sentence, just confirm it's added
+        more = i18n.say(lang, "handoff_more")
+        partial = i18n.say(lang, "handoff_partial")
+        answer.answer = answer.answer.replace(partial, more) if partial in answer.answer else more
     ticket = tickets.create(db, org, answer, channel="web", chat_id=chat.id)
     m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
     out: dict = {
