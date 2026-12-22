@@ -1,4 +1,4 @@
-"""The business's own chat logo, and "Powered by AskOwl AI" on every chat."""
+"""The chat look (logo, "Powered by AskOwl AI") and honest booking replies."""
 
 import base64
 
@@ -46,3 +46,14 @@ def test_logo_refuses_svg_big_and_strangers(client):
     r = client.post("/api/settings/logo", headers=h, files={"file": ("big.png", big, "image/png")})
     assert r.status_code == 400 and "300 KB" in r.json()["detail"]
     assert client.post("/api/settings/logo", files={"file": ("logo.png", PNG, "image/png")}).status_code == 401
+
+
+def test_booking_request_when_booking_is_off_is_honest(client):
+    """Asking to book while online booking is off: a plain "not available here" and a handoff, never promised times."""
+    boss = signup(client, "No Booking Salon", "boss@nobookingsalon.com")
+    slug = boss["org"]["slug"]
+    q = {"question": "Can I book an appointment for Saturday?", "visitor_id": "v-nb"}
+    r = client.post(f"/api/public/{slug}/ask", json=q)
+    a = r.json()
+    assert r.status_code == 200 and a["handoff"] is True and "booking" not in a
+    assert "isn't available in this chat" in a["answer"] and a.get("contact_key")

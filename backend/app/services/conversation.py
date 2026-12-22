@@ -46,7 +46,12 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
         m = chats.add(db, chat, "ai", reply)
         return {"answer": reply, "handoff": False, "booking": True, "message_id": m.id}
 
-    answer = rag.answer(db, org, text, lang, channel="chat", history=chats.history(db, chat))
+    if booking.wants_booking(text) and not booking.is_open(db, org):
+        # Online booking is off: say so plainly (never promise times) and pass it to the team.
+        answer = rag.Answer(question=text, answer=i18n.say(lang, "book_closed"), confidence=0.0, handoff=True,
+                            lang=lang, mode="booking_off")
+    else:
+        answer = rag.answer(db, org, text, lang, channel="chat", history=chats.history(db, chat))
     ticket = tickets.create(db, org, answer, channel="web", chat_id=chat.id)
     m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
     out: dict = {
