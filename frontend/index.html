@@ -12,7 +12,7 @@
   <link rel="icon" href="/assets/owl.svg" type="image/svg+xml">
   <link rel="preload" href="/assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/assets/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/night.css?v=0.59.4">
+  <link rel="stylesheet" href="/assets/css/night.css?v=0.59.6">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -40,13 +40,13 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <h1>Every question, answered.</h1>
-        <p class="lede">AskOwl is the AI receptionist for small businesses. It answers your phone and website chat from your own information, books appointments, and hands the rest to your team.</p>
+        <p class="lede"><span class="long">AskOwl is the AI receptionist for small businesses. It answers your phone and website chat from your own information, books appointments, and hands the rest to your team.</span><span class="short">The AI receptionist for small businesses. It answers calls and chats, books appointments, and hands the rest to your team.</span></p>
         <div class="actions">
           <a class="btn" href="/app/#signup">Start free trial</a>
           <button class="btn line hidden" id="tryChat" type="button">Try the chat</button>
           <a class="btn line" id="howLink" href="#how">How it works</a>
         </div>
-        <p class="fine">14 days free. No card needed.</p>
+        <ul class="assure"><li>14 days free</li><li>No card needed</li><li>Cancel any time</li></ul>
       </div>
       <figure class="orbit">
         <canvas id="orbit" aria-label="Animation: a voice thread winding through a sphere of customer questions, turning each question mark into a tick as it answers."></canvas>
@@ -73,7 +73,7 @@
       <div class="copy">
         <p class="kind">Phone</p>
         <h2 id="phone-title">Picks up the phone.</h2>
-        <p>Get a local number or forward your own. Callers ask out loud and hear the answer in a natural voice. Anything that needs a person goes to your team, with a transcript.</p>
+        <p><span class="long">Get a local number or forward your own. Callers ask out loud and hear the answer in a natural voice. Anything that needs a person goes to your team, with a transcript.</span><span class="short">Callers ask out loud and hear the answer in a natural voice. The rest goes to your team, with a transcript.</span></p>
         <ul class="points"><li>A local number, or forward your own</li><li>A transcript of every call</li><li>Hands off to your team when it should</li></ul>
         </div>
       <figure class="stage">
@@ -104,7 +104,7 @@
       <div class="copy">
         <p class="kind">Website chat</p>
         <h2 id="chat-title">Answers on your website.</h2>
-        <p>One line of code adds the chat to any site. It answers from your own pages, in your customer's language, and your team can step in at any moment. WhatsApp, Messenger and Instagram work the same way.</p>
+        <p><span class="long">One line of code adds the chat to any site. It answers from your own pages, in your customer's language, and your team can step in at any moment. WhatsApp, Messenger and Instagram work the same way.</span><span class="short">One line of code adds it to any site. It answers from your own pages, and your team can step in any time.</span></p>
         <ul class="points"><li>One line of code on any site</li><li>Answers only from your own pages</li><li>WhatsApp, Messenger and Instagram too</li></ul>
         </div>
       <figure class="stage">
@@ -138,7 +138,7 @@
         <div class="copy">
         <p class="kind">Booking</p>
         <h2 id="book-title">Books the appointment.</h2>
-        <p>Customers pick a free time by phone or chat. It lands in your calendar, they get a reminder the day before, and they can change or cancel it themselves.</p>
+        <p><span class="long">Customers pick a free time by phone or chat. It lands in your calendar, they get a reminder the day before, and they can change or cancel it themselves.</span><span class="short">Customers pick a free time by phone or chat. It lands in your calendar, with a reminder the day before.</span></p>
       </div>
       </div>
     </div>
@@ -164,7 +164,7 @@
         <div><dt>Learns what's missing</dt><dd>Shows the questions it couldn't answer, so you can teach it once.</dd></div>
         <div><dt>Reports you can read</dt><dd>Questions answered, reply times, bookings and busiest hours.</dd></div>
       </dl>
-      <p class="swipe-hint" aria-hidden="true">Swipe for more →</p>
+      <div class="pager" data-for="spec" aria-hidden="true"><button type="button" class="prev" tabindex="-1">‹</button><span class="dots"></span><button type="button" class="next" tabindex="-1">›</button></div>
     </div>
   </section>
 
@@ -185,13 +185,14 @@
       <div class="price-head">
         <div>
           <h2 id="pricing-title" class="section-title">Pricing.</h2>
-          <p class="sub">Every plan starts with 14 days free, with 30 phone minutes and one team member. No card needed.</p>
+          <p class="sub"><span class="long">Every plan starts with 14 days free, with 30 phone minutes and one team member. No card needed.</span><span class="short">Every plan starts with 14 days free. No card needed.</span></p>
         </div>
         <div class="toggle" role="group" aria-label="Billing period">
           <button type="button" class="on" data-period="month" aria-pressed="true">Monthly</button>
           <button type="button" data-period="year" aria-pressed="false">Yearly, 2 months free</button>
         </div>
       </div>
+      <div class="plan-tabs" role="tablist" aria-label="Plans"><button type="button" role="tab" data-plan="0" aria-selected="false">Starter</button><button type="button" role="tab" data-plan="1" aria-selected="true" class="on">Growth</button><button type="button" role="tab" data-plan="2" aria-selected="false">Pro</button></div>
       <div class="plans">
         <article class="plan">
           <h3>Starter</h3>
@@ -216,7 +217,6 @@
           <a class="btn line full" href="/app/#signup">Start free trial</a>
         </article>
       </div>
-      <p class="swipe-hint" aria-hidden="true">Swipe to compare plans →</p>
       <p class="fine">Prices in US dollars. Change or cancel any time from your dashboard.</p>
     </div>
   </section>
@@ -257,6 +257,7 @@
 <script src="/assets/js/orbit.js?v=0.59.4"></script>
 <script>AskOwlOrbit.mount(document.getElementById("orbit"), {counter: document.getElementById("answered")});</script>
 <script src="/assets/js/film.js?v=0.59.4" defer></script>
-<script src="/assets/js/landing.js?v=0.59.4" defer></script>
+<script src="/assets/js/mobile.js?v=0.59.6" defer></script>
+<script src="/assets/js/landing.js?v=0.59.6" defer></script>
 </body>
 </html>
