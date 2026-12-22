@@ -897,3 +897,10 @@ select { max-width:100% } .card { min-width:0 }
 .check-out.warn { background:var(--warnbg); color:var(--warn); border-color:transparent }
 .check-out.bad { background:var(--badbg); color:var(--bad); border-color:transparent }
 @media (max-width: 640px) { .check-row { flex-direction:column } }
+/* Sign-up rules */
+.hp { position:absolute !important; left:-10000px !important; width:1px; height:1px; overflow:hidden }
+.pw-hint { margin:-6px 0 10px }
+.join-ask { margin:0 0 10px }
+.ok-note { background:var(--okbg); color:var(--ok); border-radius:10px; padding:10px 12px; font-size:14px; margin:0 0 10px }
+.verify-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--warnbg); color:var(--ink); border:1px solid rgba(245,176,74,.35); border-radius:12px; padding:10px 16px; margin-bottom:14px; font-size:14px }
+.verify-bar b { color:var(--warn) }

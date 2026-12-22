@@ -1,4 +1,7 @@
+from html import escape
+
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,9 +12,18 @@ from app.core.security import create_token, verify_password
 from app.db.models import User
 from app.db.session import get_db
 from app.schemas import ForgotIn, GoogleSignIn, LoginRequest, PasswordChangeIn, ProfileIn, ResetIn, SignupRequest
-from app.services import email, google_auth, hq, orgs, passwords
+from app.services import email, google_auth, hq, orgs, passwords, signup_rules
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+class VerifyIn(BaseModel):
+    token: str = Field(..., min_length=10, max_length=100)
+
+
+class JoinRequestIn(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    name: str = Field("", max_length=100)
 
 # Slow down password guessing: wrong passwords per email, and per visitor address, in 15 minutes.
 login_fails_email = Limiter(10, 15 * 60)
@@ -42,7 +54,12 @@ def _profile(user: User) -> dict:
             "google": bool(user.google_sub),
             "platform_admin": hq.is_admin(user),
         },
-        "org": {"id": user.org.id, "name": user.org.name, "slug": user.org.slug},
+        "org": {
+            "id": user.org.id,
+            "name": user.org.name,
+            "slug": user.org.slug,
+            "email_verified": user.org.email_verified is not False,
+        },
     }
 
 
@@ -70,9 +87,34 @@ def _signup_allowed(ip: str) -> bool:
     return True
 
 
+def _blocked(e: signup_rules.SignupBlockedError):
+    raise HTTPException(e.status, str(e)) from e
+
+
+def send_verify_email(db: Session, user: User) -> None:
+    """Email the owner a link to confirm their address (the chat goes live on their website after that)."""
+    org = user.org
+    token = signup_rules.new_verify_token(org)
+    db.commit()
+    link = config.app_url(f"verify={token}")
+    lines = [
+        f"Welcome to {escape(config.BRAND_NAME)}! Please confirm this is your email address.",
+        f"Your assistant for <b>{escape(org.name)}</b> answers customers on your website as soon as you do.",
+    ]
+    html = email.button_message("Confirm your email", lines, "Confirm my email", link,
+                                "You're getting this because someone signed up with this address.")
+    text = (f"Welcome to {config.BRAND_NAME}! Confirm your email to turn on the assistant for {org.name}:\n{link}\n\n"
+            "If you didn't sign up, ignore this email.")
+    email.send(user.email, f"Confirm your email for {config.BRAND_NAME}", text, html)
+
+
 @router.post("/signup", status_code=201)
 def signup(body: SignupRequest, request: Request, db: Session = Depends(get_db)):
-    """Create a new business account and its owner."""
+    """Create a new business account and its owner (after the sign-up rules: signup_rules.py)."""
+    try:
+        signup_rules.check_signup(db, body.email, body.password, body.website, body.elapsed_ms)
+    except signup_rules.SignupBlockedError as e:
+        _blocked(e)
     if not _signup_allowed(client_ip(request)):
         raise HTTPException(429, "Too many new accounts from this connection today. Please try again tomorrow.")
     try:
@@ -81,7 +123,69 @@ def signup(body: SignupRequest, request: Request, db: Session = Depends(get_db))
         )
     except orgs.EmailTakenError as e:
         raise HTTPException(409, str(e)) from e
+    if config.SIGNUP_VERIFY_EMAIL and email.enabled():  # confirm the address first (needs email on the server)
+        user.org.email_verified = False
+        db.commit()
+        try:
+            send_verify_email(db, user)
+        except Exception:  # noqa: BLE001 - the account still works; they can resend from the dashboard
+            import logging
+
+            logging.getLogger(__name__).exception("verification email failed")
     return session_for(user)
+
+
+@router.post("/verify")
+def verify(body: VerifyIn, db: Session = Depends(get_db)):
+    """The link in the confirmation email."""
+    org = signup_rules.find_by_token(db, body.token)
+    if not org:
+        raise HTTPException(400, "This link doesn't work any more. Log in and send a new one from your dashboard.")
+    org.email_verified, org.verify_token_hash = True, ""
+    db.commit()
+    return {"verified": True, "business": org.name}
+
+
+verify_resend = Limiter(3, 60 * 60)
+
+
+@router.post("/verify/resend")
+def verify_resend_email(cur: Current = Depends(current), db: Session = Depends(get_db)):
+    if cur.org.email_verified is not False:
+        return {"verified": True}
+    if not verify_resend.allow(f"org:{cur.org.id}"):
+        raise HTTPException(429, "We've sent a few already. Please check your spam folder, or try again in an hour.")
+    owner = db.scalar(select(User).where(User.org_id == cur.org.id, User.role == "owner").order_by(User.id)) or cur.user
+    send_verify_email(db, owner)
+    return {"sent": True, "to": owner.email}
+
+
+join_ip = Limiter(5, 60 * 60)
+join_email = Limiter(2, 24 * 60 * 60)
+
+
+@router.post("/join-request")
+def join_request(body: JoinRequestIn, request: Request, db: Session = Depends(get_db)):
+    """Someone from a company that already uses AskOwl asks its owners to invite them. Same reply either way."""
+    address = body.email.strip().lower()
+    if not join_ip.allow(client_ip(request)) or not join_email.allow(address):
+        raise HTTPException(429, "We've already sent your request. The owner will get back to you.")
+    org = signup_rules.company_account(db, address)
+    if org and email.enabled():
+        bosses = db.scalars(select(User).where(User.org_id == org.id, User.role.in_(("owner", "admin")))).all()
+        who = escape(body.name.strip() or address)
+        lines = [
+            f"<b>{who}</b> ({escape(address)}) tried to sign up for {escape(config.BRAND_NAME)} and would like to join "
+            f"your account for <b>{escape(org.name)}</b>.",
+            "If you know them, invite them from the Team page. If not, you can ignore this email.",
+        ]
+        html = email.button_message("A colleague wants to join", lines, "Open Team", config.app_url("team"),
+                                    "Only you decide who joins your account.")
+        for b in bosses:
+            email.send(b.email, f"{body.name.strip() or address} wants to join your AskOwl account",
+                       f"{body.name.strip() or address} ({address}) would like to join your account. "
+                       f"Invite them from Team: {config.app_url('team')}", html)
+    return {"sent": True}
 
 
 @router.post("/login")
@@ -131,6 +235,10 @@ def google(body: GoogleSignIn, request: Request, db: Session = Depends(get_db)):
     if len(body.business_name.strip()) < 2:
         # New person: the page asks for the business name, then sends the same token again.
         return {"need_business": True, "email": claims["email"], "name": claims.get("name", "")}
+    try:
+        signup_rules.check_signup(db, claims["email"], None)  # Google confirmed the email itself
+    except signup_rules.SignupBlockedError as e:
+        _blocked(e)
     if not _signup_allowed(ip):
         raise HTTPException(429, "Too many new accounts from this connection today. Please try again tomorrow.")
     try:

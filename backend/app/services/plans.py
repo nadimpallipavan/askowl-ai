@@ -222,7 +222,8 @@ def paused_since(org: Organization) -> datetime | None:
 
 
 def answering(org: Organization) -> bool:
-    return paid(org)
+    """The assistant answers customers: on a plan (or trial), and the owner confirmed their email."""
+    return paid(org) and getattr(org, "email_verified", True) is not False
 
 
 def included_minutes(org: Organization) -> int | None:

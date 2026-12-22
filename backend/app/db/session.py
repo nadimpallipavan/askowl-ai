@@ -159,6 +159,9 @@ _ADDED_COLUMNS = [
     ("organizations", "widget_logo", "TEXT NOT NULL DEFAULT ''"),  # v0.60: the business's chat logo
     ("organizations", "widget_logo_type", "VARCHAR(20) NOT NULL DEFAULT ''"),
     ("organizations", "widget_logo_v", "INTEGER NOT NULL DEFAULT 0"),
+    ("organizations", "email_verified", "BOOLEAN NOT NULL DEFAULT TRUE"),  # v0.62 (older: verified)
+    ("organizations", "verify_token_hash", "VARCHAR(64) NOT NULL DEFAULT ''"),
+    ("organizations", "verify_sent_at", "TIMESTAMP WITH TIME ZONE"),
 ]
 
 

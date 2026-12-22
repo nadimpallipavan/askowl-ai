@@ -38,6 +38,9 @@ AI_PRICE_OUTPUT = float(os.getenv("AI_PRICE_OUTPUT", "0.50"))
 # Once reached, trial chats answer straight from documents until the 1st. 0 = no AI during trials.
 TRIAL_AI_BUDGET = float(os.getenv("TRIAL_AI_BUDGET", "15"))
 SIGNUPS_PER_IP_DAY = int(os.getenv("SIGNUPS_PER_IP_DAY", "3"))  # new accounts from one address a day; 0 = off
+SIGNUP_MIN_MS = int(os.getenv("SIGNUP_MIN_MS", "2500"))  # a person takes longer than this to fill in the sign-up form
+SIGNUP_VERIFY_EMAIL = os.getenv("SIGNUP_VERIFY_EMAIL", "true").lower() == "true"  # confirm email before going live
+SIGNUP_ONE_PER_DOMAIN = os.getenv("SIGNUP_ONE_PER_DOMAIN", "true").lower() == "true"  # one business per company domain
 AI_COST_ALERT = float(os.getenv("AI_COST_ALERT", "5"))  # HQ flags a business whose AI costs more this month
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-haiku-5-5")  # fast and low-cost; answers come from documents
 ANTHROPIC_VERSION = os.getenv("ANTHROPIC_VERSION", "2026-10-21")

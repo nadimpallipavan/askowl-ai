@@ -10,12 +10,16 @@ let authMode = "login";
 
 function setAuthMode(mode) {
   authMode = mode;
+  authOpenedAt = Date.now();
+  $("joinAsk").classList.add("hidden");
   $("auth").classList.toggle("signup", mode === "signup");
   document.querySelectorAll(".seg [data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mode));
   $("authBtn").textContent = mode === "signup" ? "Create account" : "Log in";
   $("authForm").password.autocomplete = mode === "signup" ? "new-password" : "current-password";
   $("authErr").textContent = "";
 }
+
+let authOpenedAt = Date.now();  // a person takes a few seconds to fill in the form; bots don't
 
 async function submitAuth(e) {
   e.preventDefault();
@@ -28,13 +32,50 @@ async function submitAuth(e) {
   $("authBtn").disabled = true;
   try {
     const s = authMode === "signup"
-      ? await api("/api/auth/signup", {method: "POST", json: {business_name: f.business_name.value.trim(), name: f.name.value.trim(), email, password, source: signupSource()}})
+      ? await api("/api/auth/signup", {method: "POST", json: {business_name: f.business_name.value.trim(), name: f.name.value.trim(), email, password, source: signupSource(), website: f.website.value, elapsed_ms: Date.now() - authOpenedAt}})
       : await api("/api/auth/login", {method: "POST", json: {email, password}});
     session.set(s);
     f.reset();
     startApp();
-  } catch (ex) { err.textContent = ex.message; }
+  } catch (ex) {
+    err.textContent = ex.message;
+    // Someone from their company already uses AskOwl: offer to ask the owner for an invite
+    $("joinAsk").classList.toggle("hidden", !(authMode === "signup" && ex.status === 409 && /already has an AskOwl account/.test(ex.message)));
+  }
   $("authBtn").disabled = false;
+}
+
+$("joinAskBtn").addEventListener("click", async () => {
+  const f = $("authForm");
+  try {
+    await api("/api/auth/join-request", {method: "POST", json: {email: f.email.value.trim(), name: f.name.value.trim()}});
+    $("authErr").textContent = "";
+    $("joinAsk").innerHTML = `<p class="ok-note">Request sent. When the owner invites you, you'll get an email with a link to join.</p>`;
+  } catch (ex) { $("authErr").textContent = ex.message; }
+});
+
+// ---------------- Email confirmation ----------------
+function showVerify(s) {
+  const pending = s?.org && s.org.email_verified === false;
+  $("verifyBar").classList.toggle("hidden", !pending);
+  if (pending) $("verifyTo").textContent = s.user?.email || "your email";
+}
+$("verifyResend").addEventListener("click", async () => {
+  try {
+    const r = await api("/api/auth/verify/resend", {method: "POST"});
+    if (r.verified) { const s = session.get(); s.org.email_verified = true; session.set(s); showVerify(s); return toast("Your email is confirmed"); }
+    toast(`Sent again to ${r.to}. Check your spam folder too.`);
+  } catch (ex) { toast(ex.message); }
+});
+async function confirmEmail(token) {
+  try { history.replaceState(null, "", "#"); } catch {}
+  try {
+    const r = await api("/api/auth/verify", {method: "POST", json: {token}});
+    const s = session.get();
+    if (s?.org) { s.org.email_verified = true; session.set(s); }
+    toast(`Email confirmed. ${r.business}'s chat is live.`);
+  } catch (ex) { toast(ex.message); }
+  session.get() ? startApp() : (showAuth(), ($("authErr").textContent = "Email confirmed. Log in to continue."));
 }
 
 // ---------------- Sign in with Google ----------------
@@ -186,6 +227,7 @@ async function startApp() {
   // Roles can change while someone is logged in, so ask the server who we are.
   try { const me = await api("/api/auth/me"); s = {...s, ...me}; session.set(s); } catch (ex) { if (ex.status === 401) return; }
   applyRole(s);
+  showVerify(s);
   const [start, query = ""] = location.hash.slice(1).split("?");
   go(loaders[start] || start === "chats" ? start : "overview");
   if (query.includes("checkout=done")) checkoutDone();
@@ -3018,7 +3060,9 @@ function route() {
   if (m) return showJoin(m[1]);
   const r = location.hash.match(/^#reset=([A-Za-z0-9_-]+)$/);
   if (r) return showReset(r[1]);
+  const v = location.hash.match(/^#verify=([A-Za-z0-9_-]+)$/);
+  if (v) return confirmEmail(v[1]);
   session.get() ? startApp() : showAuth();
 }
 route();
-window.addEventListener("hashchange", () => { if (/^#(invite|reset)=/.test(location.hash)) route(); });
+window.addEventListener("hashchange", () => { if (/^#(invite|reset|verify)=/.test(location.hash)) route(); });

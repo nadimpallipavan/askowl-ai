@@ -44,6 +44,10 @@ class Organization(Base):
     widget_logo: Mapped[str] = mapped_column(Text, default="")
     widget_logo_type: Mapped[str] = mapped_column(String(20), default="")
     widget_logo_v: Mapped[int] = mapped_column(Integer, default=0)  # bumps on change, so browsers fetch the new one
+    # The owner confirmed their email (the chat goes live on their website only after that)
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=True)
+    verify_token_hash: Mapped[str] = mapped_column(String(64), default="")
+    verify_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     widget_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # chat loaded on their site
     widget_seen_host: Mapped[str] = mapped_column(String(255), default="")  # ...on this website
     crm_tags: Mapped[str] = mapped_column(String(300), default="")  # HQ labels, comma-separated

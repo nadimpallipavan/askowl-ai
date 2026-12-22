@@ -12,6 +12,8 @@ class SignupRequest(BaseModel):
     password: str = Field(..., min_length=8, max_length=200)
     name: str = Field("", max_length=200)
     source: str = Field("", max_length=120)  # where they came from: ?ref= or utm_source on the homepage
+    website: str = Field("", max_length=200)  # hidden from people: only bots fill it in
+    elapsed_ms: int = Field(0, ge=0, le=86_400_000)  # how long the form was open
 
 
 class LoginRequest(BaseModel):

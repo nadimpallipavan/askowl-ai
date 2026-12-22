@@ -19,7 +19,9 @@ def client(tmp_path_factory):
     config.SEED_DEMO = True
     # Keyword search keeps the suite fast and model-free; tests/test_semantic.py turns models on.
     config.SEMANTIC_SEARCH = "off"
-    config.SIGNUPS_PER_IP_DAY = 0  # the suite signs up hundreds of businesses from one address
+    config.SIGNUPS_PER_IP_DAY = 0
+    config.SIGNUP_ONE_PER_DOMAIN = False  # tests reuse company domains
+    config.SIGNUP_VERIFY_EMAIL = False  # test_signup_rules turns these on
     session.reset_engine()
     from app.main import app
 
@@ -70,7 +72,9 @@ def _fresh_rate_limits():
     config.SEMANTIC_SEARCH = "off"
     from app.api.routes import auth, public
 
-    config.SIGNUPS_PER_IP_DAY = 0  # (a test reloads the config, which would turn the sign-up limit back on)
+    config.SIGNUPS_PER_IP_DAY = 0
+    config.SIGNUP_ONE_PER_DOMAIN = False  # tests reuse company domains
+    config.SIGNUP_VERIFY_EMAIL = False  # test_signup_rules turns these on
     auth._signups.clear()
 
     for limiter in (

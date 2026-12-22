@@ -16,7 +16,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.61.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.62.0">
 </head>
 <body>
 
@@ -62,7 +62,10 @@
       <label class="signup-only">Your name<input name="name" autocomplete="name"></label>
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required minlength="8"></label>
+      <p class="small muted signup-only pw-hint">At least 8 characters. Common passwords like "password123" aren't allowed.</p>
+      <label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>
       <div id="authErr" class="err"></div>
+      <div id="joinAsk" class="join-ask hidden"><button type="button" class="ghost wide" id="joinAskBtn">Ask the owner to invite me</button></div>
       <button class="primary wide" type="submit" id="authBtn">Log in</button>
       <p class="center small muted signup-only trial-note">Free for 14 days. No card needed.</p>
       <p class="center small login-only"><button type="button" class="link" id="forgotLink">Forgot password?</button></p>
@@ -169,6 +172,7 @@
   </aside>
 
   <main class="content">
+    <div class="verify-bar hidden" id="verifyBar" role="status"><span><b>Confirm your email to turn on your chat.</b> We sent a link to <span id="verifyTo"></span>. Setup and Try it work now; customers see the chat after you confirm.</span><button type="button" class="ghost" id="verifyResend">Send the email again</button></div>
     <div class="plan-bar hidden" id="planBar" role="status"><span id="planBarText"></span><a class="plan-bar-link admin-only" data-view="billing" id="planBarLink">Choose a plan</a></div>
     <div class="updates hidden" id="updatesBar" role="status"><span id="updatesText">New updates</span> <button class="link" id="updatesShow">Show them</button></div>
     <!-- Overview -->
