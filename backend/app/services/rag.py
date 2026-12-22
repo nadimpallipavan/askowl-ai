@@ -68,7 +68,9 @@ STYLE = {
 No lists, bullet points, headings, links, emojis or symbols like * or #. Say amounts naturally
 ("$29.99 a month"). Don't read out web addresses or long codes unless the caller asked for them.""",
     "chat": """This answer appears in a website chat. Keep it short: two to four sentences, or a short list of
-steps when the customer asks how to do something. Plain text, no headings or markdown tables.""",
+steps when the customer asks how to do something. Plain text, no headings or markdown tables.
+You can't check, hold or book times yourself: never ask the customer for a day or time to book. If they want
+an appointment, tell them to tap "Book a time" at the top of this chat.""",
 }
 
 TONE = {

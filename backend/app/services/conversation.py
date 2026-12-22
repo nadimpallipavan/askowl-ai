@@ -41,7 +41,8 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
         m = chats.add(db, chat, "ai", looked_up)
         return {"answer": looked_up, "handoff": False, "message_id": m.id, "action": True}
 
-    if booking_form and booking.wants_booking(text) and booking.is_open(db, org):
+    last = next((t for role, t in reversed(chats.history(db, chat)) if role == "assistant"), "")
+    if booking_form and booking.is_open(db, org) and (booking.wants_booking(text) or booking.day_reply(text, last)):
         reply = i18n.say(lang, "book_start")  # the widget opens its booking form
         m = chats.add(db, chat, "ai", reply)
         return {"answer": reply, "handoff": False, "booking": True, "message_id": m.id}

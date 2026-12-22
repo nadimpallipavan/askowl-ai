@@ -57,3 +57,18 @@ def test_booking_request_when_booking_is_off_is_honest(client):
     a = r.json()
     assert r.status_code == 200 and a["handoff"] is True and "booking" not in a
     assert "isn't available in this chat" in a["answer"] and a.get("contact_key")
+
+
+def test_booking_typos_and_day_replies_open_the_form(client):
+    boss = signup(client, "Typo Spa", "boss@typospa.com")
+    slug, h = boss["org"]["slug"], boss["headers"]
+    client.post("/api/booking/services", headers=h, json={"name": "Massage", "duration_minutes": 60})
+    hours = [{"day": d, "start": "09:00", "end": "17:00"} for d in range(7)]
+    on = {"enabled": True, "timezone": "America/New_York", "hours": hours}
+    client.put("/api/booking/settings", headers=h, json=on)
+    a = client.post(f"/api/public/{slug}/ask", json={"question": "boking", "visitor_id": "v-t"}).json()
+    assert a.get("booking") is True  # a misspelling still opens the booking form
+    from app.services import booking
+
+    assert booking.day_reply("saturday", "Tell me what day suits you and I'll check the times.")
+    assert not booking.day_reply("saturday", "We are open Saturday 9 to 1.")

@@ -108,8 +108,32 @@ def is_open(db: Session, org: Organization) -> bool:
     return bool(org.booking_enabled) and bool(services(db, org, active_only=True))
 
 
+# Common misspellings: "boking", "bookng", "apointment", "appoinment"…
+_BOOK_TYPO = re.compile(
+    r"\b(bo{1,2}k{1,2}i?n?g|ap{1,2}oi?n?t{1,2}m?e?n?t?\w*|ap{1,2}oint\w*|ap{1,2}oinme?n?t\w*)\b", re.I
+)
+# A short reply that names a day or time ("saturday", "tomorrow at 3pm", "el lunes por la mañana")
+_WHEN = re.compile(
+    r"\b(today|tonight|tomorrow|this week|next week|weekend|morning|afternoon|evening"
+    r"|mon(day)?|tues?(day)?|wed(nesday)?|thu(rs)?(day)?|fri(day)?|sat(urday)?|sun(day)?"
+    r"|\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)"
+    r"|hoy|mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|tarde|noche)\b",
+    re.I,
+)
+_BOOKISH = re.compile(
+    r"\b(book\w*|appointment|time|day|available|availability|schedule|cita|horario|reserv\w*)\b", re.I
+)
+
+
 def wants_booking(message: str) -> bool:
-    return bool(_BOOK.search(message)) and not _CHANGE.search(message)
+    if _CHANGE.search(message):
+        return False
+    return bool(_BOOK.search(message) or _BOOK_TYPO.search(message))
+
+
+def day_reply(message: str, last_reply: str) -> bool:
+    """The customer answers a day or time ("saturday") right after a booking-related reply."""
+    return len(message.split()) <= 8 and bool(_WHEN.search(message)) and bool(_BOOKISH.search(last_reply or ""))
 
 
 # ---------------------------------------------------------------- free times
