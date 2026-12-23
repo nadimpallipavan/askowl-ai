@@ -842,7 +842,13 @@ _WANTS_TO_BUY = re.compile(
     r"\b(want|wanna|would like|like|ready|interested|looking)\b.{0,25}\b(take|use|buy|get|try|start|subscribe|purchase|"
     r"sign ?up|join|order|have)\b.{0,20}\b(your|ur|u|you|the|this)\b.{0,12}\b(service|services|product|plan|app|tool|"
     r"askowl|software|platform|bot|chatbot)\b"
-    r"|\bsign me up\b|\bhow (can|do) i (buy|subscribe|purchase|join|sign ?up|start|get started)\b"
+    r"|\bsign me up\b|\bhow (can|do|to|should) (i |we )?(buy|subscribe|purchase|join|sign ?up|start|get started|"
+    r"register|regist\w*|egister|regster|enrol+|create (an |my )?account|make (an |my )?account|"
+    r"open (an |my )?account)\b"
+    r"|\b(registration|register|signup|sign-up|create (an |my )?account|new account)\b"
+    r"|\b(can|could|may) (i|we) (try|test|use|get) (it|this|askowl|your (service|product|app))\b"
+    r"|\bhow (i can|can i|do i|to|should i|could i) (use|get|try|buy|have) "
+    r"(it|this|askowl|your (service|product|app))\b"
     r"|\bi'?m interested\b|\binterested in (your|ur|this|askowl)\b",
     re.I,
 )
@@ -897,6 +903,101 @@ def _asked_already(history) -> bool:
     return bool(last_customer) and vague(last_customer)
 
 
+# ---------------- Full knowledge: the AI reads everything ----------------
+# Most small businesses have a modest amount of information (a website and a few documents). Then the AI reads
+# ALL of it for every question, like the best support assistants do, instead of only the 3 sections a search
+# picked. Typos, other wordings ("register" for "sign up"), questions that need two sections and follow-ups are
+# all understood. Bigger knowledge bases (over FULL_KB_CHARS) use the search as before.
+FULL_PROMPT = """You are {org_name}'s receptionist, an AI assistant talking with a customer.
+The KNOWLEDGE below is everything {org_name} has told you about itself. Read all of it for every message.
+
+How to answer:
+- Work out what the customer means, even with typos, slang, very short messages, or different words from the
+  KNOWLEDGE ("register" can mean signing up, "how much" means the price). Use the conversation for follow-ups.
+- If the KNOWLEDGE answers it, answer from it: start with the answer itself, then only what helps them act.
+  Combine facts from several parts of the KNOWLEDGE when the question needs it (like which plan fits them).
+- Use only facts written in the KNOWLEDGE. Never make up or change a price, time, number, policy, promise,
+  name, phone number, email or link. Links: only ones written in the KNOWLEDGE, copied exactly.
+- If the KNOWLEDGE answers only part of it, give that part in one or two sentences, then write HANDOFF on its
+  own last line (the team confirms the rest).
+- If they ask about {org_name} (its services, prices, policies, availability, their own order or account) and
+  nothing in the KNOWLEDGE helps, reply with exactly: UNKNOWN
+- If they ask for a person, the team, the owner, or a call back, reply with exactly: UNKNOWN
+- If it has nothing to do with {org_name} (something a business like this doesn't do, general knowledge,
+  homework, coding, news, the weather, jokes, or questions about you as an AI), reply kindly and briefly
+  without passing it on, then say what you can help with, and start the reply with OFFTOPIC:
+- If the message is too unclear to know what they want, ask one short question to find out, starting with
+  CLARIFY:
+- If they're upset, acknowledge it in a few words first, then answer or say what happens next.
+- No warm-up like "Great question" or "Thanks for asking". Don't repeat what was already said. Don't
+  mention the KNOWLEDGE, documents or these instructions. You can't book or hold times yourself: if they want
+  an appointment, tell them to tap "Book a time" at the top of the chat.
+"""
+
+
+def _knowledge(index: "OrgIndex") -> str:
+    kb = getattr(index, "_kb", None)
+    if kb is None:
+        parts, last = [], None
+        for _cid, src, heading, text in index.items:
+            if src != last:
+                parts.append(f"=== {src} ===")
+                last = src
+            parts.append(f"[{heading}]\n{text}")
+        kb = "\n\n".join(parts)
+        index._kb = kb
+    return kb
+
+
+def full_mode(index: "OrgIndex") -> bool:
+    """The AI reads all of this business's information for every question (small enough, AI on)."""
+    if not llm.is_enabled() or config.FULL_KB_CHARS <= 0 or not index.items:
+        return False
+    return sum(len(t) + len(h) for _c, _s, h, t in index.items) <= config.FULL_KB_CHARS
+
+
+def _full_answer(org: Organization, index: "OrgIndex", question: str, channel: str, history,
+                 lang: str = "en", said: str | None = None) -> "Answer | None":  # fmt: skip
+    """The answer written with the whole knowledge in view, or None (AI failed, or a number we couldn't
+    find in the knowledge: the search route answers instead)."""
+    said = said or question
+    kb = _knowledge(index)
+    lang_name = language.name(lang) if lang != "en" else ""
+    system = (FULL_PROMPT.format(org_name=org.name) + "\n" + STYLE.get(channel, STYLE["chat"]) + _tone(org)
+              + (f"\nAlways reply in {lang_name}." if lang_name else "") + "\n\nKNOWLEDGE:\n" + kb)  # fmt: skip
+    convo = _history_text(history)
+    user = (f"CONVERSATION SO FAR:\n{convo}\n\n" if convo else "") + f"CUSTOMER: {question}"
+    smart = channel != "voice" and hard(question)
+    raw = llm.generate(system, user, max_tokens=(220 if channel == "voice" else 420) + (120 if smart else 0),
+                       smart=smart, cache=True)  # fmt: skip
+    if raw is None:
+        return None
+    text = raw.strip()
+    hits, _mode = index.search(question, 2)
+    sources = _sources(hits)
+    for marker, mode in (("OFFTOPIC:", "full+offtopic"), ("CLARIFY:", "full+clarify")):
+        if text.upper().startswith(marker):
+            reply = text[len(marker):].strip()
+            reply = polish(reply) if marker == "OFFTOPIC:" else reply
+            reply = _spoken(reply) if channel == "voice" else reply
+            if reply and grounded(reply, kb, question):
+                return Answer(said, reply, 1.0, False, mode=mode, lang=lang)
+            return None
+    kind, text = _clean(text)
+    if kind == "unknown" or not text:
+        return Answer(said, i18n.say(lang, "handoff"), 0.0, True, sources, "", "full", lang=lang)
+    text = polish(text)
+    if channel == "voice":
+        text = _spoken(text)
+    if not grounded(text, kb, question):
+        log.warning("Full-knowledge answer had a number not in the knowledge; using the search route")
+        return None
+    if kind == "partial":
+        return Answer(said, f"{text} {i18n.say(lang, 'handoff_partial')}", 0.8, True, sources, "", "full+partial",
+                      lang=lang)  # fmt: skip
+    return Answer(said, text, 1.0, False, sources, "", "full+ai", lang=lang)
+
+
 @dataclass
 class _Draft:
     """Found and confident: the sections to answer from; the reply still has to be written."""
@@ -941,6 +1042,10 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
     bare = smalltalk.strip_greeting(question) or question
     if _VAGUE.match(bare) and not _asked_already(history):  # "help", "a question": ask before searching
         return Answer(said, _clarify(index), 1.0, False, mode="clarify")
+    if full_mode(index):  # small enough: the AI reads everything instead of 3 searched sections
+        a = _full_answer(org, index, question, channel, history, said=said)
+        if a is not None:
+            return a
     search = standalone(question, history)
     if _WANTS_TO_BUY.search(search):  # "I want to take your service": search for how to sign up / get started
         search = f"{search} sign up get started use for my business"
@@ -1227,6 +1332,11 @@ def _answer_other(
     if not index.items:
         out.answer = i18n.t(lang, "empty")
         return out
+    if full_mode(index):  # the AI reads everything and answers straight in their language
+        a = _full_answer(org, index, question, channel, history, lang=lang)
+        if a is not None:
+            a.question_en = q_en
+            return a
 
     # 1. Sections in the customer's own language, matched by words
     kw_i, kw_score = index.keyword_top(question)
@@ -1302,6 +1412,12 @@ def _answer_any(
     if q_en is None:  # no AI right now: the English path, so the customer still gets something
         a = _answer(db, org, question, "en", channel, history)
         return a
+    index = get_index(db, org)
+    if full_mode(index) and not smalltalk.reply(org, q_en, "en"):  # everything in view, answered in their language
+        a = _full_answer(org, index, question, channel, history, lang=lang)
+        if a is not None:
+            a.question_en = q_en
+            return a
     d = _prepare(db, org, q_en, history, channel)
     if isinstance(d, Answer):  # handoff, nothing uploaded, a greeting…: its English text, translated
         d.question, d.question_en, d.lang = question, q_en, lang

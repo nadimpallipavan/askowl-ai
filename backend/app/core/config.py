@@ -63,6 +63,9 @@ TOP_K = int(os.getenv("TOP_K", "3"))
 MCP_ALLOW_PRIVATE = os.getenv("MCP_ALLOW_PRIVATE", "false").lower() == "true"
 MCP_TIMEOUT = float(os.getenv("MCP_TIMEOUT", "10"))
 MCP_MAX_CALLS = int(os.getenv("MCP_MAX_CALLS", "3"))  # tool calls per answer
+# Businesses whose information is this size or smaller (characters) get "full knowledge" answers: the AI
+# reads everything for every question instead of the 3 sections a search picks. 0 turns it off.
+FULL_KB_CHARS = int(os.getenv("FULL_KB_CHARS", "80000"))
 ANSWER_CACHE_SECONDS = int(os.getenv("ANSWER_CACHE_SECONDS", "86400"))
 
 # Voice: number a human agent answers on when the AI hands off (E.164, e.g. +15615550123).

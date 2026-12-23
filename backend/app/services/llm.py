@@ -84,8 +84,9 @@ def smart_available() -> bool:
     return config.LLM_PROVIDER == "anthropic" and config.SMART_ROUTING and bool(config.ANTHROPIC_SMART_MODEL)
 
 
-def generate(system: str, user: str, max_tokens: int = 400, smart: bool = False) -> str | None:
-    """smart=True uses the stronger model for a hard question (when smart routing is on)."""
+def generate(system: str, user: str, max_tokens: int = 400, smart: bool = False, cache: bool = False) -> str | None:
+    """smart=True uses the stronger model for a hard question (when smart routing is on). cache=True asks
+    Anthropic to cache the system text (used for a business's whole knowledge)."""
     if not is_enabled():
         return None
     use_smart = smart and smart_available()
@@ -101,7 +102,10 @@ def generate(system: str, user: str, max_tokens: int = 400, smart: bool = False)
                 json={
                     "model": config.ANTHROPIC_SMART_MODEL if use_smart else config.ANTHROPIC_MODEL,
                     "max_tokens": max_tokens,
-                    "system": system,
+                    # cache=True: the long, unchanging part (a business's whole knowledge) is cached by
+                    # Anthropic for a few minutes, so the next questions cost a fraction and answer faster
+                    "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}] if cache
+                    else system,
                     "messages": [{"role": "user", "content": user}],
                 },
                 timeout=config.LLM_TIMEOUT * (2 if use_smart else 1),
@@ -109,7 +113,10 @@ def generate(system: str, user: str, max_tokens: int = 400, smart: bool = False)
             r.raise_for_status()
             data = r.json()
             u = data.get("usage") or {}
-            _record(u.get("input_tokens", 0), u.get("output_tokens", 0), config.SMART_COST_FACTOR if use_smart else 1.0)
+            # Cached reads cost a tenth of normal input, writing the cache a quarter more (Anthropic pricing)
+            billed_in = (u.get("input_tokens", 0) + 1.25 * u.get("cache_creation_input_tokens", 0)
+                         + 0.1 * u.get("cache_read_input_tokens", 0))  # fmt: skip
+            _record(round(billed_in), u.get("output_tokens", 0), config.SMART_COST_FACTOR if use_smart else 1.0)
             return "".join(b.get("text", "") for b in data["content"]).strip()
 
         r = httpx.post(

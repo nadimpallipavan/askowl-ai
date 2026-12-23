@@ -99,3 +99,15 @@ def test_homepage_chat_presents_askowl_to_new_customers(client, monkeypatch):
     assert "/app/#signup" in a["answer"] and "{signup_url}" not in a["answer"]
     a = client.post(f"/api/public/{slug}/ask", json={"question": "can customers book appointments?"}).json()
     assert not a.get("booking") and "free times" in a["answer"]  # asking about the feature, not booking
+
+
+def test_every_way_of_asking_to_sign_up_gets_the_steps(client, monkeypatch):
+    boss = signup(client, "askowl", f"boss-{uuid.uuid4().hex[:8]}@askowlsignup.com")
+    slug = boss["org"]["slug"]
+    monkeypatch.setattr(config, "DEMO_BUSINESS", slug)
+    with SessionLocal() as db:
+        site_faq.sync(db)
+    for q in ("how can i egister", "how do i regster", "registration", "create account", "how to join", "signup",
+              "how can i singup", "can i try it", "how i can use it", "i want to take u service"):  # fmt: skip
+        a = client.post(f"/api/public/{slug}/ask", json={"question": q}).json()
+        assert not a["handoff"] and "/app/#signup" in a["answer"], q

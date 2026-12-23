@@ -39,7 +39,7 @@ Great! Here's how to start, it takes about 15 minutes and the first 14 days are 
 5. Copy your one line of chat code and paste it into your website. Your chat is live.
 Choose a plan any time during the trial: Starter $19, Growth $49 or Pro $99 a month. If you'd like help, leave your email here and our team will set it up with you.
 
-## How do I sign up and get started?
+## How do I sign up, register or create an account?
 Click Start free trial at {signup_url}. Sign up with your work email or Google, confirm your email, then follow the Start here page in your dashboard: import your website, check the answers, and add the chat to your site. No card is needed for the trial.
 
 ## How do I add the chat to my website?
@@ -136,13 +136,13 @@ The chat code is the finished chat bubble: paste one line into your website and 
 AskOwl answers only from your own information and checks every price and number before saying it, so it doesn't invent answers. It hands off to your team with the customer's details instead of leaving them stuck, learns from your team's answers, answers phone calls as well as chat, and sets up in about 15 minutes for $19 a month.
 
 ## Can one company have several accounts?
-Each company has one AskOwl business, and colleagues join it as team members. If someone from your company signs up separately, AskOwl asks the owner to invite them instead. Owners and admins manage settings; agents answer chats.
+Each company has one AskOwl business, and colleagues join it as team members. If someone from your company signs up separately, AskOwl asks the owner to invite them instead. Owners and admins manage settings; agents answer chats. New to AskOwl? Start your own business's free trial at {signup_url}.
 
 ## How do I add my team?
 Log in, open Team, and click Invite someone. Owners and admins can manage settings, and agents can answer chats and tickets.
 
 ## How do I log in?
-Click Log in at the top of the AskOwl website, then use your email and password, or Google if that's how you signed up. New here? Click Start free trial.
+Click Log in at the top of the AskOwl website, then use your email and password, or Google if that's how you signed up. New here? Start your free trial at {signup_url}, it takes a minute and no card is needed.
 
 ## I forgot my password
 On the log in page, click Forgot password? and enter your email. We'll send you a link to choose a new password.
