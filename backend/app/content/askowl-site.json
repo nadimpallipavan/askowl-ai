@@ -1,0 +1,14 @@
+{
+  "_about": "How the chat on AskOwl's own homepage (DEMO_BUSINESS) presents itself. Applied on every deploy by site_faq.py.",
+  "name": "AskOwl",
+  "greeting": "Hi! I'm AskOwl's assistant. Ask me anything about putting an AI receptionist on your website and phone: prices, setup, how it works.",
+  "intake_questions": [
+    {
+      "id": "qbiz",
+      "label": "What kind of business do you run?",
+      "kind": "text",
+      "required": false
+    }
+  ],
+  "ai_tone": "friendly"
+}

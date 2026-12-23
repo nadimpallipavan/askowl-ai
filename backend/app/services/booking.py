@@ -134,8 +134,16 @@ _ELSEWHERE = re.compile(
 )
 
 
+# Asking ABOUT booking, not to book: "can customers book appointments?", "can it book on the phone?"
+_ABOUT_FEATURE = re.compile(
+    r"\b(can|do|does|will|could|would)\s+(my\s+|your\s+|the\s+)?(customers?|clients?|patients?|guests?|people|users?|"
+    r"callers?|visitors?|it|askowl|the (bot|assistant|chat|ai))\b",
+    re.I,
+)
+
+
 def wants_booking(message: str) -> bool:
-    if _CHANGE.search(message) or _ELSEWHERE.search(message):
+    if _CHANGE.search(message) or _ELSEWHERE.search(message) or _ABOUT_FEATURE.search(message):
         return False
     return bool(_BOOK.search(message) or _BOOK_TYPO.search(message))
 

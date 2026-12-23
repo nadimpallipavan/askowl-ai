@@ -81,3 +81,21 @@ def test_page_views_dont_write_every_time():
     assert FakeDb.commits == 1
     install.seen(FakeDb(), org, "https://shop.example.com", "", now + timedelta(minutes=6))
     assert FakeDb.commits == 2
+
+
+def test_homepage_chat_presents_askowl_to_new_customers(client, monkeypatch):
+    boss = signup(client, "askowl", f"boss-{uuid.uuid4().hex[:8]}@askowlsite.com")
+    slug = boss["org"]["slug"]
+    monkeypatch.setattr(config, "DEMO_BUSINESS", slug)
+    client.put("/api/settings/intake", headers=boss["headers"],
+               json={"questions": [{"label": "What's your account number?", "kind": "text", "required": True}]})
+    with SessionLocal() as db:
+        site_faq.sync(db)
+    cfg = client.get(f"/api/public/{slug}/config").json()
+    assert cfg["name"] == "AskOwl" and "AskOwl's assistant" in cfg["greeting"]
+    assert [q["label"] for q in cfg["intake"]] == ["What kind of business do you run?"]  # no account number
+    assert not cfg["intake"][0]["required"]
+    a = client.post(f"/api/public/{slug}/ask", json={"question": "how do I sign up"}).json()
+    assert "/app/#signup" in a["answer"] and "{signup_url}" not in a["answer"]
+    a = client.post(f"/api/public/{slug}/ask", json={"question": "can customers book appointments?"}).json()
+    assert not a.get("booking") and "free times" in a["answer"]  # asking about the feature, not booking
