@@ -361,6 +361,10 @@ async function refreshBadge() {
     const g = a.knowledge_gaps.filter(x => x.open && !x.answerable_now).length;
     $("gapBadge").textContent = g;
     $("gapBadge").classList.toggle("hidden", !g);
+    if (!isAgent()) {
+      const n = (await api("/api/learn")).suggestions.length;
+      $("kbBadge").textContent = n; $("kbBadge").classList.toggle("hidden", !n);
+    }
   } catch {}
 }
 
@@ -596,12 +600,42 @@ $("deleteReport").onclick = async () => {
 };
 
 // ---------------- Knowledge base ----------------
+// Teach AskOwl: answers the team gave, approved with one click so AskOwl answers them itself next time.
+async function loadLearn() {
+  if (isAgent()) return;
+  const [r, a] = await Promise.all([api("/api/learn"), api("/api/analytics?days=30").catch(() => null)]);
+  const list = r.suggestions;
+  $("learnCard").classList.toggle("hidden", !list.length);
+  $("learnCount").textContent = list.length || "";
+  $("kbBadge").textContent = list.length; $("kbBadge").classList.toggle("hidden", !list.length);
+  $("learnList").innerHTML = list.map(s => `
+    <form class="learn-item" data-learn="${s.id}">
+      <label>Customer asked<input name="question" value="${esc(s.question)}" maxlength="500"></label>
+      <label>${s.by ? `${esc(s.by[0].toUpperCase() + s.by.slice(1))} answered` : "Your team answered"}<textarea name="answer" rows="3" maxlength="3000">${esc(s.answer)}</textarea></label>
+      <div class="row"><button class="primary">Teach AskOwl</button><button type="button" class="ghost" data-dismiss="${s.id}">Not useful</button></div>
+    </form>`).join("");
+  $("learnList").querySelectorAll("[data-learn]").forEach(f => f.onsubmit = async e => {
+    e.preventDefault();
+    try {
+      const out = await api(`/api/learn/${f.dataset.learn}/approve`, {method: "POST", json: {question: f.question.value, answer: f.answer.value}});
+      toast(`AskOwl learned it${out.tickets_closed ? ` and closed ${out.tickets_closed} waiting question(s)` : ""}`); loaders.knowledge();
+    } catch (ex) { toast(ex.message); }
+  });
+  $("learnList").querySelectorAll("[data-dismiss]").forEach(b => b.onclick = async () => {
+    try { await api(`/api/learn/${b.dataset.dismiss}/dismiss`, {method: "POST"}); toast("Removed"); loadLearn(); } catch (ex) { toast(ex.message); }
+  });
+  const open = a ? a.knowledge_gaps.filter(g => g.open && !g.answerable_now) : [];
+  $("gapsHint").classList.toggle("hidden", !open.length);
+  if (open.length) $("gapsHint").innerHTML = `<b>${open.length} question${open.length > 1 ? "s" : ""} customers asked that your documents don't answer yet.</b> <span class="muted small">For example: “${esc(open[0].question.slice(0, 90))}”.</span> <a class="link" data-go="insights">Answer them in Insights</a> and AskOwl answers them from then on.`;
+}
+
 loaders.knowledge = async () => {
+  loadLearn().catch(() => {});
   const [docs, imports] = await Promise.all([api("/api/documents"), api("/api/documents/imports")]);
   if (imports[0]) showImport(imports[0]);
   if (imports[0]?.status === "running" && !importTimer) watchImport(imports[0].id).catch(() => {});
   $("docTable").querySelector("tbody").innerHTML = docs.length ? docs.map(d => `
-    <tr><td>${d.source_url ? `<span class="tag gray">Website</span> <a href="${esc(d.source_url)}" target="_blank" rel="noopener">${esc(d.filename)}</a>` : esc(d.filename)}${d.internal ? ` <span class="tag warn">Team only</span>` : ""}${d.removed ? `<div class="removed">🔒 Removed for safety: ${esc(d.removed)}</div>` : ""}</td><td>${d.chunk_count}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td>${when(d.created_at)}</td>
+    <tr><td>${d.source_url ? `<span class="tag gray">Website</span> <a href="${esc(d.source_url)}" target="_blank" rel="noopener">${esc(d.filename)}</a>` : esc(d.filename)}${d.internal ? ` <span class="tag warn">Team only</span>` : ""}${d.removed ? `<div class="removed">🔒 Removed for safety: ${esc(d.removed)}</div>` : ""}${(d.tips || []).map(t => `<div class="doc-tip">💡 ${esc(t)}</div>`).join("")}</td><td>${d.chunk_count}</td><td>${(d.chars / 1000).toFixed(1)}k chars</td><td>${when(d.created_at)}</td>
     <td class="doc-acts"><button class="ghost small-btn" data-internal="${d.id}" data-on="${d.internal ? 1 : 0}" title="${d.internal ? "Let the assistant use this with customers again" : "Keep it for your team; the assistant never uses it with customers"}">${d.internal ? "Use in answers" : "Team only"}</button><button class="danger" data-del="${d.id}" data-name="${esc(d.filename)}">Remove</button></td></tr>`).join("")
     : `<tr><td colspan="5" class="muted">No documents yet. Upload your FAQs, price list, policies or manuals.</td></tr>`;
 };
@@ -662,26 +696,40 @@ async function uploadFiles(fileList) {
     const r = await api("/api/documents", {method: "POST", form});
     const errs = r.errors.map(e => `<div class="err">${esc(e.filename)}: ${esc(e.error)}</div>`).join("");
     const cleaned = r.added.filter(d => d.removed);
-    $("uploadMsg").innerHTML = `<p class="muted">Added ${r.added.length} file(s).</p>${cleaned.map(d => `<p class="removed">🔒 In ${esc(d.filename)} we removed ${esc(d.removed)} before saving. Customers and the AI never see them.</p>`).join("")}${errs}`;
+    const tipped = r.added.filter(d => (d.tips || []).length);
+    $("uploadMsg").innerHTML = `<p class="muted">Added ${r.added.length} file(s).</p>${tipped.map(d => `<p class="doc-tip">💡 <b>${esc(d.filename)}:</b> ${d.tips.map(esc).join(" ")}</p>`).join("")}${cleaned.map(d => `<p class="removed">🔒 In ${esc(d.filename)} we removed ${esc(d.removed)} before saving. Customers and the AI never see them.</p>`).join("")}${errs}`;
   } catch (ex) { $("uploadMsg").innerHTML = `<div class="err">${esc(ex.message)}</div>`; }
   $("fileInput").value = "";
   loaders.knowledge();
 }
 
 // ---------------- Playground ----------------
+// Try it keeps the conversation (like the website chat), so follow-up questions can be tested.
+let pgHistory = [];
+function pgRender() {
+  $("pgThread").innerHTML = pgHistory.map(([role, text, meta]) => role === "customer"
+    ? `<div class="bubble visitor"><span class="by">You (as a customer)</span>${esc(text)}</div>`
+    : `<div class="bubble ai">${meta || ""}${esc(text)}</div>`).join("");
+  $("askReset").classList.toggle("hidden", !pgHistory.length);
+  const t = $("pgThread"); t.scrollTop = t.scrollHeight;
+}
+$("askReset").onclick = () => { pgHistory = []; $("answer").innerHTML = ""; pgRender(); $("q").focus(); };
 async function ask(e) {
   e.preventDefault();
   const q = $("q").value.trim();
   if (!q) return ($("answer").innerHTML = `<div class="err">Type a question first.</div>`);
   const btn = e.target.querySelector("button"); btn.disabled = true;
   try {
-    const a = await api("/api/ask", {method: "POST", json: {question: q}});
+    const history = pgHistory.map(([r, t]) => [r, t]).slice(-8);
+    const a = await api("/api/ask", {method: "POST", json: {question: q, history}});
     const tag = a.handoff ? `<span class="tag warn">Goes to your team</span>` : `<span class="tag ok">Answered by AI</span>`;
-    const src = a.sources.length ? `Source: ${esc(a.sources[0].section)} (${esc(a.sources[0].source)})` : "";
-    $("answer").innerHTML = `<div class="bubble">${tag} <span class="muted small">ticket #${a.ticket_id} · ${howFound(a)}</span>\n\n${esc(a.answer)}</div><div class="muted small" style="margin-top:6px">${src}</div>`;
+    const src = a.sources.length ? ` · Source: ${esc(a.sources[0].section)} (${esc(a.sources[0].source)})` : "";
+    const meta = `<span class="by">${tag} <span class="muted small">ticket #${a.ticket_id} · ${howFound(a)}${src}</span></span>`;
+    pgHistory.push(["customer", q, ""], ["assistant", a.answer, meta]);
+    $("q").value = ""; $("answer").innerHTML = ""; pgRender();
     refreshBadge();
   } catch (ex) { $("answer").innerHTML = `<div class="err">${esc(ex.message)}</div>`; }
-  btn.disabled = false;
+  btn.disabled = false; $("q").focus();
 }
 
 // ---------------- Tickets ----------------
@@ -1138,7 +1186,7 @@ document.addEventListener("click", async e => {
 const HOOK_STYLE = {slack: "Slack", discord: "Discord", json: "Any tool"};
 const HOOK_EVENT_NAMES = {
   "handoff.created": "New handoff", "handoff.updated": "Handoff changed",
-  "appointment.booked": "Appointment booked", "appointment.cancelled": "Appointment cancelled", "appointment.rescheduled": "Appointment moved", "call.ended": "Call ended", "test": "Test",
+  "appointment.booked": "Appointment booked", "appointment.cancelled": "Appointment cancelled", "appointment.rescheduled": "Appointment moved", "call.ended": "Call ended", "conversation.message": "Team replied (API)", "test": "Test",
 };
 const hookResult = d => !d ? `<span class="muted">Nothing sent yet</span>`
   : d.ok ? `<span class="tag ok">Delivered</span> <span class="muted small">${esc(HOOK_EVENT_NAMES[d.event] || d.event)} · ${when(d.at)}</span>`
@@ -1903,6 +1951,32 @@ function showBrand(s) {
   paintPreview(brandState.color, brandState.name, brandState.logo, brandState.greeting);
 }
 $("brandColor").addEventListener("input", (e) => paintPreview(e.target.value, brandState.name, brandState.logo));
+// Match my website: suggest colour and logo from the homepage, preview them, save on "Use these".
+$("matchForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const url = e.target.url.value.trim(), out = $("matchOut"), btn = $("matchGo");
+  if (!url) { out.hidden = false; out.innerHTML = `<span class="err">Enter your website address.</span>`; return; }
+  btn.disabled = true; btn.textContent = "Reading your website…"; out.hidden = true;
+  try {
+    const r = await api("/api/settings/match-website", {method: "POST", json: {url}});
+    out.hidden = false;
+    if (!r.color && !r.logo_url) { out.innerHTML = `<span class="muted">We couldn't find a brand colour or logo on that page. Pick a colour and upload your logo below.</span>`; return; }
+    const from = {theme: "your website's theme colour", brand: "your website's brand colour", page: "the colour your buttons and links use"}[r.color_from] || "";
+    out.innerHTML = `<div class="match-found">
+        ${r.color ? `<span class="swatch" style="background:${esc(r.color)}"></span><span><b>${esc(r.color.toUpperCase())}</b><span class="muted small"> from ${from}</span></span>` : ""}
+        ${r.logo_url ? `<img class="match-logo" src="${esc(r.logo_url)}" alt="Logo found on your website" referrerpolicy="no-referrer"><span class="muted small">Logo found</span>` : ""}
+      </div>
+      <div class="row"><button type="button" class="primary" id="matchUse">Use these</button><span class="muted small">You can still change them below.</span></div>`;
+    if (r.color) { $("brandColor").value = r.color; paintPreview(r.color, brandState.name, r.logo_url || brandState.logo); }
+    $("matchUse").onclick = async () => {
+      try {
+        showBrand(await api("/api/settings/match-website/apply", {method: "POST", json: {color: r.color || null, logo_url: r.logo_url || null}}));
+        out.innerHTML = `<span class="ok-t">✓ Saved. Your chat now matches your website.</span>`;
+      } catch (ex) { out.innerHTML = `<span class="err">${esc(ex.message)}</span>`; }
+    };
+  } catch (ex) { out.hidden = false; out.innerHTML = `<span class="err">${esc(ex.message)}</span>`; }
+  finally { btn.disabled = false; btn.textContent = "Match my website"; }
+});
 $("brandSave").addEventListener("click", async () => {
   try {
     showBrand(await api("/api/settings", {method: "PATCH", json: {widget_color: $("brandColor").value}}));
@@ -2914,6 +2988,14 @@ document.addEventListener("click", async (e) => {
 });
 
 $("fileInput").onchange = (e) => uploadFiles(e.target.files);
+// A starter document in the shape that answers best: one topic per heading, exact facts, FAQs as questions.
+$("kbTemplate").onclick = () => {
+  const name = session.get()?.org?.name || "Our business";
+  const text = `# ${name}\n\n## About us\nWhat you do, who for, and what makes you different, in two or three sentences.\n\n## Opening hours\nMonday to Friday: 9am to 6pm\nSaturday: 10am to 2pm\nSunday: closed\nHolidays: say which days you close.\n\n## Address and parking\nStreet, city, and where to park. Mention public transport if useful.\n\n## Services and prices\n- Service one: $00, takes 30 minutes. What's included.\n- Service two: $00, takes 60 minutes. What's included.\n\n## Booking, changes and cancellations\nHow to book, how much notice you need to change or cancel, and any fee.\n\n## Payment\nWhich cards and payment methods you take, deposits, and insurance if it applies.\n\n## Do you take walk-ins?\nYes or no, and when.\n\n## Do you have a refund policy?\nWhen refunds are given and how long they take.\n\n## (Add the questions customers ask you most, each as its own heading)\nThe answer, with the exact facts.\n`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type: "text/markdown"}));
+  a.download = "AskOwl starter template.md"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
 const drop = $("drop");
 ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));

@@ -21,6 +21,7 @@ from app.api.routes import (
     hq,
     inbox,
     invoices,
+    learn,
     numbers,
     public,
     push,
@@ -69,6 +70,7 @@ modules = (
     channels,
     actions,
     tools,
+    learn,
 )
 for module in modules:
     api_router.include_router(module.router)

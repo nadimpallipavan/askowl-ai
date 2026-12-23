@@ -11,11 +11,14 @@ from app.services import translate
 
 TEXT = {
     "en": {
-        "handoff": "That's a good one for our team. I've passed it on so the right person can help you.",
+        "handoff": "I don't have that detail yet, so I've passed your question to our team. The right person will "
+        "get back to you.",
         "handoff_partial": "I've passed your message to our team so they can confirm the rest.",
         "handoff_more": "Got it, I've added that for the team. They'll see the whole conversation.",
         "complaint": "I'm really sorry about that. I've passed this to our team right away so a person can look "
         "into it and make it right.",
+        "clarify": "Happy to help! Could you tell me a little more about what you're looking for?",
+        "clarify_topics": "Happy to help! I can answer questions about {topics}. What would you like to know?",
         "guardrail": "I'm here to help with questions about our business, so I can't do that. What would you like "
         "to know?",
         "private_removed": "For your safety I removed the card or ID number from your message, so it isn't stored. "
@@ -101,11 +104,13 @@ TEXT = {
         "Need to change or cancel? {link}\n",
     },
     "es": {
-        "handoff": "Esa es una buena pregunta para nuestro equipo. Ya se la pasé para que la persona indicada "
-        "le ayude.",
+        "handoff": "Todavía no tengo ese dato, así que le pasé su pregunta a nuestro equipo. La persona indicada le "
+        "responderá pronto.",
         "handoff_partial": "Le pasé su mensaje a nuestro equipo para que confirme lo demás.",
         "handoff_more": "Entendido, lo agregué para el equipo. Verán toda la conversación.",
         "complaint": "Lo siento mucho. Ya se lo pasé a nuestro equipo para que una persona lo revise y lo resuelva.",
+        "clarify": "¡Con gusto le ayudo! ¿Me puede contar un poco más sobre lo que busca?",
+        "clarify_topics": "¡Con gusto le ayudo! Puedo responder preguntas sobre {topics}. ¿Qué le gustaría saber?",
         "guardrail": "Estoy aquí para ayudar con preguntas sobre nuestro negocio, así que no puedo hacer eso. "
         "¿Qué le gustaría saber?",
         "private_removed": "Por su seguridad quité el número de tarjeta o identificación de su mensaje, así que no se "

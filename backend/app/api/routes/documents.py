@@ -22,6 +22,7 @@ def _doc(d: Document) -> dict:
         "source_url": d.source_url,
         "removed": d.removed or "",
         "internal": bool(d.internal),
+        "tips": [t for t in (d.tips or "").split("\n") if t],
         "created_at": d.created_at.isoformat(),
     }
 

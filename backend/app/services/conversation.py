@@ -67,7 +67,7 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
         more = i18n.say(lang, "handoff_more")
         partial = i18n.say(lang, "handoff_partial")
         answer.answer = answer.answer.replace(partial, more) if partial in answer.answer else more
-    ticket = tickets.create(db, org, answer, channel="web", chat_id=chat.id)
+    ticket = tickets.create(db, org, answer, channel=chat.channel or "web", chat_id=chat.id)
     m = chats.add(db, chat, "ai", answer.answer, ticket_id=ticket.id)
     out: dict = {
         "answer": answer.answer,
@@ -75,6 +75,7 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
         "ticket_id": ticket.id,
         "message_id": m.id,
         "translated": answer.translated,
+        "sources": [{"source": x["source"], "section": x["section"]} for x in answer.sources],
     }
     if answer.handoff and chat.status == "ai":
         chat.status = "waiting"  # shows at the top of the team's Inbox

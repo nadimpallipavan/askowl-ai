@@ -172,6 +172,7 @@ class Document(Base):
     source_url: Mapped[str] = mapped_column(String(500), default="")  # set for pages imported from a website
     removed: Mapped[str] = mapped_column(String(200), default="")  # private details taken out, e.g. "1 password"
     internal: Mapped[bool] = mapped_column(Boolean, default=False)  # team only: never used in answers to customers
+    tips: Mapped[str] = mapped_column(Text, default="")  # how to make it answer better, one per line
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
     chunks: Mapped[list["Chunk"]] = relationship(back_populates="document", cascade="all, delete-orphan")
@@ -426,6 +427,22 @@ class CustomAction(Base):
     uses: Mapped[int] = mapped_column(Integer, default=0)
     last_status: Mapped[str] = mapped_column(String(200), default="")
     last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class AnswerSuggestion(Base):
+    """An answer the team gave a customer, offered back to the owner: one click and AskOwl answers that
+    question itself next time (see learn.py)."""
+
+    __tablename__ = "answer_suggestions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    org_id: Mapped[int] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
+    ticket_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    question: Mapped[str] = mapped_column(String(500))
+    answer: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending | approved | dismissed
+    by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
 
 

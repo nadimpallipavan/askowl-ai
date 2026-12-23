@@ -78,7 +78,13 @@
 <pre data-lang="curl"><code>curl https://<span class="host">srv2272263.hstgr.cloud</span>/v1/answers \
   -H "Authorization: Bearer $ASKOWL_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"question": "Do you take Delta Dental?"}'</code></pre>
+  -d '{"question": "Do you take Delta Dental?"}'
+
+# The follow-up, in the same conversation:
+curl https://<span class="host">srv2272263.hstgr.cloud</span>/v1/answers \
+  -H "Authorization: Bearer $ASKOWL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"question": "And is a cleaning covered?", "conversation_id": 311}'</code></pre>
 <pre data-lang="js" hidden><code>// Node.js 18+ (runs on your server, never in the browser)
 const res = await fetch("https://<span class="host">srv2272263.hstgr.cloud</span>/v1/answers", {
   method: "POST",
@@ -102,8 +108,10 @@ print(r.json()["answer"])</code></pre>
       </div>
       <p>The reply:</p>
 <pre class="out"><code>{
+  "conversation_id": 311,
   "answer": "Yes, we accept Delta Dental, Aetna, Cigna and MetLife.",
   "handoff": false,
+  "human": false,
   "lang": "en",
   "translated": false,
   "sources": [{"source": "insurance.md", "section": "Insurance"}],
@@ -144,16 +152,22 @@ print(r.json()["answer"])</code></pre>
     <section id="answers">
       <h2>Answers</h2>
       <div class="ep"><span class="m post">POST</span><code>/v1/answers</code></div>
-      <p>Answers a customer's question from your own information, exactly as the chat and phone do, in English or Spanish. Every question is saved as a ticket, so it shows in your dashboard and Insights.</p>
+      <p>Answers a customer's question from your own information, exactly as the website chat does, in English or Spanish, with the same guardrails, order lookups and hand-offs. Every conversation shows in your team's Inbox and in Insights.</p>
+      <p><b>Conversations:</b> the first answer gives you a <code>conversation_id</code>. Send it with the customer's next message so AskOwl understands follow-ups like “and how much is that?”. Leave it out to start a new conversation.</p>
       <table class="ref">
         <thead><tr><th scope="col">Field</th><th scope="col">Type</th><th scope="col">Description</th></tr></thead>
         <tbody>
-          <tr><td><code>question</code></td><td>string, required</td><td>What the customer asked, up to 1,000 characters.</td></tr>
+          <tr><td><code>question</code></td><td>string, required</td><td>What the customer asked, up to 1,000 characters. Card and social security numbers are removed before it's saved.</td></tr>
+          <tr><td><code>conversation_id</code></td><td>integer</td><td>Continue this conversation (from the last answer). Leave out to start a new one.</td></tr>
           <tr><td><code>lang</code></td><td>string</td><td><code>"en"</code> or <code>"es"</code>. Leave out to work it out from the question (Spanish must be on in Settings).</td></tr>
           <tr><td><code>customer</code></td><td>string</td><td>Optional: who asked, such as a name, email or your own user ID. Shown on the ticket.</td></tr>
         </tbody>
       </table>
-      <p>Returns <code>answer</code>, <code>handoff</code>, <code>lang</code>, <code>translated</code>, <code>sources</code> and <code>ticket_id</code>.</p>
+      <p>Returns <code>conversation_id</code>, <code>answer</code>, <code>handoff</code>, <code>human</code>, <code>lang</code>, <code>translated</code>, <code>sources</code> and <code>ticket_id</code>. When someone from your team has joined the conversation from the Inbox, <code>human</code> is <code>true</code> and <code>answer</code> is <code>null</code>: AskOwl stays quiet and your team replies.</p>
+      <div class="ep"><span class="m get">GET</span><code>/v1/conversations/{id}?after=0</code></div>
+      <p>Every message so far, oldest first, with <code>sender</code>: <code>visitor</code> (your customer), <code>ai</code>, <code>agent</code> (your team) or <code>system</code>. Pass the last message <code>id</code> you have as <code>after</code> to get only new ones, such as your team's reply. Or get replies pushed to you with the <code>conversation.message</code> <a href="#webhooks">webhook</a>.</p>
+      <div class="ep"><span class="m post">POST</span><code>/v1/conversations/{id}/end</code></div>
+      <p>The customer left: the conversation is closed in the Inbox.</p>
     </section>
 
     <section id="tickets">
@@ -192,7 +206,7 @@ print(r.json()["answer"])</code></pre>
       <div class="ep"><span class="m post">POST</span><code>/v1/knowledge</code></div>
 <pre class="out"><code>{"title": "Holiday hours", "text": "## Holiday hours\nWe're closed December 24 to 26.",
  "source_url": "https://example.com/holidays"}</code></pre>
-      <p>Teaches it something new, used for answers straight away. Plain text or Markdown; <code>##</code> headings split it into sections. Handy for syncing price lists or policies from your own system.</p>
+      <p>Teaches it something new, used for answers straight away. Plain text or Markdown; <code>##</code> headings split it into sections. Handy for syncing price lists or policies from your own system. Add <code>"team_only": true</code> to keep a document for your team: AskOwl never uses it with customers. Card numbers, passwords and keys are removed before it's saved.</p>
       <div class="ep"><span class="m del">DELETE</span><code>/v1/knowledge/{id}</code></div>
       <p>Removes a document.</p>
     </section>
@@ -222,6 +236,7 @@ print(r.json()["answer"])</code></pre>
           <tr><td><code>appointment.booked</code></td><td>An appointment was booked.</td></tr>
           <tr><td><code>appointment.cancelled</code></td><td>An appointment was cancelled.</td></tr>
           <tr><td><code>call.ended</code></td><td>A phone call ended, with its summary and transcript.</td></tr>
+          <tr><td><code>conversation.message</code></td><td>Your team replied in a conversation started through the API, so your app can show it: <code>conversation_id</code>, <code>name</code>, <code>text</code>.</td></tr>
         </tbody>
       </table>
 <pre class="out"><code>{"id": "evt_9f2c...", "event": "handoff.created", "created_at": "2026-12-15T02:14:09Z",

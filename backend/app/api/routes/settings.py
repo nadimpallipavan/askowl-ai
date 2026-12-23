@@ -19,6 +19,7 @@ from app.services import (
     logo,
     office,
     semantic,
+    site_style,
     translate,
     voice,
     voices,
@@ -102,6 +103,39 @@ async def upload_logo(file: UploadFile = File(...), cur: Current = Depends(admin
         logo.save(cur.org, data)
     except logo.LogoError as e:
         raise HTTPException(400, str(e)) from e
+    db.commit()
+    return _settings(cur.org)
+
+
+class StyleIn(BaseModel):
+    url: str = Field(..., min_length=4, max_length=500)
+
+
+class StyleApplyIn(BaseModel):
+    color: str | None = Field(None, pattern=r"^#[0-9a-fA-F]{6}$")
+    logo_url: str | None = Field(None, max_length=1000)
+
+
+@router.post("/match-website")
+def match_website(body: StyleIn, cur: Current = Depends(admin)):
+    """Match my website: the colour and logo AskOwl suggests from the business's homepage (nothing saved)."""
+    if not _check_limit.allow(f"style:{cur.org.id}"):
+        raise HTTPException(429, "Please wait a few minutes before trying again.")
+    try:
+        return site_style.suggest(body.url)
+    except site_style.StyleError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/match-website/apply")
+def apply_website_style(body: StyleApplyIn, cur: Current = Depends(admin), db: Session = Depends(get_db)):
+    if body.color:
+        cur.org.widget_color = body.color.lower()
+    if body.logo_url:
+        try:
+            logo.save(cur.org, site_style.fetch_logo(body.logo_url))
+        except (site_style.StyleError, logo.LogoError) as e:
+            raise HTTPException(400, str(e)) from e
     db.commit()
     return _settings(cur.org)
 

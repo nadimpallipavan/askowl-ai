@@ -48,6 +48,7 @@ EVENTS = {
     "appointment.cancelled": "An appointment was cancelled",
     "appointment.rescheduled": "A customer moved their appointment to another time",
     "call.ended": "A phone call ended (with its summary and full transcript)",
+    "conversation.message": "Your team replied in a conversation started through the API (so your app can show it)",
 }
 KEEP_DELIVERIES = 50
 RETRY_DELAYS = (0, 5, 30)  # seconds before each attempt
@@ -210,6 +211,9 @@ def summary(event: str, data: dict) -> str:
         who = data.get("caller") or "A caller"
         how = f"{data.get('length') or 'ended'}, {data.get('outcome_label', '').lower()}"
         return f"Call from {who} ({how}): {data.get('summary', '')}"
+    if event == "conversation.message":
+        who = data.get("name") or "Your team"
+        return f"{who} replied in conversation #{data.get('conversation_id')}: {data.get('text', '')}"
     return "Test message from AskOwl: your webhook works."
 
 

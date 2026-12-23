@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import config
-from app.db.models import Document, MetricSnapshot, Organization, PhoneNumber, Ticket, User, VoiceCall
+from app.db.models import Document, MetricSnapshot, Organization, PhoneNumber, Ticket, ToolServer, User, VoiceCall
 from app.services import email, llm, numbers, plans, semantic, translate, usage
 from app.version import VERSION
 
@@ -82,6 +82,15 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
     live = _counts(db, Ticket.org_id, Ticket.channel.in_(("web", "voice", "api")))  # real customers, not Try it
     calls = _counts(db, VoiceCall.org_id, VoiceCall.provider != "test")
     ai = usage.by_business(db)
+    tried = _counts(db, Ticket.org_id, Ticket.channel == "playground")
+    waiting = _counts(db, Ticket.org_id, Ticket.status == "handoff", Ticket.channel != "playground")
+    stale = _counts(db, Ticket.org_id, Ticket.status == "handoff", Ticket.channel != "playground",
+                    Ticket.created_at < now - timedelta(days=1))  # fmt: skip
+    tool_errors: dict[int, int] = {}
+    servers = select(ToolServer.org_id, ToolServer.last_status).where(ToolServer.active.is_(True))
+    for org_id, status in db.execute(servers):
+        if (status or "").startswith("Error"):
+            tool_errors[org_id] = tool_errors.get(org_id, 0) + 1
     rate = config.VOICE_COST_PER_MINUTE.get("telnyx", 0.015)
     owners: dict[int, str] = {}
     for org_id, addr in db.execute(select(User.org_id, User.email).where(User.role == "owner").order_by(User.id)):
@@ -119,7 +128,15 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
             "ai_replies_month": ai.get(org.id, {}).get("calls", 0),
             "ai_limit": plans.ai_limit(org),
             "ai_cost_month": round(ai.get(org.id, {}).get("cost", 0.0), 4),
+            "email_verified": bool(org.email_verified),
+            "widget_host": org.widget_seen_host or "",
+            "widget_seen_at": _aware(org.widget_seen_at).isoformat() if org.widget_seen_at else None,
+            "tried": tried.get(org.id, 0) > 0,
+            "waiting": waiting.get(org.id, 0),
+            "waiting_over_day": stale.get(org.id, 0),
+            "tool_errors": tool_errors.get(org.id, 0),
         }
+        row.update(_health(row))
         # What this business costs AskOwl this month (AI + phone minutes + numbers), and what's left over.
         phone_cost = row["minutes_month"] * rate + row["numbers"] * 1.0
         row["cost_month"] = round(row["ai_cost_month"] + phone_cost, 4)
@@ -130,6 +147,42 @@ def businesses(db: Session, query: str = "", status: str = "") -> list[dict]:
             continue
         out.append(row)
     return out
+
+
+SETUP_STEPS = (("email_verified", "Email confirmed"), ("documents", "Knowledge added"), ("tried", "Answers checked"),
+               ("widget_host", "Chat on their website"), ("went_live", "Real customers"))  # fmt: skip
+
+
+def _health(r: dict) -> dict:
+    """Is this business set up, and is AskOwl working well for it? One plain verdict plus the reasons."""
+    steps = [{"key": k, "label": label, "done": bool(r.get(k))} for k, label in SETUP_STEPS]
+    done = sum(s["done"] for s in steps)
+    problems = []
+    if not r["answering"]:
+        problems.append("Assistant paused (trial ended or plan inactive)")
+    if r["tool_errors"]:
+        problems.append(f"{r['tool_errors']} connected tool server{'s' if r['tool_errors'] > 1 else ''} failing")
+    if r["waiting_over_day"]:
+        problems.append(f"{r['waiting_over_day']} customer question{'s' if r['waiting_over_day'] > 1 else ''} "
+                        "waiting over a day")  # fmt: skip
+    rate = r["solved_30d"] / r["conversations_30d"] if r["conversations_30d"] else None
+    if rate is not None and r["conversations_30d"] >= 10 and rate < 0.5:
+        problems.append(f"AI solves only {round(rate * 100)}%: their documents are missing answers")
+    if r["widget_seen_at"]:
+        quiet = (_now() - datetime.fromisoformat(r["widget_seen_at"])).days
+        if quiet >= 7:
+            problems.append(f"Chat not seen on their website for {quiet} days (removed?)")
+    if problems:
+        verdict = "problem"
+    elif done == len(steps):
+        verdict = "working"
+    elif done <= 2:
+        verdict = "not_started"
+    else:
+        verdict = "setting_up"
+    nxt = next((s["label"] for s in steps if not s["done"]), "")
+    return {"steps": steps, "steps_done": done, "verdict": verdict, "problems": problems, "next_step": nxt,
+            "solve_rate": round(rate, 3) if rate is not None else None}  # fmt: skip
 
 
 def _billing_mode() -> str:
@@ -194,6 +247,8 @@ def summary(db: Session) -> dict:
         "trial_ai_spend": round(usage.trial_spend(db, fresh=True), 4),  # all free trials, this month
         "trial_ai_budget": config.TRIAL_AI_BUDGET,
         "sources": _sources(rows),
+        "health_counts": {v: sum(1 for r in rows if r["verdict"] == v)
+                          for v in ("working", "setting_up", "not_started", "problem")},  # fmt: skip
         "profit_month": round(mrr - sum(r["cost_month"] for r in rows), 2),
         "signups": [{"date": d.isoformat(), "count": per_day[d]} for d in days],
         "billing": _billing_mode(),
@@ -241,6 +296,8 @@ def attention(rows: list[dict], now: datetime) -> list[dict]:
                     "Check it's real customer use, not a loop or abuse.",
                 )
             )
+        elif r["tool_errors"] or r["waiting_over_day"]:
+            out.append((1, r, "Something isn't working", "; ".join(r["problems"][:2]) + "."))
         elif r["status"] == "past_due":
             out.append((0, r, "Payment failed", "Their card was declined. Stripe retries; a quick email helps."))
         elif r["status"] == "trial_ended":
@@ -256,6 +313,8 @@ def attention(rows: list[dict], now: datetime) -> list[dict]:
             )
         elif r["documents"] == 0 and now - created > timedelta(days=2) and r["status"] != "early_access":
             out.append((3, r, "Never added knowledge", "Signed up but the assistant knows nothing yet."))
+        elif not r["email_verified"] and now - created > timedelta(days=1):
+            out.append((3, r, "Email not confirmed", "The assistant won't answer until they click the emailed link."))
         elif r["documents"] and not r["went_live"] and now - created > timedelta(days=5) and r["status"] == "trial":
             out.append((4, r, "Not live yet", "Has documents but no website chat or calls."))
     out.sort(key=lambda x: (x[0], -x[1].get("ai_cost_month", 0), x[1]["created_at"] or ""))  # costliest first

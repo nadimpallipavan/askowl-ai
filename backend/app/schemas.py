@@ -28,6 +28,7 @@ class AskRequest(BaseModel):
     lang: str | None = Field(None, max_length=5)  # the visitor's chosen language ("en", "es")
     visitor_id: str = Field("", max_length=40)  # website chat: the same browser keeps the same id (returning visitor)
     tz: str = Field("", max_length=60)  # website chat: the visitor's time zone, e.g. America/Chicago
+    history: list[tuple[str, str]] = Field(default_factory=list, max_length=12)  # Try it: the conversation so far
 
 
 class SettingsUpdate(BaseModel):

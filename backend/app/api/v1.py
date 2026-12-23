@@ -19,9 +19,22 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.core.ratelimit import Limiter
-from app.db.models import Document, Organization, Service, Ticket
+from app.db.models import Chat, Document, Organization, Service, Ticket
 from app.db.session import get_db
-from app.services import apikeys, booking, calls, documents, i18n, language, numbers, plans, rag, tickets
+from app.services import (
+    apikeys,
+    booking,
+    calls,
+    chats,
+    conversation,
+    documents,
+    i18n,
+    language,
+    numbers,
+    plans,
+    privacy,
+    tickets,
+)
 from app.version import VERSION
 
 RATE_LIMIT = 120  # requests a minute, per key
@@ -58,6 +71,11 @@ router = APIRouter(dependencies=[Depends(client)])
 # ---------------------------------------------------------------- inputs
 class AnswerIn(BaseModel):
     question: str = Field(..., min_length=1, max_length=1000, description="What the customer asked.")
+    conversation_id: int | None = Field(
+        None,
+        description="Continue a conversation: the conversation_id from the last answer, so follow-up questions "
+        '("and how much is that?") are understood. Leave it out to start a new conversation.',
+    )
     lang: str | None = Field(None, description='"en" or "es". Left out: worked out from the question.')
     customer: str = Field("", max_length=100, description="Optional: who asked (name, email or your own ID).")
 
@@ -81,6 +99,7 @@ class KnowledgeIn(BaseModel):
     title: str = Field(..., min_length=1, max_length=200, description="Shown as the source of answers.")
     text: str = Field(..., min_length=1, max_length=200_000, description="Plain text or Markdown (## headings).")
     source_url: str = Field("", max_length=500)
+    team_only: bool = Field(False, description="Keep it for your team: AskOwl never uses it with customers.")
 
 
 # ---------------------------------------------------------------- endpoints
@@ -102,23 +121,88 @@ def me(c: Client = Depends(client), db: Session = Depends(get_db)):
 
 @router.post("/answers", summary="Ask a question, get an answer", tags=["Answers"])
 def answer(body: AnswerIn, c: Client = Depends(client), db: Session = Depends(get_db)):
-    """Answers from the business's own information, exactly as the chat and phone do. Questions it can't
-    answer are handed to the team as a ticket (handoff: true); add the customer's details with
-    POST /v1/tickets/{id}/contact."""
+    """Answers from the business's own information, exactly as the website chat does: the same search,
+    guardrails, bookings questions, order lookups and hand-offs. Send the conversation_id from the last
+    answer to continue the conversation, so follow-ups are understood.
+
+    Conversations show in the team's Inbox. Questions it can't answer are handed to the team
+    (handoff: true); add the customer's details with POST /v1/tickets/{id}/contact. When someone from the
+    team joins (human: true), AskOwl stays quiet and their replies arrive by the conversation.message
+    webhook, or from GET /v1/conversations/{id}/messages."""
     if not plans.answering(c.org):
         raise HTTPException(403, "The assistant isn't answering: the trial has ended or the plan isn't active.")
+    question, removed = privacy.scrub_message(body.question)
     allowed = i18n.org_languages(c.org)
-    lang = language.pick(body.question, body.lang, allowed) if len(allowed) > 1 else "en"
-    a = rag.answer(db, c.org, body.question, lang)
-    t = tickets.create(db, c.org, a, channel="api", caller=body.customer)
+    lang = language.pick(question, body.lang, allowed) if len(allowed) > 1 else "en"
+    if body.conversation_id:
+        chat = _conversation(db, c, body.conversation_id)
+        if chat.status == "closed":
+            raise HTTPException(409, "This conversation has ended. Leave out conversation_id to start a new one.")
+    else:
+        chat, _key = chats.start(db, c.org, "", lang)
+        chat.channel, chat.channel_user = "api", body.customer.strip()[:80]
+        chat.visitor_name = body.customer.strip()[:100] if "@" not in body.customer else ""
+        db.commit()
+    if chat.lang != lang:
+        chat.lang = lang
+        db.commit()
+    try:
+        chats.add(db, chat, "visitor", question)
+        out = conversation.respond(db, c.org, chat, question, lang, booking_form=False)
+    except chats.ChatError as e:
+        raise HTTPException(400, str(e)) from e
+    if removed and out.get("answer"):
+        out["answer"] = i18n.say(lang, "private_removed") + "\n\n" + out["answer"]
     return {
-        "answer": a.answer,
-        "handoff": a.handoff,
-        "lang": a.lang,
-        "translated": a.translated,
-        "sources": [{"source": s["source"], "section": s["section"]} for s in a.sources],
-        "ticket_id": t.id,
+        "conversation_id": chat.id,
+        "answer": out.get("answer"),
+        "handoff": bool(out.get("handoff")),
+        "human": bool(out.get("human")),
+        "lang": lang,
+        "translated": bool(out.get("translated")),
+        "sources": out.get("sources", []),
+        "ticket_id": out.get("ticket_id"),
+        "after_hours": out.get("after_hours"),
+        "private_removed": removed,
     }
+
+
+def _conversation(db: Session, c: Client, conversation_id: int) -> Chat:
+    chat = db.get(Chat, conversation_id)
+    if not chat or chat.org_id != c.org.id or chat.channel != "api":
+        raise HTTPException(404, "Conversation not found.")
+    return chat
+
+
+@router.get("/conversations/{conversation_id}", summary="A conversation and its messages", tags=["Answers"])
+def get_conversation(
+    conversation_id: int,
+    after: int = Query(0, ge=0, description="Only messages after this message id (to fetch new ones)."),
+    c: Client = Depends(client),
+    db: Session = Depends(get_db),
+):
+    """Every message so far: the customer, AskOwl (ai), the team (agent) and notes like who's coming
+    (system). Use after= with the last id you have to get only new messages, such as a team reply."""
+    chat = _conversation(db, c, conversation_id)
+    return {
+        "conversation_id": chat.id,
+        "status": {"ai": "ai", "waiting": "waiting_for_team", "human": "with_team", "closed": "ended"}[chat.status],
+        "messages": [
+            {k: m[k] for k in ("id", "sender", "name", "text", "at") if k in m}
+            for m in chats.messages(db, chat, after)
+            if m["sender"] != "note"
+        ],
+    }
+
+
+@router.post("/conversations/{conversation_id}/end", summary="End a conversation", tags=["Answers"])
+def end_conversation(conversation_id: int, c: Client = Depends(client), db: Session = Depends(get_db)):
+    """The customer left: the conversation is closed in the Inbox. A new question starts a new one."""
+    chat = _conversation(db, c, conversation_id)
+    if chat.status != "closed":
+        chat.status = "closed"
+        db.commit()
+    return {"conversation_id": chat.id, "status": "ended"}
 
 
 def _ticket(db: Session, c: Client, ticket_id: int) -> Ticket:
@@ -221,7 +305,8 @@ def cancel(appointment_id: int, c: Client = Depends(client), db: Session = Depen
 
 def _doc(d: Document) -> dict:
     return {"id": d.id, "title": d.filename, "chars": d.chars, "sections": d.chunk_count,
-            "source_url": d.source_url, "created_at": d.created_at.isoformat()}  # fmt: skip
+            "source_url": d.source_url, "team_only": bool(d.internal), "removed": d.removed or "",
+            "created_at": d.created_at.isoformat()}  # fmt: skip
 
 
 @router.get("/knowledge", summary="What the assistant knows", tags=["Knowledge"])
@@ -239,6 +324,8 @@ def add_knowledge(body: KnowledgeIn, c: Client = Depends(client), db: Session = 
         d = documents.add_text(db, c.org, title, body.text, "text/markdown", body.source_url)
     except documents.EmptyDocumentError as e:
         raise HTTPException(400, str(e)) from e
+    if body.team_only:
+        d = documents.set_internal(db, c.org, d, True)
     return _doc(d)
 
 

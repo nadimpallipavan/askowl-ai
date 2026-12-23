@@ -953,3 +953,32 @@ select { max-width:100% } .card { min-width:0 }
 .tool-srv { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 12px }
 .tool-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; margin-bottom: 8px }
 .tool-list { display: grid; gap: 4px; margin: 6px 0 10px }
+.pg-thread { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; margin: 4px 0 12px }
+.pg-thread:empty { display: none }
+.pg-thread .bubble { max-width: 88%; white-space: pre-wrap }
+.pg-thread .by { display: block; margin-bottom: 4px; font-size: 12px }
+
+/* v0.68 Knowledge base tips */
+.tips-card summary { cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap }
+.tips-card summary::-webkit-details-marker { display: none }
+.tips-card summary::before { content: "💡" }
+.kb-rules { margin: 14px 0 12px; padding-left: 22px; line-height: 1.55 } .kb-rules li { margin: 8px 0; color: var(--muted) }
+.kb-rules b { color: var(--ink); font-weight: 600 }
+.doc-tip { font-size: 12.5px; color: #e6c48f; margin-top: 4px; line-height: 1.45; max-width: 70ch }
+:root[data-theme="light"] .doc-tip { color: #8a5a10 }
+
+/* v0.69 Match my website */
+.match-site { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 12px; margin: 6px 0 16px }
+.match-site .row input { flex: 1; min-width: 200px }
+.match-out { margin-top: 6px }
+.match-found { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px }
+.swatch { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line-2) }
+.match-logo { width: 40px; height: 40px; border-radius: 10px; object-fit: contain; background: #fff; margin-left: 10px }
+.ok-t { color: #3ccf9c }
+:root[data-theme="light"] .ok-t { color: #0d7a57 }
+.learn-card { border-color: rgba(240, 185, 107, .45) }
+.learn-item { border-top: 1px solid var(--line); padding: 14px 0 4px; display: grid; gap: 4px }
+.learn-item:first-child { border-top: 0; padding-top: 4px }
+.count-pill { font-size: 12px; padding: 2px 9px; border-radius: 99px; background: rgba(240,185,107,.16); color: #f0b96b; vertical-align: middle }
+.count-pill:empty { display: none }
+.gaps-hint { line-height: 1.6 }

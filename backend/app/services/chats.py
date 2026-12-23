@@ -92,7 +92,14 @@ def add(
         from app.services import push
 
         push.chat_message(db, chat, m.text)  # tell the team member who's in the chat
-    if sender != "visitor" and (chat.channel or "web") != "web":
+    if sender == "agent" and chat.channel == "api":
+        from app.services import webhooks  # the business's own app shows the team's reply
+
+        name = author.name if author else ""
+        webhooks.emit(db, chat.org_id, "conversation.message",
+                      {"conversation_id": chat.id, "message_id": m.id, "sender": "agent", "name": name,
+                       "text": m.text, "customer": chat.channel_user})  # fmt: skip
+    elif sender != "visitor" and (chat.channel or "web") not in ("web", "api"):
         from app.services import channels
 
         channels.dispatch(m.id)  # WhatsApp / Messenger / Instagram: send it there too
@@ -339,6 +346,13 @@ def reply(db: Session, chat: Chat, user: User, text: str) -> dict:
         raise ChatError("Type a message first.")
     m = add(db, chat, "agent", text, author=user)
     _responded(db, chat)
+    from app.db.models import Ticket
+    from app.services import learn
+
+    asked = db.scalar(select(Ticket).where(Ticket.chat_id == chat.id, Ticket.status.in_(("handoff", "closed")),
+                                           Ticket.channel != "playground").order_by(Ticket.id.desc()))  # fmt: skip
+    if asked is not None:
+        learn.offer(db, asked, text, user)  # the team answered what AskOwl passed on
     return messages(db, chat, m.id - 1)[0]
 
 

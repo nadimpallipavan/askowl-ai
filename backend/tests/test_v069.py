@@ -1,0 +1,118 @@
+"""Match my website, learning answers from the team, and asking instead of handing off unclear messages."""
+
+import io
+import uuid
+
+from app.services import llm, rag, site_style
+from tests.conftest import signup
+
+DOC = (b"# Clear Dental\n\n## Prices\nA cleaning is $120. Whitening is $350.\n\n## Opening hours\nMonday to Friday "
+       b"8am to 6pm.\n\n## Insurance\nWe accept Delta Dental and Cigna.\n")  # fmt: skip
+
+
+def _biz(client):
+    b = signup(client, "Clear Dental", f"boss-{uuid.uuid4().hex[:8]}@cleardental.com", plan="trial")
+    client.post("/api/documents", headers=b["headers"], files={"files": ("d.md", io.BytesIO(DOC), "text/markdown")})
+    return b
+
+
+def _ask(client, slug, q, **extra):
+    return client.post(f"/api/public/{slug}/ask", json={"question": q, **extra}).json()
+
+
+# ---------------- Match my website
+def test_brand_colour_is_read_from_the_design():
+    assert site_style.pick_color("#ff7a00", [], [])[1] == "theme"
+    color, src = site_style.pick_color("", [":root{--color-primary:#2fbf71} body{color:#333}"], [])
+    assert src == "brand"
+    css = "body{color:#333;background:#fafafa} .btn{background:#c2185b} a{color:#c2185b} p{color:#555}"
+    assert site_style.pick_color("", [css], []) == ("#c2185b", "page")
+    assert site_style.pick_color("", ["body{color:#333;background:#fff}"], []) is None  # greys only: nothing
+
+
+def test_suggested_colours_keep_white_text_readable():
+    for light in ((255, 230, 0), (47, 191, 113), (135, 206, 250)):
+        dark = site_style.readable(light)
+        assert 1.05 / (site_style._luminance(dark) + 0.05) >= 4.5
+
+
+def test_match_website_checks_addresses(client):
+    h = _biz(client)["headers"]
+    r = client.post("/api/settings/match-website", json={"url": "http://127.0.0.1:9/"}, headers=h)
+    assert r.status_code == 400  # private addresses are never fetched
+    r = client.post("/api/settings/match-website/apply", json={"logo_url": "http://10.0.0.5/logo.png"}, headers=h)
+    assert r.status_code == 400
+
+
+# ---------------- Learning from the team
+def test_team_answers_become_one_click_lessons(client):
+    b = _biz(client)
+    h, slug = b["headers"], b["org"]["slug"]
+    a = _ask(client, slug, "Do you see kids under five?")
+    assert a["handoff"]
+    cid = a["chat_id"]
+    assert client.post(f"/api/chats/{cid}/join", headers=h).status_code in (200, 201)
+    client.post(f"/api/chats/{cid}/reply", json={"text": "One moment"}, headers=h)  # not a real answer
+    assert client.get("/api/learn", headers=h).json()["suggestions"] == []
+    client.post(f"/api/chats/{cid}/reply", json={"text": "Yes, we see children from age 2 with a parent."}, headers=h)
+    s = client.get("/api/learn", headers=h).json()["suggestions"]
+    assert len(s) == 1 and s[0]["question"] == "Do you see kids under five?" and "age 2" in s[0]["answer"]
+
+    r = client.post(f"/api/learn/{s[0]['id']}/approve", json={"answer": "Yes, we see children from age 2."}, headers=h)
+    assert r.status_code == 200
+    assert client.get("/api/learn", headers=h).json()["suggestions"] == []
+    again = _ask(client, slug, "Do you see kids under five?")
+    assert not again["handoff"] and "age 2" in again["answer"]  # learned for every customer
+
+
+def test_asks_for_a_person_are_not_lessons(client):
+    b = _biz(client)
+    h, slug = b["headers"], b["org"]["slug"]
+    a = _ask(client, slug, "Can I talk to a real person please?")
+    client.post(f"/api/chats/{a['chat_id']}/join", headers=h)
+    client.post(f"/api/chats/{a['chat_id']}/reply", json={"text": "Hi, I'm Sam from the front desk, how can I help?"},
+                headers=h)  # fmt: skip
+    assert client.get("/api/learn", headers=h).json()["suggestions"] == []
+
+
+# ---------------- Asking instead of handing off
+def test_unclear_messages_get_a_question_back(client):
+    slug = _biz(client)["org"]["slug"]
+    for q in ("help", "i have a question", "need info", "options"):
+        a = _ask(client, slug, q)
+        assert not a["handoff"] and "Prices" in a["answer"] and "?" in a["answer"], q
+    assert _ask(client, slug, "is there a student discount?")["handoff"]  # a business question we can't answer: team
+
+
+def test_asking_twice_hands_over_to_a_person(client):
+    slug = _biz(client)["org"]["slug"]
+    first = _ask(client, slug, "help")
+    assert not first["handoff"]
+    key = first["chat_key"]
+    second = client.post(f"/api/public/{slug}/ask", json={"question": "something", "chat_id": first["chat_id"]},
+                         headers={"X-Chat-Key": key}).json()  # fmt: skip
+    assert second["handoff"]
+
+
+def test_ai_clarifies_in_its_own_words(monkeypatch):
+    monkeypatch.setattr(llm, "is_enabled", lambda: True)
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: "CLARIFY: Happy to help! Is it about a cleaning or a filling?")
+    out = rag._converse(type("O", (), {"name": "Clear Dental", "ai_tone": "", "tone": "", "custom_instructions": ""})(),
+                        "[Prices]\nA cleaning is $120.", "teeth", "chat", [])  # fmt: skip
+    assert out == "CLARIFY:Happy to help! Is it about a cleaning or a filling?"
+
+
+# ---------------- Unrelated questions: say so kindly, don't pass them on
+def test_ai_says_kindly_when_something_isnt_offered(monkeypatch):
+    seen = []
+
+    def fake(system, user, max_tokens=400, smart=False):
+        seen.append(user)
+        return "OFFTOPIC: We're a dental clinic, so we don't sell car parts. Happy to help with cleanings or insurance."
+
+    monkeypatch.setattr(llm, "is_enabled", lambda: True)
+    monkeypatch.setattr(llm, "generate", fake)
+    org = type("O", (), {"name": "Clear Dental", "ai_tone": "", "tone": "", "custom_instructions": ""})()
+    out = rag._converse(org, "[Prices]\nA cleaning is $120.", "do you sell car parts?", "chat", [],
+                        about="Clear Dental. Topics it covers: Prices, Insurance.")  # fmt: skip
+    assert out.startswith("OFFTOPIC:We're a dental clinic") and "WHAT Clear Dental DOES" in seen[0]

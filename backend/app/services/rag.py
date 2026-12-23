@@ -245,10 +245,19 @@ think about what they actually want.
 - If it's small talk or a general everyday question that needs nothing specific about {org_name} (a quick
   sum, a word's meaning, a friendly remark), reply naturally and briefly, the way a helpful person would,
   then offer to help with anything about {org_name}.
+- If the question is clearly NOT something {org_name} would offer or deal with, judging from WHAT
+  {org_name} DOES (for example car parts at a dental clinic, or haircuts at a bakery), don't pass it on:
+  kindly say it isn't something {org_name} offers or helps with, say in a few words what {org_name} does
+  help with, and start the reply with OFFTOPIC: (for example "OFFTOPIC: We're a dental clinic, so we don't
+  sell car parts. I'm happy to help with cleanings, insurance or booking a visit."). Only do this when
+  you're sure; if a business like {org_name} could plausibly offer it, use the next rule instead.
 - If they ask about {org_name} itself (prices, services, products, hours, policies, availability, staff,
   locations, bookings, their account, or anything only the business would know) and the CONTEXT has facts
   that help, share those facts in one or two sentences and write HANDOFF on its own last line (the team
   confirms the rest). If nothing in the CONTEXT helps, reply with exactly: UNKNOWN
+- If the message is too unclear to know what they want (like "help", "a question", "info", "options"),
+  don't pass it on: ask one short, friendly question to find out what they need, and start that reply
+  with CLARIFY: (for example "CLARIFY: Happy to help! Is it about prices, booking or something else?").
 - If they ask to talk to a person, the team or the owner, or to be connected, transferred or called back,
   reply with exactly: UNKNOWN (the team is told straight away). Never say you can't connect or transfer them.
 - Never guess or make up facts about {org_name}. Never give medical, legal or financial advice.
@@ -256,17 +265,29 @@ think about what they actually want.
 """
 
 
-def _converse(org: Organization, context: str, question: str, channel: str, history) -> str | None:
+def _converse(org: Organization, context: str, question: str, channel: str, history, about: str = "") -> str | None:
     """Claude replies like a person to what the documents don't cover (an everyday question), or None
     when it's a business question the documents can't answer (→ the team, as before)."""
     system = CONVERSE_PROMPT.format(org_name=org.name) + "\n" + STYLE.get(channel, STYLE["chat"]) + _tone(org)
     convo = _history_text(history)
-    user = (f"CONVERSATION SO FAR:\n{convo}\n\n" if convo else "") + f"CONTEXT:\n{context}\n\nCUSTOMER: {question}"
+    does = f"WHAT {org.name} DOES: {about}\n\n" if about else ""
+    user = (f"CONVERSATION SO FAR:\n{convo}\n\n" if convo else "") + does
+    user += f"CONTEXT:\n{context}\n\nCUSTOMER: {question}"
     smart = channel != "voice" and hard(question)
     reply = llm.generate(system, user, max_tokens=160 if channel == "voice" else 260, smart=smart)
     kind, text = _clean((reply or "").strip())
     if kind == "unknown" or not text:
         return None
+    if text.upper().startswith("OFFTOPIC:"):  # not something this business does: say so kindly, no hand-off
+        say = text[9:].strip()
+        if channel == "voice":
+            say = _spoken(say)
+        return ("OFFTOPIC:" + say) if say and grounded(say, context, question) else None
+    if text.upper().startswith("CLARIFY:"):  # an unclear message: a question back, never facts
+        ask = text[8:].strip()
+        if channel == "voice":
+            ask = _spoken(ask)
+        return ("CLARIFY:" + ask) if ask and grounded(ask, context, question) else None
     if channel == "voice":
         text = _spoken(text)
     if not grounded(text, context, question):  # a number we can't check: don't risk it
@@ -288,6 +309,8 @@ def _about_the_business(index: "OrgIndex", question: str) -> bool:
     """A question about prices, discounts, refunds, bookings and the like that the documents didn't answer:
     always the team, never a reply written without the facts. (Other questions go to the AI, which still
     answers business questions only from the documents and says UNKNOWN otherwise.)"""
+    if re.search(r"\bhow much\b|\bcu[aá]nto (cuesta|vale|es)\b|\$\d", question, re.I):
+        return True  # a price question
     filler = {_stem(w) for w in _FILLER}
     words = {t for t in _analyze(question) if " " not in t and t not in filler and len(t) > 2}
     business = {_stem(w) for w in _BUSINESS_WORDS}
@@ -726,6 +749,55 @@ def _offline(hits: list[Hit], question: str, mode: str) -> str:
     return _extractive(hits[0].text, question=question)
 
 
+_VAGUE = re.compile(
+    r"^\W*(help|help me|question|questions|a question|i have a question|quick question|info|information|"
+    r"info please|need info|need some info|need information|details|more info|options|something|anything|"
+    r"can you help( me)?|could you help( me)?|is it possible|what about it|hmm+|um+|uh+|\?+|i need help|"
+    r"i want to know|tell me|tell me more|more|what can you do|what do you do)\W*$",
+    re.I,
+)
+
+
+def vague(message: str) -> bool:
+    """Too unclear to search for: "help", "a question", "info", or a word or two that found nothing."""
+    m = smalltalk.strip_greeting(message) or message
+    return bool(_VAGUE.match(m)) or len(re.findall(r"[\w'$]+", m)) <= 2
+
+
+def _topics(index: "OrgIndex", limit: int = 4) -> list[str]:
+    """The business's main topics, from its document headings: ["Prices", "Opening hours", ...]."""
+    seen: dict[str, None] = {}
+    for _cid, _src, heading, _text in index.items:
+        part = re.sub(r"\s*\(part \d+\)$", "", heading.split(" > ")[-1]).strip()
+        if " > " not in heading or not part or len(part.split()) > 5 or part.endswith("?"):
+            continue
+        seen.setdefault(part[:1].upper() + part[1:], None)
+        if len(seen) >= limit:
+            break
+    return list(seen)
+
+
+def _clarify(index: "OrgIndex") -> str:
+    topics = _topics(index)
+    if not topics:
+        return i18n.t("en", "clarify")
+    listed = topics[0] if len(topics) == 1 else ", ".join(topics[:-1]) + " and " + topics[-1]
+    return i18n.t("en", "clarify_topics", topics=listed)
+
+
+def _about(org: Organization, index: "OrgIndex") -> str:
+    """One line on what the business does, for telling unrelated questions from business ones."""
+    topics = _topics(index, 8)
+    first = index.items[0][3][:200] if index.items else ""
+    return (f"{org.name}. Topics it covers: {', '.join(topics)}. " if topics else f"{org.name}. ") + first
+
+
+def _asked_already(history) -> bool:
+    """Did we just ask them what they meant? Then don't ask again: a person takes over."""
+    last_customer = next((t for role, t in reversed(history or []) if role == "customer"), "")
+    return bool(last_customer) and vague(last_customer)
+
+
 @dataclass
 class _Draft:
     """Found and confident: the sections to answer from; the reply still has to be written."""
@@ -775,8 +847,15 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
     sources = _sources(hits)
     context = "\n\n".join(f"[{h.heading}]\n{h.text}" for h in hits)
     if not confident:
+        may_clarify = vague(question) and not _asked_already(history)
         if llm.is_enabled():
-            chat = _converse(org, context, search, channel, history)
+            chat = _converse(org, context, search, channel, history, about=_about(org, index))
+            if chat and chat.startswith("OFFTOPIC:"):
+                return Answer(said, chat.removeprefix("OFFTOPIC:"), hits[0].score, False, mode="offtopic")
+            if chat and chat.startswith("CLARIFY:"):
+                if may_clarify or not _asked_already(history):
+                    return Answer(said, chat.removeprefix("CLARIFY:"), hits[0].score, False, mode="clarify")
+                chat = None
             if chat and not chat.startswith("PARTIAL:") and _about_the_business(index, search):
                 chat = None  # a business question answered without saying what's confirmed: never risk a guess
             if chat and chat.startswith("PARTIAL:"):
@@ -786,6 +865,8 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
                               context, mode + "+partial")
             if chat:  # an everyday question: answered like a person would (no business facts)
                 return Answer(said, chat, hits[0].score, False, mode="smalltalk+ai")
+        if may_clarify:  # "help", "a question": ask what they need instead of passing it on
+            return Answer(said, _clarify(index), hits[0].score, False, mode="clarify")
         return Answer(said, i18n.t("en", "handoff"), hits[0].score, True, sources, context, mode)
     return _Draft(said, search, hits, context, mode, sources)
 

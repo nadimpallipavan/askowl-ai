@@ -203,3 +203,77 @@ def test_public_spec_lists_only_the_api(client):
     assert "/answers" in paths and "/appointments" in paths and "/knowledge" in paths
     assert not any(p.startswith("/api") or p.startswith("/voice") for p in paths)
     assert spec["info"]["title"] == "AskOwl API"
+
+
+def test_conversations_remember_follow_ups(client, monkeypatch):
+    from app.services import rag
+
+    boss = _biz(client, "Convo Dental", "boss@apiconvodental.com")
+    key = {"Authorization": f"Bearer {_key(client, boss['headers'])['key']}"}
+    seen = []
+    real = rag.answer
+
+    def spy(db, org, question, lang="en", channel="chat", history=None, team=False):
+        seen.append(list(history or []))
+        return real(db, org, question, lang, channel, history, team)
+
+    monkeypatch.setattr(rag, "answer", spy)
+    first = client.post("/v1/answers", json={"question": "How much is teeth whitening?", "customer": "u-9"},
+                        headers=key).json()  # fmt: skip
+    cid = first["conversation_id"]
+    assert cid and "$350" in first["answer"] and first["sources"]
+    second = client.post("/v1/answers", json={"question": "and do you take Aetna?", "conversation_id": cid},
+                         headers=key).json()  # fmt: skip
+    assert second["conversation_id"] == cid
+    # The second question was answered knowing the first one and its answer
+    assert seen[0] == [] and ("customer", "How much is teeth whitening?") in seen[1]
+    assert any(role == "assistant" and "$350" in text for role, text in seen[1])
+
+    convo = client.get(f"/v1/conversations/{cid}", headers=key).json()
+    assert [m["sender"] for m in convo["messages"]][:4] == ["visitor", "ai", "visitor", "ai"]
+    t = client.get(f"/v1/tickets/{first['ticket_id']}", headers=key).json()
+    assert t["channel"] == "api"
+
+    # Card numbers never reach AskOwl's records
+    r = client.post("/v1/answers", json={"question": "pay with 4242 4242 4242 4242", "conversation_id": cid},
+                    headers=key).json()  # fmt: skip
+    assert r["private_removed"]
+    assert "4242 4242" not in str(client.get(f"/v1/conversations/{cid}", headers=key).json())
+
+    # Another business can't see or continue it
+    other = _biz(client, "Other Dental", "boss@apiotherdental.com")
+    okey = {"Authorization": f"Bearer {_key(client, other['headers'])['key']}"}
+    assert client.get(f"/v1/conversations/{cid}", headers=okey).status_code == 404
+    assert client.post("/v1/answers", json={"question": "hi", "conversation_id": cid}, headers=okey).status_code == 404
+
+    assert client.post(f"/v1/conversations/{cid}/end", headers=key).json()["status"] == "ended"
+    r = client.post("/v1/answers", json={"question": "hello?", "conversation_id": cid}, headers=key)
+    assert r.status_code == 409
+
+
+def test_team_replies_reach_the_app(client):
+    from app.services import webhooks
+
+    boss = _biz(client, "Api Reply Dental", "boss@apireplydental.com")
+    h = boss["headers"]
+    key = {"Authorization": f"Bearer {_key(client, h)['key']}"}
+    a = client.post("/v1/answers", json={"question": "Can I get a refund for my crown?"}, headers=key).json()
+    assert a["handoff"]
+    cid = a["conversation_id"]
+    sent = []
+    real_emit = webhooks.emit
+    webhooks.emit = lambda db, org_id, event, data: sent.append((event, data)) or 1
+    try:
+        assert client.post(f"/api/chats/{cid}/join", headers=h).status_code in (200, 201)
+        r = client.post(f"/api/chats/{cid}/reply", json={"text": "Yes, within 30 days."}, headers=h)
+        assert r.status_code == 201
+    finally:
+        webhooks.emit = real_emit
+    msg = [d for e, d in sent if e == "conversation.message"]
+    assert msg and msg[0]["text"] == "Yes, within 30 days." and msg[0]["conversation_id"] == cid
+    # While a person is in the conversation, AskOwl stays quiet
+    r = client.post("/v1/answers", json={"question": "thanks, and for fillings?", "conversation_id": cid},
+                    headers=key).json()  # fmt: skip
+    assert r["human"] and r["answer"] is None
+    new = client.get(f"/v1/conversations/{cid}", headers=key).json()
+    assert new["status"] == "with_team" and any(m["sender"] == "agent" for m in new["messages"])

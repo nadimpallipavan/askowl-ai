@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.core import config
 from app.db.models import CallTurn, Organization, VoiceCall
-from app.services import calls, i18n, intake, office, plans, rag, spam, tickets, voices
+from app.services import calls, i18n, intake, office, plans, privacy, rag, spam, tickets, voices
 
 # After "Anything else?", a reply made only of these words ends the call ("thanks, goodbye", "no that's all").
 # Any other word ("no signal on my TV") means it's a real question.
@@ -438,6 +438,7 @@ def respond(
     db: Session, org: Organization, speech: str, caller: str = "", call_id: str = "", digits: str = "", lang: str = ""
 ) -> str:
     speech = heard(speech) if lang != "es" else speech
+    speech = privacy.scrub_message(speech or "")[0]  # a card or SSN read out loud is never stored
     call = _find_call(db, org, call_id)
     asked_spanish = digits.strip() == "2" or _says_spanish(speech)
     if asked_spanish and spanish_on(org) and (call is None or call.lang != "es"):  # "diga español, u oprima el dos"
@@ -583,6 +584,7 @@ def relay_turn(db: Session, org: Organization, call_id: str, speech: str, digits
         return {"end": {"action": "hangup"}}
     if call.lang != "es":
         speech = heard(speech)
+    speech = privacy.scrub_message(speech or "")[0]  # a card or SSN read out loud is never stored
     if (digits.strip() == "2" or _says_spanish(speech)) and spanish_on(org) and call.lang != "es":
         call.lang = "es"
         db.commit()

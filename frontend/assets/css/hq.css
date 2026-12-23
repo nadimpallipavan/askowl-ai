@@ -269,3 +269,19 @@ main > section, main > .two { margin: 0 0 16px !important }
   .filter { width: 100%; display: flex; gap: 8px }
   .filter input, .filter select { flex: 1; min-width: 0; width: auto }
 }
+
+/* v0.68 Is AskOwl working for every business? */
+#working { margin-bottom: 16px }
+.verdicts { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px }
+.verdicts button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--card-2); color: inherit; border-radius: 999px; padding: 7px 13px; font: inherit; font-size: 13px; cursor: pointer }
+.verdicts button.on { border-color: var(--brass, #f0b96b); background: var(--brass-soft, rgba(240,185,107,.12)) }
+.verdicts b { font-weight: 650 }
+.vd { width: 8px; height: 8px; border-radius: 50% }
+.vd.problem { background: var(--bad) } .vd.not_started { background: var(--muted) } .vd.setting_up { background: var(--warn) } .vd.working { background: #3ccf9c }
+.steps { display: inline-flex; gap: 4px; vertical-align: middle }
+.step { width: 14px; height: 6px; border-radius: 3px; background: var(--line) }
+.step.done { background: #3ccf9c }
+.bad-t { color: var(--bad) }
+.steps-key { margin-top: 10px }
+.tag.good { background: rgba(60, 207, 156, .14); color: #3ccf9c }
+[data-theme="light"] .tag.good { color: #0d7a57 }

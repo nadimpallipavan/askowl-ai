@@ -164,6 +164,7 @@ _ADDED_COLUMNS = [
     ("organizations", "verify_sent_at", "TIMESTAMP WITH TIME ZONE"),
     ("documents", "removed", "VARCHAR(200) NOT NULL DEFAULT ''"),  # v0.65 private details taken out
     ("documents", "internal", "BOOLEAN NOT NULL DEFAULT FALSE"),  # v0.66 team-only documents
+    ("documents", "tips", "TEXT NOT NULL DEFAULT ''"),  # v0.68 how to make it answer better
 ]
 
 

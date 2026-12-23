@@ -16,7 +16,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="AskOwl">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="/assets/css/styles.css?v=0.66.0">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=0.69.0">
 </head>
 <body>
 
@@ -143,7 +143,7 @@
       <a data-view="calls"><svg class="ico" aria-hidden="true"><use href="#i-calls"/></svg><span class="lbl">Calls</span></a>
       <a data-view="tickets"><svg class="ico" aria-hidden="true"><use href="#i-tickets"/></svg><span class="lbl">History</span></a>
       <div class="nav-group">Your assistant</div>
-      <a data-view="knowledge"><svg class="ico" aria-hidden="true"><use href="#i-knowledge"/></svg><span class="lbl">Knowledge base</span></a>
+      <a data-view="knowledge"><svg class="ico" aria-hidden="true"><use href="#i-knowledge"/></svg><span class="lbl">Knowledge base</span><span class="badge hidden" id="kbBadge"></span></a>
       <a data-view="playground"><svg class="ico" aria-hidden="true"><use href="#i-playground"/></svg><span class="lbl">Try it</span></a>
       <a data-view="evals"><svg class="ico" aria-hidden="true"><use href="#i-evals"/></svg><span class="lbl">Accuracy tests</span></a>
       <a data-view="insights"><svg class="ico" aria-hidden="true"><use href="#i-insights"/></svg><span class="lbl">Insights</span><span class="badge hidden" id="gapBadge"></span></a>
@@ -314,6 +314,12 @@
     <!-- Knowledge base -->
     <div class="view hidden" data-view="knowledge">
       <header class="page-head"><div><h1>Knowledge base</h1><p class="lede">Everything your assistant knows. It answers only from these pages and files, and changes apply straight away.</p></div></header>
+      <div class="card learn-card admin-only hidden" id="learnCard">
+        <div class="title-row"><h2>Teach AskOwl what your team answered <span class="count-pill" id="learnCount"></span></h2></div>
+        <p class="muted small">These are answers your team gave customers to questions AskOwl passed on. Check each one (fix anything personal, like a name or an order number), then press <b>Teach AskOwl</b>. From then on it answers that question itself, for every customer.</p>
+        <div id="learnList"></div>
+      </div>
+      <div class="card gaps-hint admin-only hidden" id="gapsHint"></div>
       <div class="card admin-only" id="siteCard">
         <h2>Import from your website</h2>
         <p class="muted small">AskOwl reads the pages of your own website (menus and footers left out) and adds them here.
@@ -326,6 +332,20 @@
         </form>
         <div id="siteStatus" class="mt-s"></div>
       </div>
+      <details class="card tips-card admin-only" id="kbTips">
+        <summary><b>How to get perfect answers</b> <span class="muted small">8 quick rules for what you upload</span></summary>
+        <ol class="kb-rules">
+          <li><b>Start with your website.</b> Import it above: AskOwl reads your public pages for you. Upload files only for what isn't on your site.</li>
+          <li><b>One topic per heading.</b> Use headings like <code>## Prices</code>, <code>## Opening hours</code>, <code>## Cancellation policy</code>. In Word, use the Heading styles. Each topic is then found on its own.</li>
+          <li><b>Write the exact facts.</b> Prices with $, hours with days ("Mon–Fri 9am–6pm"), the address, what's included, how long it takes. The assistant only says what's written.</li>
+          <li><b>FAQs work best as questions.</b> Use the customer's question as the heading and the answer underneath: <code>## Do you take walk-ins?</code> then "Yes, before noon."</li>
+          <li><b>One version of the truth.</b> When prices or policies change, remove the old document. Two documents that disagree confuse answers.</li>
+          <li><b>Text files, not pictures.</b> Word, text or normal PDFs. Scanned pages, photos and image-only PDFs can't be read.</li>
+          <li><b>Keep private things out.</b> Staff lists, salaries, contracts and customer records don't belong here. Mark anything just for your team as <i>Team only</i>.</li>
+          <li><b>Then test it.</b> Ask real customer questions in <a data-go="playground">Try it</a>, and each week answer what's in <a data-go="insights">Insights</a> under questions it couldn't answer. It learns each answer straight away.</li>
+        </ol>
+        <div class="row"><button type="button" class="ghost" id="kbTemplate">Download a starter template</button><span class="muted small">Fill it in and upload it.</span></div>
+      </details>
       <label class="drop admin-only" id="drop">
         <input type="file" id="fileInput" multiple accept=".pdf,.docx,.md,.markdown,.txt,.html,.htm,.csv">
         <strong>Drop files here or click to upload</strong>
@@ -341,9 +361,11 @@
       <header class="page-head"><div><h1>Try it</h1><p class="lede">Ask what your customers ask, by typing or with a test phone call. You get the same answers as your website chat and phone line.</p></div></header>
       <div class="try-grid">
         <div class="card">
-          <h2>Type a question</h2>
+          <div class="title-row"><h2>Type a question</h2><button type="button" class="link hidden" id="askReset">Start a new conversation</button></div>
+          <div id="pgThread" class="pg-thread"></div>
           <form id="askForm" class="row"><input id="q" placeholder="e.g. What are your opening hours?" maxlength="2000"><button class="primary">Ask</button></form>
           <div id="answer"></div>
+          <p class="small muted">It remembers this conversation, so you can ask follow-ups like “and how much is that?”, just like your customers.</p>
         </div>
         <div class="card call-card" id="callCard">
           <div class="call-help hidden" id="callHelp" role="alert"></div>
@@ -959,6 +981,11 @@
       <div class="card" id="brandCard">
         <h2>How the chat looks on your website</h2>
         <p class="muted small">Your customers see your logo, your business name and your colour. "Powered by AskOwl AI" shows in small type at the bottom.</p>
+        <form class="match-site" id="matchForm" novalidate>
+          <b>Match my website</b><span class="muted small">AskOwl reads your homepage and picks your brand colour and logo for you.</span>
+          <div class="row"><input name="url" placeholder="www.yourbusiness.com" autocomplete="url" maxlength="500"><button class="primary" id="matchGo">Match my website</button></div>
+          <div id="matchOut" class="match-out" hidden></div>
+        </form>
         <div class="brand-grid">
           <div class="stack">
             <div class="logo-row">
@@ -1113,7 +1140,7 @@
 
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/app.js?v=0.66.0"></script>
+<script src="/assets/js/app.js?v=0.69.0"></script>
 <script src="/assets/js/testcall.js?v=0.41.0"></script>
 </body>
 </html>

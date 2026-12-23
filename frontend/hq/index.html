@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#07070a">
   <script>try { if (localStorage.getItem("askowl-theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}</script>
   <link rel="icon" href="/assets/owl.svg?v=0.45.0" type="image/svg+xml">
-  <link rel="stylesheet" href="/assets/css/hq.css?v=0.61.0">
+  <link rel="stylesheet" href="/assets/css/hq.css?v=0.68.0">
 </head>
 <body>
 <header class="bar">
@@ -18,7 +18,7 @@
     <div class="who"><button class="theme-btn" id="themeBtn" type="button"><span class="t-ico" aria-hidden="true"></span><span class="t-lbl">Light mode</span></button><span id="who"></span><a href="/app/">My business dashboard</a></div>
   </div>
   <nav class="tabs" aria-label="HQ sections">
-    <a href="#attention">Needs attention</a><a href="#todo">Follow-ups <span class="tab-n" id="todoTab"></span></a><a href="#businesses">Businesses</a><a href="#leads">Leads <span class="tab-n" id="leadTab"></span></a><a href="#growth">Growth</a><a href="#revenue">Revenue</a><a href="#health">Platform</a>
+    <a href="#working">Are they working?</a><a href="#attention">Needs attention</a><a href="#todo">Follow-ups <span class="tab-n" id="todoTab"></span></a><a href="#businesses">Businesses</a><a href="#leads">Leads <span class="tab-n" id="leadTab"></span></a><a href="#growth">Growth</a><a href="#revenue">Revenue</a><a href="#health">Platform</a>
   </nav>
 </header>
 
@@ -30,6 +30,18 @@
     <div><b id="tNew">–</b><span>New this week</span></div>
     <div id="tAttnBox"><b id="tAttn">–</b><span>Need attention</span></div>
     <div><b id="tConvs">–</b><span>Conversations, 24 h</span></div>
+  </section>
+  <section class="panel" id="working">
+    <div class="panel-head"><h2>Is AskOwl working for every business?</h2><span class="muted-s">Setup progress and problems for each business, worst first. Click a business for details.</span></div>
+    <div class="verdicts" id="verdicts" role="group" aria-label="Show businesses that are">
+      <button data-v="" class="on">All <b id="vAll">0</b></button>
+      <button data-v="problem"><i class="vd problem"></i>Problem <b id="vProblem">0</b></button>
+      <button data-v="not_started"><i class="vd not_started"></i>Not started <b id="vNot">0</b></button>
+      <button data-v="setting_up"><i class="vd setting_up"></i>Setting up <b id="vSetup">0</b></button>
+      <button data-v="working"><i class="vd working"></i>Working well <b id="vWorking">0</b></button>
+    </div>
+    <div class="table"><table id="workTable"><thead><tr><th>Business</th><th>Setup</th><th>Chat live on</th><th class="num">Conversations, 30 days</th><th class="num">Waiting for team</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    <p class="muted-s steps-key">Setup steps: email confirmed · knowledge added · answers checked in Try it · chat on their website · real customers.</p>
   </section>
   <div class="two">
     <section class="panel" id="attention">
@@ -124,6 +136,6 @@
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script src="/assets/js/config.js?v=0.13.0"></script>
 <script src="/assets/js/api.js?v=0.13.0"></script>
-<script src="/assets/js/hq.js?v=0.61.0"></script>
+<script src="/assets/js/hq.js?v=0.68.0"></script>
 </body>
 </html>

@@ -115,6 +115,42 @@ function drawTrend() {
   $("trendNote").textContent = t.length < 7 ? `Recorded daily since ${day(t[0].day + "T12:00:00")}. The line fills in as days pass.` : "";
 }
 
+// Is AskOwl working for every business? Worst first: problems, then not started, setting up, working.
+let workRows = [], workFilter = "";
+const VERDICT = {problem: ["bad", "Problem"], not_started: ["gray", "Not started"], setting_up: ["warn", "Setting up"], working: ["good", "Working well"]};
+const VERDICT_ORDER = {problem: 0, not_started: 1, setting_up: 2, working: 3};
+async function loadWork() {
+  const r = await api("/api/hq/businesses");
+  workRows = r.businesses.sort((a, b) => VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict] || (b.waiting - a.waiting) || (a.steps_done - b.steps_done));
+  const n = v => workRows.filter(b => b.verdict === v).length;
+  $("vAll").textContent = workRows.length; $("vProblem").textContent = n("problem"); $("vNot").textContent = n("not_started");
+  $("vSetup").textContent = n("setting_up"); $("vWorking").textContent = n("working");
+  drawWork();
+}
+function drawWork() {
+  const rows = workRows.filter(b => !workFilter || b.verdict === workFilter);
+  $("workTable").querySelector("tbody").innerHTML = rows.length ? rows.map(b => {
+    const [tag, label] = VERDICT[b.verdict];
+    const dots = b.steps.map(s => `<i class="step ${s.done ? "done" : ""}" title="${esc(s.label)}: ${s.done ? "done" : "not yet"}"></i>`).join("");
+    const why = b.problems.length ? b.problems.map(p => `<span class="sub bad-t">${esc(p)}</span>`).join("")
+      : b.verdict === "working" ? `<span class="sub">${b.solve_rate != null ? `AI solves ${pct(b.solve_rate)}` : "All set"}</span>`
+      : `<span class="sub">Next: ${esc(b.next_step)}</span>`;
+    return `<tr><td><button class="link-b" data-open="${b.id}">${esc(b.name)}</button><span class="sub">${esc(b.owner || b.slug)}</span></td>
+      <td><span class="steps">${dots}</span><span class="sub">${b.steps_done} of ${b.steps.length}</span></td>
+      <td>${b.widget_host ? `${esc(b.widget_host)}<span class="sub">seen ${ago(b.widget_seen_at)}</span>` : `<span class="sub">Not on a website yet</span>`}</td>
+      <td class="num">${b.conversations_30d}${b.conversations_30d ? `<span class="sub">${pct(b.solved_30d / b.conversations_30d)} by AI</span>` : ""}</td>
+      <td class="num">${b.waiting ? `<b class="${b.waiting_over_day ? "bad-t" : ""}">${b.waiting}</b>` : "0"}</td>
+      <td><span class="tag ${tag}">${label}</span>${why}</td></tr>`;
+  }).join("") : `<tr><td colspan="6" class="empty">No businesses here.</td></tr>`;
+}
+$("verdicts").onclick = e => {
+  const b = e.target.closest("button[data-v]"); if (!b) return;
+  workFilter = b.dataset.v;
+  $("verdicts").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  drawWork();
+};
+$("workTable").onclick = act;
+
 async function loadTable() {
   const f = $("filter"), q = new URLSearchParams();
   if (f.q.value.trim()) q.set("q", f.q.value.trim());
@@ -175,7 +211,7 @@ function gate(title, text, btn) {
 async function load() {
   data = await api("/api/hq/summary");
   render(data);
-  await Promise.all([loadTable(), loadTodo(), loadLeads()]);
+  await Promise.all([loadTable(), loadWork(), loadTodo(), loadLeads()]);
 }
 
 async function start() {

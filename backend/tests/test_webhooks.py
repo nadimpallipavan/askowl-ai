@@ -93,7 +93,7 @@ def test_roles_limits_and_other_businesses(client, rx):
     over = client.post("/api/webhooks", json={"url": rx.url, "events": ["handoff.created"]}, headers=h)
     assert over.status_code == 400 and "up to" in over.json()["detail"]
     listed = client.get("/api/webhooks", headers=h).json()
-    assert len(listed["webhooks"]) == config.WEBHOOKS_PER_BUSINESS and len(listed["events"]) == 6
+    assert len(listed["webhooks"]) == config.WEBHOOKS_PER_BUSINESS and len(listed["events"]) == 7
     assert listed["webhooks"][0]["secret"].startswith("whsec_")
 
     other = signup(client, "Hook Other", "boss@hookother.com")["headers"]

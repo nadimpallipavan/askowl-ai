@@ -46,11 +46,11 @@ def create(
     db.commit()
     db.refresh(t)
     t.routed_to = None
-    if t.status == "handoff" and channel in ("web", "voice", "api"):
+    if t.status == "handoff" and channel in ("web", "voice", "api", "whatsapp", "messenger", "instagram"):
         from app.services import routing
 
         t.routed_to = routing.route(db, org, t)  # give the customer to someone free, or queue them
-    if t.status == "handoff" and channel in ("web", "voice"):
+    if t.status == "handoff" and channel in ("web", "voice", "whatsapp", "messenger", "instagram"):
         from app.services import notifications
 
         notifications.dispatch(t.id)  # email the assigned person (or the whole team) in the background
@@ -204,6 +204,9 @@ def reply(db: Session, actor: User, t: Ticket, body: str, close: bool = False) -
     if t.status == "handoff" and not t.assigned_to_id:
         assign(db, actor, t, actor.id)  # whoever replies takes the conversation
     _event(db, t, "reply", body[:5000], actor)
+    from app.services import learn
+
+    learn.offer(db, t, body, actor)  # offered to the owner: one click and AskOwl answers it next time
     if t.chat_id:
         from app.db.models import Chat
         from app.services import chats
