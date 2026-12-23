@@ -116,3 +116,12 @@ def test_ai_says_kindly_when_something_isnt_offered(monkeypatch):
     out = rag._converse(org, "[Prices]\nA cleaning is $120.", "do you sell car parts?", "chat", [],
                         about="Clear Dental. Topics it covers: Prices, Insurance.")  # fmt: skip
     assert out.startswith("OFFTOPIC:We're a dental clinic") and "WHAT Clear Dental DOES" in seen[0]
+
+
+def test_live_fixes_unrelated_replies_and_travel_bookings():
+    from app.services import booking, guard
+
+    reply = "We're a bakery, so we don't sell car parts. I'm happy to help with cakes, delivery or booking a visit."
+    assert not guard.leaks_prompt(reply)  # reusing the instructions' example wording is fine
+    assert not booking.wants_booking("can I book a flight to Miami?")
+    assert booking.wants_booking("I want to book a cleaning") and booking.wants_booking("book a table for 4")

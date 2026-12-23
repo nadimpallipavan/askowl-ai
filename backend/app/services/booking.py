@@ -126,8 +126,16 @@ _BOOKISH = re.compile(
 )
 
 
+# Booking something no small business here takes bookings for ("book a flight to Miami"): not a booking
+_ELSEWHERE = re.compile(
+    r"\b(flights?|plane|airlines?|airport|hotels?|motel|airbnb|trains?|bus tickets?|taxi|cab|uber|lyft|"
+    r"rental car|car rental|concert|movies?|cinema|cruise|vacation|vuelos?|avi[oó]n|hotel(es)?)\b",
+    re.I,
+)
+
+
 def wants_booking(message: str) -> bool:
-    if _CHANGE.search(message):
+    if _CHANGE.search(message) or _ELSEWHERE.search(message):
         return False
     return bool(_BOOK.search(message) or _BOOK_TYPO.search(message))
 

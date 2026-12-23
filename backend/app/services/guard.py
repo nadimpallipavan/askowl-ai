@@ -37,7 +37,7 @@ def takeover(message: str) -> bool:
     return bool(_TAKEOVER.search(message or ""))
 
 
-def _ngrams(text: str, n: int = 8) -> set[tuple[str, ...]]:
+def _ngrams(text: str, n: int = 10) -> set[tuple[str, ...]]:
     w = re.findall(r"[a-z']+", text.lower())
     return {tuple(w[i : i + n]) for i in range(len(w) - n + 1)}
 
@@ -50,12 +50,15 @@ def _prompt_grams() -> set[tuple[str, ...]]:
         from app.services import rag
 
         for p in (rag.SYSTEM_PROMPT, rag.CONVERSE_PROMPT, getattr(rag, "REWRITE_PROMPT", "")):
-            _PROMPT_GRAMS.update(_ngrams(re.sub(r"\{[a-z_]+\}", " ", p)))
+            # Examples in quotes are wording the AI is meant to reuse ("We're a bakery, so we don't..."): skip them
+            p = re.sub(r'"[^"]*"', " | ", re.sub(r"\{[a-z_]+\}", " ", p))
+            for part in p.split("|"):
+                _PROMPT_GRAMS.update(_ngrams(part))
     return _PROMPT_GRAMS
 
 
 def leaks_prompt(reply: str) -> bool:
-    """Does the reply repeat a run of 8+ words from the assistant's own instructions?"""
+    """Does the reply repeat a run of 10+ words from the assistant's own instructions (examples excluded)?"""
     return bool(_ngrams(reply) & _prompt_grams())
 
 
