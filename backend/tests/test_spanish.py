@@ -285,3 +285,16 @@ def test_real_translation():
     out = translate.translate("Teeth whitening is $350 per session. We open at 9 AM.", "en", "es")
     assert out and "350" in out and "9:00" in out
     assert "whitening" in translate.translate("¿Cuánto cuesta el blanqueamiento de dientes?", "es", "en").lower()
+
+
+def test_spanish_gets_the_full_english_logic(client, fake_translator, monkeypatch):
+    """A greeting in front, or a question the English side answers with its newer rules (buying intent,
+    unclear messages), still gets a real answer in Spanish instead of going to the team."""
+    QUESTIONS.update({"hola, ¿cuánto cuesta el blanqueamiento?": "Hello, how much does teeth whitening cost?",
+                      "ayuda": "help"})  # fmt: skip
+    h, slug = _biz(client, "Sol Dental", "dueno@soldental-es.com")
+    a = client.post(f"/api/public/{slug}/ask", json={"question": "hola, ¿cuánto cuesta el blanqueamiento?",
+                                                       "lang": "es"}).json()  # fmt: skip
+    assert not a["handoff"] and "350" in a["answer"]
+    a = client.post(f"/api/public/{slug}/ask", json={"question": "ayuda", "lang": "es"}).json()
+    assert not a["handoff"] and a["answer"]

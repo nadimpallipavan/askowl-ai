@@ -79,7 +79,10 @@ The Growth plan costs $49 a month, or $490 a year, and is the most popular. It i
 The Pro plan costs $99 a month, or $990 a year. It includes everything in Growth, plus 1,200 phone minutes a month, 50,000 AI replies a month, up to 3 local phone numbers, invoice checks against your contracts, a research assistant, and setup help from a real person.
 
 ## Which plan should I choose?
-Starter ($19) suits a small business with a few staff, like a salon, clinic or shop with up to 3 people, that mainly wants website chat and bookings. Growth ($49) suits most busy businesses: 500 phone minutes, 15,000 AI replies, unlimited team members, and connections to Slack, Zapier and your own systems. Pro ($99) suits businesses that get many calls a day or have several locations: 1,200 phone minutes, 50,000 AI replies and up to 3 phone numbers. Start the free trial and pick a plan later; you can change plans any time.
+Starter ($19) suits a small business with a few staff, like a salon, clinic or shop with up to 3 people, that mainly wants website chat and bookings. Growth ($49) suits most busy businesses: 500 phone minutes, 15,000 AI replies, unlimited team members, and connections to Slack, Zapier and your own systems. Pro ($99) suits businesses that get many calls a day or have several locations: 1,200 phone minutes, 50,000 AI replies and up to 3 phone numbers. Every plan works for every kind of business, including gyms, clinics, salons, restaurants and shops: choose by how many people are on your team and how many calls you get, not by your industry. Start the free trial and pick a plan later; you can change plans any time.
+
+## We get a lot of calls. What if we use up our phone minutes?
+A typical call takes 2 to 3 minutes, so Pro's 1,200 minutes cover roughly 400 to 600 calls a month. When a month's minutes are used up, calls go straight to your own phone number (if you've set one in Settings), so you never miss a caller. Extra minutes can't be bought yet. If you get more calls than that, for example 100 calls a day, press Book a time to talk to our team about your volume. The website chat has no minute limit.
 
 ## What happens when I use up my AI replies?
 AskOwl keeps answering. After the monthly AI replies, answers come straight from your information word for word instead of being written by the AI, until the next month or until you upgrade.

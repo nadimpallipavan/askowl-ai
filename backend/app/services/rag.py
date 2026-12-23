@@ -95,15 +95,21 @@ If the CONTEXT only partly answers (for example they want something specific tha
 like an order for a date, a flavour or a number of people), share the facts that help in one or two sentences,
 then write HANDOFF on its own last line (the team is told and confirms the rest). Use UNKNOWN only when nothing
 in the CONTEXT helps.
-Sound like a friendly, capable person at the front desk: answer the question first, in plain words, then add
-only what helps. Don't mention "the context", documents or that you are an AI unless asked."""
+Sound like a friendly, capable person at the front desk:
+- Start with the answer itself, in plain words. No warm-up like "Great question", "Thanks for asking",
+  "Thanks for your interest" or "Absolutely!".
+- Then add only what helps them act: the one detail they'll need next (a price, a time, where to tap).
+- If the customer is upset or has a problem, first acknowledge it in a few words, then say what happens next.
+- Don't repeat what was already said in the conversation. Don't end with "Is there anything else?".
+- Don't mention "the context", documents or that you are an AI unless asked."""
 
 STYLE = {
     "voice": """This answer will be SPOKEN on a phone call. One to three short sentences, about 50 words at most.
 No lists, bullet points, headings, links, emojis or symbols like * or #. Say amounts naturally
 ("$29.99 a month"). Don't read out web addresses or long codes unless the caller asked for them.""",
-    "chat": """This answer appears in a website chat. Keep it short: two to four sentences, or a short list of
-steps when the customer asks how to do something. Plain text, no headings or markdown tables.
+    "chat": """This answer appears in a website chat. Keep it short: two to four sentences. When you give steps
+or three or more options, put each on its own line starting with "- " (or "1." for steps), with one short line
+before the list. Plain text, no bold, headings or markdown tables.
 You can't check, hold or book times yourself: never ask the customer for a day or time to book. If they want
 an appointment, tell them to tap "Book a time" at the top of this chat.""",
 }
@@ -210,6 +216,26 @@ def hard(question: str) -> bool:
     return len(q.split()) >= 22 or q.count("?") >= 2 or bool(_HARD.search(q))
 
 
+_FILLER_OPENER = re.compile(
+    r"^(?:(?:great|good|excellent|wonderful|fantastic) (?:question|news)|thanks? (?:you )?(?:so much )?for "
+    r"(?:asking|reaching out|your (?:interest|question|message))(?: in [^.!,]{1,40})?|absolutely|certainly|of course|"
+    r"sure thing|happy to help|i'?d be (?:happy|glad) to help|great)[!.,]*\s+",
+    re.I,
+)
+
+
+def polish(text: str) -> str:
+    """Remove a warm-up opener ("Great question! ", "Thanks for your interest in X! ") so the answer comes
+    first, and tidy spacing. Never changes the facts."""
+    out = text.strip()
+    for _ in range(2):
+        new = _FILLER_OPENER.sub("", out, count=1)
+        if new == out or len(new) < 12:
+            break
+        out = new[:1].upper() + new[1:]
+    return re.sub(r"[ \t]+\n", "\n", out)
+
+
 def _write(org: Organization, context: str, question: str, channel: str, history, lang_name: str = "") -> str | None:
     """A natural answer written from the documents, or None (no AI configured, failed, or a made-up number).
     Hard questions use the stronger model; if the fast model can't answer from relevant documents, the
@@ -226,6 +252,7 @@ def _write(org: Organization, context: str, question: str, channel: str, history
             kind, text = _clean(again.strip())
     if kind == "unknown" or not text:
         return "UNKNOWN"
+    text = polish(text)
     if channel == "voice":
         text = _spoken(text)
     if not grounded(text, context, question):
@@ -242,9 +269,16 @@ think about what they actually want.
 - If they ask about you ("tell me about yourself", "what do you do"), say you're {org_name}'s virtual
   assistant: you answer questions about {org_name} and can pass them to the team whenever they want a person.
   If the CONTEXT says what {org_name} does, you may give a one-sentence summary of it.
-- If it's small talk or a general everyday question that needs nothing specific about {org_name} (a quick
+- If it's small talk or a quick everyday question that needs nothing specific about {org_name} (a quick
   sum, a word's meaning, a friendly remark), reply naturally and briefly, the way a helpful person would,
   then offer to help with anything about {org_name}.
+- You are {org_name}'s receptionist, not a general assistant. For anything else unrelated to {org_name}
+  (news, today's weather, sports scores, stock prices, politics, who holds an office, trivia, recommendations
+  for movies, music or other businesses,
+  homework, writing, coding, health or legal advice), don't do the task and don't pass it on: kindly say
+  it's not something you can help with here, say what you can help with, and start with OFFTOPIC:.
+- If they ask whether you're available all the time (24/7, at night, on weekends), say you're here to
+  answer any time, then give {org_name}'s own opening hours if the CONTEXT has them.
 - If the question is clearly NOT something {org_name} would offer or deal with, judging from WHAT
   {org_name} DOES (for example car parts at a dental clinic, or haircuts at a bakery), don't pass it on:
   kindly say it isn't something {org_name} offers or helps with, say in a few words what {org_name} does
@@ -279,7 +313,7 @@ def _converse(org: Organization, context: str, question: str, channel: str, hist
     if kind == "unknown" or not text:
         return None
     if text.upper().startswith("OFFTOPIC:"):  # not something this business does: say so kindly, no hand-off
-        say = text[9:].strip()
+        say = polish(text[9:].strip())
         if channel == "voice":
             say = _spoken(say)
         return ("OFFTOPIC:" + say) if say and grounded(say, context, question) else None
@@ -288,6 +322,8 @@ def _converse(org: Organization, context: str, question: str, channel: str, hist
         if channel == "voice":
             ask = _spoken(ask)
         return ("CLARIFY:" + ask) if ask and grounded(ask, context, question) else None
+    if not text.upper().startswith("CLARIFY:"):
+        text = polish(text)
     if channel == "voice":
         text = _spoken(text)
     if not grounded(text, context, question):  # a number we can't check: don't risk it
@@ -749,6 +785,32 @@ def _offline(hits: list[Hit], question: str, mode: str) -> str:
     return _extractive(hits[0].text, question=question)
 
 
+# "Can you speak Hindi?", "what languages do you speak", "hablas inglés?"
+_LANGS = (
+    r"english|spanish|espa[ñn]ol|ingl[eé]s|french|fran[cç]ais|german|italian|portuguese|chinese|mandarin|"
+    r"cantonese|japanese|korean|hindi|urdu|arabic|russian|polish|vietnamese|tagalog|turkish|dutch|greek|"
+    r"hebrew|bengali|punjabi|tamil|telugu|other languages?|my language|another language"
+)
+# Asking the assistant itself ("can you speak Hindi?", "do u understand french", "what languages do you
+# speak", "hablas inglés?"). "Does it answer phone calls?" or "does it speak Spanish?" (about the product,
+# on AskOwl's own site) are questions for the documents, not this.
+_LANG_Q = re.compile(
+    r"\b(can|do|could|will)\s+(you|u)\s+(speak|talk|understand|chat|reply|answer|write|help)(\s+(me|us))?"
+    r"(\s+in)?\s+(" + _LANGS + r")\b"
+    r"|\bwhat languages? (do|can) (you|u)\b|\bwhich languages? (do|can) (you|u)\b|\bhablas?\s+[a-záéíóú]+",
+    re.I,
+)
+
+
+def _languages_reply(org: Organization) -> str:
+    names = {"en": "English", "es": "Spanish"}
+    spoken = [names.get(x, x) for x in i18n.org_languages(org)]
+    listed = spoken[0] if len(spoken) == 1 else ", ".join(spoken[:-1]) + " and " + spoken[-1]
+    if getattr(org, "any_language", False):
+        return i18n.t("en", "langs_any", langs=listed)
+    return i18n.t("en", "langs", langs=listed)
+
+
 # Someone who wants to become a customer: "i want to take u service", "how can I buy", "sign me up"
 _WANTS_TO_BUY = re.compile(
     r"\b(want|wanna|would like|like|ready|interested|looking)\b.{0,25}\b(take|use|buy|get|try|start|subscribe|purchase|"
@@ -835,6 +897,8 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
         return Answer(question, office.open_answer(org, "en"), 1.0, False, mode="hours")
     if complaint(question):
         return Answer(question, i18n.t("en", "complaint"), 1.0, True, mode="complaint")
+    if _LANG_Q.search(question) and not wants_human(question) and not _about_the_business(get_index(db, org), question):
+        return Answer(question, _languages_reply(org), 1.0, False, mode="languages")
     if wants_human(question):
         return Answer(question, i18n.t("en", "human"), 1.0, True)
     index = get_index(db, org)
@@ -1114,6 +1178,8 @@ def _answer_other(
     """
     out = Answer(question, i18n.t(lang, "handoff"), 0.0, True, lang=lang)
     q_en = translate.translate(question, lang, "en") or ""
+    if q_en:  # "Hello, how much does it cost?" → "how much does it cost?": greetings only confuse the search
+        q_en = smalltalk.strip_greeting(q_en) or q_en
     out.question_en = q_en
     if wants_human(question) or (q_en and wants_human(q_en)):
         out.answer, out.confidence = i18n.t(lang, "human"), 1.0
@@ -1141,6 +1207,18 @@ def _answer_other(
         out.sources, out.context = _sources([own]), f"[{own.heading}]\n{own.text}"
         out.answer, out.confidence, out.handoff = _extractive(own.text, question=question), own.score, False
         return out
+    if not confident and q_en:
+        # Not a clear match: the full English logic (price and buying questions, partial answers, asking
+        # when unclear, "not something we do"), then the reply in their language.
+        d = _prepare(db, org, q_en, history, channel)
+        if isinstance(d, _Draft):
+            hits, confident, mode = d.hits, True, d.mode
+        else:
+            said = d.answer if language.detect(d.answer) == lang else translate.translate(d.answer, "en", lang)
+            if said and d.mode not in ("keyword", "semantic", "hybrid"):
+                out.answer, out.handoff, out.mode, out.confidence = said, d.handoff, d.mode, d.confidence
+                out.sources, out.context = d.sources, d.context
+                return out
     if not hits:
         return out
     top = hits[0]

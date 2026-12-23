@@ -125,3 +125,26 @@ def test_live_fixes_unrelated_replies_and_travel_bookings():
     assert not guard.leaks_prompt(reply)  # reusing the instructions' example wording is fine
     assert not booking.wants_booking("can I book a flight to Miami?")
     assert booking.wants_booking("I want to book a cleaning") and booking.wants_booking("book a table for 4")
+
+
+def test_personal_and_language_questions(client):
+    slug = _biz(client)["org"]["slug"]
+    a = _ask(client, slug, "can you speak hindi")
+    assert not a["handoff"] and "English" in a["answer"]
+    assert _ask(client, slug, "can you speak to my manager")["handoff"]  # that's asking for a person
+    a = _ask(client, slug, "is anyone there?")
+    assert "hear" not in a["answer"]
+
+
+def test_answers_start_with_the_answer():
+    assert rag.polish("Great, thanks for your interest in AskOwl! You can try it free.") == "You can try it free."
+    assert rag.polish("Great question! Our hours are 9 to 5.") == "Our hours are 9 to 5."
+    assert rag.polish("Absolutely! We open at 8.") == "We open at 8."
+    assert rag.polish("Yes, we accept Cigna.") == "Yes, we accept Cigna."  # real answers are untouched
+    assert rag.polish("Great.") == "Great."  # never left empty
+
+
+def test_written_answers_are_polished(monkeypatch):
+    monkeypatch.setattr(llm, "generate", lambda *a, **k: "Great question! A cleaning is $120.")
+    monkeypatch.setattr(rag, "_prompt", lambda *a, **k: ("s", "u", 300))
+    assert rag._write(None, "A cleaning is $120.", "how much is a cleaning", "chat", []) == "A cleaning is $120."

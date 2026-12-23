@@ -17,6 +17,9 @@ TEXT = {
         "handoff_more": "Got it, I've added that for the team. They'll see the whole conversation.",
         "complaint": "I'm really sorry about that. I've passed this to our team right away so a person can look "
         "into it and make it right.",
+        "langs": "I can chat with you in {langs}. Just write in the language you prefer. How can I help?",
+        "langs_any": "I can chat in {langs}, and in the website chat I can also reply in most other languages: "
+        "just write in yours. How can I help?",
         "clarify": "Happy to help! Could you tell me a little more about what you're looking for?",
         "clarify_topics": "Happy to help! I can answer questions about {topics}. What would you like to know?",
         "guardrail": "I'm here to help with questions about our business, so I can't do that. What would you like "
@@ -109,6 +112,9 @@ TEXT = {
         "handoff_partial": "Le pasé su mensaje a nuestro equipo para que confirme lo demás.",
         "handoff_more": "Entendido, lo agregué para el equipo. Verán toda la conversación.",
         "complaint": "Lo siento mucho. Ya se lo pasé a nuestro equipo para que una persona lo revise y lo resuelva.",
+        "langs": "Puedo conversar en {langs}. Escriba en el idioma que prefiera. ¿En qué puedo ayudarle?",
+        "langs_any": "Puedo conversar en {langs}, y en el chat del sitio web también puedo responder en la "
+        "mayoría de los idiomas: escriba en el suyo. ¿En qué puedo ayudarle?",
         "clarify": "¡Con gusto le ayudo! ¿Me puede contar un poco más sobre lo que busca?",
         "clarify_topics": "¡Con gusto le ayudo! Puedo responder preguntas sobre {topics}. ¿Qué le gustaría saber?",
         "guardrail": "Estoy aquí para ayudar con preguntas sobre nuestro negocio, así que no puedo hacer eso. "
