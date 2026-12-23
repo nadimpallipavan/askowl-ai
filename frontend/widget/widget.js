@@ -89,7 +89,7 @@
     '.brand{display:flex;align-items:center;justify-content:center;gap:5px;font-size:11.5px;color:#6b6b76;padding:3px 0 9px;background:#fff;text-decoration:none}.brand b{color:#1b1b1f;font-weight:650}.brand svg{flex:none}.brand:hover b{text-decoration:underline}.brand[hidden]{display:none}' +
     // Phones: the chat fills the screen like an app (no page peeking out), big enough to type without zooming
     '@media (max-width:480px){.panel{position:fixed;left:0;right:0;top:0;bottom:0;width:100%;max-width:none;height:100%;max-height:none;border-radius:0}' +
-    '.head{padding-top:max(14px,env(safe-area-inset-top))}.bookbtn,.langbtn{white-space:nowrap}.bookbtn{padding:6px 10px}' +
+    '.head{padding-top:max(14px,env(safe-area-inset-top))}.bookbtn,.langbtn{white-space:nowrap}.lnk{color:inherit;text-decoration:underline;font-weight:600;word-break:break-all}.bookbtn{padding:6px 10px}' +
     '.title{font-size:16px}input,textarea,select{font-size:16px!important}.brand{padding-bottom:max(9px,env(safe-area-inset-bottom))}' +
     '.btn.away{display:none}}' +
     '.cform{align-self:stretch;background:#fff;border:1px solid #e6e6ea;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;border-top:1px solid #e6e6ea}' +
@@ -162,10 +162,27 @@
     if (who === "me") d.style.background = color;
     d.dir = "auto";  // Arabic, Hebrew… read right to left
     if (name) { var n = document.createElement("span"); n.className = "who"; n.textContent = name; d.appendChild(n); }
-    d.appendChild(document.createTextNode(text));
+    if (who === "me") d.appendChild(document.createTextNode(text));
+    else linkify(d, text);
     msgs.appendChild(d);
     msgs.scrollTop = msgs.scrollHeight;
     return d;
+  }
+
+  // Web addresses in replies become links (built as elements, never as HTML, and only http/https).
+  function linkify(d, text) {
+    var re = /https?:\/\/[^\s<>"']+/g, last = 0, m;
+    text = String(text == null ? "" : text);
+    while ((m = re.exec(text))) {
+      var url = m[0].replace(/[.,;:!?)\]]+$/, "");
+      if (m.index > last) d.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "lnk";
+      a.textContent = url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+      d.appendChild(a);
+      last = m.index + url.length;
+    }
+    if (last < text.length) d.appendChild(document.createTextNode(text.slice(last)));
   }
 
   // ---------- live chat: one conversation per visitor, kept while they browse the site ----------
@@ -538,7 +555,8 @@
         if (res.ok && res.j.lang && res.j.lang !== lang) setLang(res.j.lang, false);  // they wrote in the other language
         if (res.ok && res.j.human) { if (typing) typing.remove(); return; }  // a person from the team will reply
         if (!typing) typing = add("…", "bot");
-        typing.textContent = res.ok ? res.j.answer : (res.j.detail || T("wrong"));
+        typing.textContent = "";
+        linkify(typing, res.ok ? res.j.answer : (res.j.detail || T("wrong")));
         if (res.ok && res.j.booking) { startBooking(); return; }
         if (res.ok && res.j.handoff) {
           var coming = !!res.j.routed_person;  // a named person was given the chat

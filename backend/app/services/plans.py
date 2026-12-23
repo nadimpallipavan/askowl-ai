@@ -42,7 +42,7 @@ PLANS: dict[str, dict] = {
         "features": set(),
         "blurb": "For a single location getting started.",
         "points": [
-            "Website chat, unlimited conversations",
+            "Website chat with your logo and colours, unlimited conversations",
             "A local phone number, included",
             "100 phone minutes a month",
             "3,000 natural AI replies a month",
@@ -69,8 +69,7 @@ PLANS: dict[str, dict] = {
             "500 phone minutes a month",
             "15,000 natural AI replies a month",
             "Slack, Zapier and webhook connections",
-            "Developer API",
-            "Your logo and colours on the chat",
+            "Developer API and tools the AI can use (MCP)",
             "Import up to 50 website pages",
             "Unlimited team members",
         ],

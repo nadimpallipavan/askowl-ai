@@ -749,6 +749,17 @@ def _offline(hits: list[Hit], question: str, mode: str) -> str:
     return _extractive(hits[0].text, question=question)
 
 
+# Someone who wants to become a customer: "i want to take u service", "how can I buy", "sign me up"
+_WANTS_TO_BUY = re.compile(
+    r"\b(want|wanna|would like|like|ready|interested|looking)\b.{0,25}\b(take|use|buy|get|try|start|subscribe|purchase|"
+    r"sign ?up|join|order|have)\b.{0,20}\b(your|ur|u|you|the|this)\b.{0,12}\b(service|services|product|plan|app|tool|"
+    r"askowl|software|platform|bot|chatbot)\b"
+    r"|\bsign me up\b|\bhow (can|do) i (buy|subscribe|purchase|join|sign ?up|start|get started)\b"
+    r"|\bi'?m interested\b|\binterested in (your|ur|this|askowl)\b",
+    re.I,
+)
+
+
 _VAGUE = re.compile(
     r"^\W*(help|help me|question|questions|a question|i have a question|quick question|info|information|"
     r"info please|need info|need some info|need information|details|more info|options|something|anything|"
@@ -769,7 +780,7 @@ def _topics(index: "OrgIndex", limit: int = 4) -> list[str]:
     seen: dict[str, None] = {}
     for _cid, _src, heading, _text in index.items:
         part = re.sub(r"\s*\(part \d+\)$", "", heading.split(" > ")[-1]).strip()
-        if " > " not in heading or not part or len(part.split()) > 5 or part.endswith("?"):
+        if " > " not in heading or not part or len(part.split()) > 5 or part.endswith("?") or part.startswith("I "):
             continue
         seen.setdefault(part[:1].upper() + part[1:], None)
         if len(seen) >= limit:
@@ -829,7 +840,12 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
     index = get_index(db, org)
     if not index.items:
         return Answer(question, i18n.t("en", "empty"), 0.0, True, mode="keyword")
+    bare = smalltalk.strip_greeting(question) or question
+    if _VAGUE.match(bare) and not _asked_already(history):  # "help", "a question": ask before searching
+        return Answer(said, _clarify(index), 1.0, False, mode="clarify")
     search = standalone(question, history)
+    if _WANTS_TO_BUY.search(search):  # "I want to take your service": search for how to sign up / get started
+        search = f"{search} sign up get started use for my business"
     hits, confident, mode = _find(index, search)
     if not confident and search != question:  # the rewrite didn't land: try the caller's own words too
         again = _find(index, question)

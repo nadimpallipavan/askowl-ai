@@ -3,6 +3,12 @@
 ## What is AskOwl?
 AskOwl is an AI receptionist for your business. It answers your website chat and your phone calls day and night, using your own information: your website pages, FAQs, price lists and policies. When it isn't sure, it doesn't guess. It passes the customer to your team with their details, so no customer is left without an answer. You can start a free 14-day trial at {signup_url}, no card needed.
 
+## Will AskOwl work for my business?
+Yes, if your customers ask questions before they buy or book. AskOwl learns your business from your own website and documents, so it works the same way for a dental office (insurance, cleaning prices, emergency visits), a salon (services, prices, booking), a restaurant or bakery (hours, menu, custom orders), a gym (memberships, classes), a repair shop, a law or accounting office, a property manager or an online store. The best way to see it is to try it with your own website: start the free 14-day trial at {signup_url}, no card needed, and it's answering your questions in about 15 minutes.
+
+## Can I talk to someone or book a demo?
+Yes. Press Book a time at the top of this chat to book a 30-minute consultation with our team, or leave your email here and we'll get back to you.
+
 ## Who is AskOwl for?
 Any business that gets the same questions again and again: dental offices and clinics, salons and spas, gyms, restaurants and bakeries, repair shops, property managers, law and accounting offices, internet and TV providers, local services and online stores. If customers ask about hours, prices, bookings, services or policies, AskOwl can answer them.
 
@@ -15,11 +21,20 @@ AskOwl reads the website pages and documents you add. When a customer asks somet
 ## What happens when AskOwl doesn't know the answer?
 It never guesses. If the question is about your business but your information doesn't cover it, AskOwl tells the customer it's checking with your team and passes it on, with their email or phone. If the question has nothing to do with your business (like car parts at a dental office), it says so kindly and tells them what it can help with. If the message is unclear, like "help", it asks what they need instead of passing it on.
 
-## Does AskOwl get smarter over time?
+## Does AskOwl learn and get smarter over time?
 Yes. When your team answers a question AskOwl passed on, that answer appears in your Knowledge base under "Teach AskOwl what your team answered". Check it and click Teach AskOwl, and from then on it answers that question itself for every customer. Insights also lists the questions customers asked that your information doesn't cover yet, so you can fill the gaps.
 
 ## How long does setup take?
 About 15 minutes. Sign up, type your website address so AskOwl reads your pages, ask a few test questions in Try it, then paste one line of code into your website. The Start here page in your dashboard walks you through each step, with buttons that take you straight there.
+
+## I want to use AskOwl for my business. What do I do?
+Great! Here's how to start, it takes about 15 minutes and the first 14 days are free with no card:
+1. Click Start free trial at {signup_url} and sign up with your work email or Google.
+2. Confirm your email with the link we send you.
+3. In your dashboard, open Start here and type your website address: AskOwl reads your pages for you.
+4. Ask a few test questions in Try it, by typing or with a free test call.
+5. Copy your one line of chat code and paste it into your website. Your chat is live.
+Choose a plan any time during the trial: Starter $19, Growth $49 or Pro $99 a month. If you'd like help, leave your email here and our team will set it up with you.
 
 ## How do I sign up and get started?
 Click Start free trial at {signup_url}. Sign up with your work email or Google, confirm your email, then follow the Start here page in your dashboard: import your website, check the answers, and add the chat to your site. No card is needed for the trial.
@@ -30,29 +45,32 @@ Open Start here or Website & phone in your dashboard and copy your chat code. It
 ## Will the chat look like my brand?
 Yes. Customers see your business name, your logo and your colour. Click Match my website and AskOwl reads your homepage and picks your brand colour and logo for you. A small "Powered by AskOwl AI" line shows at the bottom of the chat on every plan.
 
+## What files can I upload?
+PDF, Word (.docx), text, Markdown, HTML and CSV files, up to 15 MB each. Scanned pages and photos can't be read, so use files with real text. Most businesses just import their website and upload a price list or policy.
+
 ## Do I need to upload documents?
 Not if your website already has the answers. Type your website address and AskOwl reads your public pages for you, leaving out menus and footers. Upload files only for what isn't on your site, like a price list or a policy: PDF, Word, text, Markdown, HTML or CSV, up to 15 MB each. Every upload gets tips that help AskOwl answer better, and you can download a starter template.
 
 ## Can AskOwl answer my phone calls?
-Yes. AskOwl can answer your business phone line. Callers talk to it like a person and hear the answer in a natural voice. It can transfer the call to your team or take a message, asks your own questions before a handoff, and blocks spam and robocalls. Choose an American, British, Indian or Australian voice, female or male. Every call has a transcript and a short summary. You can try it yourself with a free test call in your browser from the Try it page, with no phone company needed.
+Yes. AskOwl can answer your business phone line. Callers talk to it like a person and hear the answer in a natural voice. It can transfer the call to your team, or take the caller's details so your team can call back, asks your own questions before a handoff, and blocks spam and robocalls. Choose an American, British, Indian or Australian voice, female or male. Every call has a transcript and a short summary. You can try it yourself with a free test call in your browser from the Try it page, with no phone company needed.
 
 ## Can customers book appointments?
-Yes. Customers can book in the chat: AskOwl shows your free times and never double-books. They get a confirmation email with a Change or cancel button, and a reminder the day before, which cuts no-shows.
+Yes. Customers can book in the chat: AskOwl shows your free times and never double-books. They get a confirmation email with a Change or cancel button, and a reminder the day before, which cuts no-shows. New bookings also show up in your own Google, Apple or Outlook calendar through a calendar link.
 
 ## Can callers book appointments on the phone?
-Not by voice yet. On calls, AskOwl answers questions and transfers the caller to your team or takes a message. Booking happens in the website chat, where customers pick a free time themselves.
+Not by voice yet. On calls, AskOwl answers questions and transfers the caller to your team, or takes their details so your team can call back. Booking happens in the website chat, where customers pick a free time themselves.
 
 ## How many phone minutes and AI replies does each plan include?
 Starter includes 100 phone minutes and 3,000 AI replies a month. Growth includes 500 phone minutes and 15,000 AI replies a month. Pro includes 1,200 phone minutes and 50,000 AI replies a month. The free trial includes 30 phone minutes and 300 AI replies.
 
 ## Which languages does AskOwl speak?
-English and Spanish on every plan. On the phone, callers can press 2 or say "español". In chat it switches automatically when a visitor writes in Spanish. You can also turn on answers in the customer's own language, for 25+ languages including French, Arabic, Hindi, Chinese and Japanese, from your English information.
+English and Spanish on every plan. On the phone, callers can press 2 or say "español". In chat it switches automatically when a visitor writes in Spanish. In the website chat you can also turn on answers in the customer's own language, including French, Arabic, Hindi, Chinese, Japanese and many more, from your English information.
 
-## What does AskOwl cost?
-There are three plans: Starter at $19 a month, Growth at $49 a month and Pro at $99 a month. Paying yearly gives you 12 months for the price of 10. Every plan starts with a 14-day free trial, and you can cancel any time.
+## How much does AskOwl cost per month?
+There are three plans: Starter at $19 a month, Growth at $49 a month and Pro at $99 a month. Paying yearly gives you 12 months for the price of 10, a yearly discount of about 17%. Every plan starts with a 14-day free trial, and you can cancel any time.
 
 ## Starter plan
-The Starter plan costs $19 a month, or $190 a year. It includes the website chat with your logo and colour, a local phone number, 100 phone minutes a month, 3,000 AI replies a month, online booking with reminders, English and Spanish, spam call protection, office hours, website import up to 25 pages, and 3 team members.
+The Starter plan costs $19 a month, or $190 a year. It includes unlimited website chat with your logo and colours, a local phone number, 100 phone minutes a month, 3,000 AI replies a month, online booking with reminders, English and Spanish, spam call protection, office hours, website import up to 25 pages, and 3 team members.
 
 ## Growth plan
 The Growth plan costs $49 a month, or $490 a year, and is the most popular. It includes everything in Starter, plus 500 phone minutes a month, 15,000 AI replies a month, website import up to 50 pages, unlimited team members, Slack, Zapier and webhook connections, tools the AI can use (MCP) and the developer API.
@@ -61,13 +79,16 @@ The Growth plan costs $49 a month, or $490 a year, and is the most popular. It i
 The Pro plan costs $99 a month, or $990 a year. It includes everything in Growth, plus 1,200 phone minutes a month, 50,000 AI replies a month, up to 3 local phone numbers, invoice checks against your contracts, a research assistant, and setup help from a real person.
 
 ## Which plan should I choose?
-Starter suits a small business that mainly wants website chat and bookings. Growth suits most businesses: more phone minutes, unlimited team members, and connections to Slack, Zapier and your own systems. Pro suits busier businesses that take many calls or need several phone numbers. You can start the free trial and pick a plan later, and change plans any time.
+Starter ($19) suits a small business with a few staff, like a salon, clinic or shop with up to 3 people, that mainly wants website chat and bookings. Growth ($49) suits most busy businesses: 500 phone minutes, 15,000 AI replies, unlimited team members, and connections to Slack, Zapier and your own systems. Pro ($99) suits businesses that get many calls a day or have several locations: 1,200 phone minutes, 50,000 AI replies and up to 3 phone numbers. Start the free trial and pick a plan later; you can change plans any time.
 
 ## What happens when I use up my AI replies?
 AskOwl keeps answering. After the monthly AI replies, answers come straight from your information word for word instead of being written by the AI, until the next month or until you upgrade.
 
-## Is there a free trial?
-Yes. Every new business gets a 14-day free trial with the Growth features, 300 AI replies, 30 phone minutes and one team member besides the owner. No card is needed. If you don't choose a plan when it ends, the assistant pauses until you do, and everything you set up is kept.
+## Is there a free trial? Do I need a credit card?
+Yes. Every new business gets a 14-day free trial with the Growth features, 300 AI replies, 30 phone minutes and one team member besides the owner. No credit card is needed to start: just sign up with your email at {signup_url}.
+
+## What happens when the free trial ends?
+You choose a plan in Billing: Starter $19, Growth $49 or Pro $99 a month. If you don't choose one, the assistant pauses (your chat tells visitors the business will be back soon), and everything you set up is kept, so it starts answering again the moment you pick a plan. You're never charged without choosing a plan.
 
 ## Is there a contract? Can I cancel?
 No contract. Cancel any time in Billing with Manage billing, and your plan keeps working until the end of the period you paid for.
@@ -98,6 +119,9 @@ Yes. Under Connections you can connect WhatsApp, Facebook Messenger and Instagra
 
 ## Can AskOwl connect to my own systems?
 Yes. AskOwl can look up orders or accounts in your own system ("Where's my order?"), send handoffs and bookings to Slack, Zapier or Make, and use tools in your systems through MCP, the standard way to give an AI tools, like checking stock or an order's status. You choose exactly which tools it may use. Developers can also use the AskOwl API to put AskOwl's answers inside their own app, with conversations that remember follow-up questions.
+
+## Does AskOwl work with my CRM or other software?
+Yes. AskOwl can send every handoff and booking to your other tools as it happens: Slack, Zapier, Make or any webhook, which connects it to HubSpot, Salesforce, Google Sheets, email and thousands of other apps. Developers can also use the AskOwl API, and AskOwl can use tools in your own systems through MCP. These connections are on the Growth and Pro plans and in the free trial.
 
 ## What is the difference between the chat code and the developer API?
 The chat code is the finished chat bubble: paste one line into your website and it works, no programmer needed. The developer API is for businesses with developers who want AskOwl's answers inside their own app, help centre or systems, in their own design. Both use the same knowledge and safety checks. The API is on the Growth and Pro plans.
