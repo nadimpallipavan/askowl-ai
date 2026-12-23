@@ -147,5 +147,11 @@ Click Log in at the top of the AskOwl website, then use your email and password,
 ## I forgot my password
 On the log in page, click Forgot password? and enter your email. We'll send you a link to choose a new password.
 
-## How do I contact the AskOwl team?
-Ask anything here, or leave your email and our team will get back to you. You can also email {contact_email}.
+## How do I contact the AskOwl team? What is your phone number?
+AskOwl doesn't have a support phone line yet. Ask anything here in the chat, leave your email and our team will get back to you, or press Book a time at the top of this chat to book a 30-minute consultation with our team. You can also email {contact_email}.
+
+## Where is AskOwl located?
+AskOwl is an online service, so there's no office to visit: everything is set up from your dashboard, from anywhere. To talk to our team, leave your email here or press Book a time.
+
+## Is AskOwl better than ChatGPT?
+They do different jobs. ChatGPT is a general assistant that answers anything from what it learned on the internet. AskOwl is a receptionist for your business: it answers your customers only from your own website and documents, checks every price and number, never makes up your policies, passes anything it can't answer to your team with the customer's details, books appointments and answers your phone calls. It runs on Anthropic's Claude AI.

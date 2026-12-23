@@ -18,14 +18,18 @@ _ES = frozenset(
     "nosotros mi mis tú te ti tu tus ellas nosotras vosotros os mío mía tuyo suyo nuestro cuánto cuanto "
     "cuánta cuesta cuestan cómo cuándo dónde puedo puede pueden tienen tiene tengo quiero necesito están "
     "están son hola gracias buenos buenas días dias horario abierto abiertos precio precios cita sábado "
-    "sabado domingo lunes martes miércoles jueves viernes ustedes usted aceptan hacen hago".split()
+    "sabado domingo lunes martes miércoles jueves viernes ustedes usted aceptan hacen hago encanta gusta "
+    "servicio ayuda chiste poema hoy mañana".split()
 )
 _EN = frozenset(
     "the of and to in is it you that was for on are with as at be this have from or by not but what all "
     "were we when your can said there use an each which she do how their if will up other about out many "
     "then them these so some her would make like him into has look two more go see no way could my than "
     "been who its now find long down did get come made may part much does don't i'm hi hello thanks please "
-    "cost price open hours do you have accept book appointment".split()
+    "cost price open hours do you have accept book appointment i me a tell write teach give show help know "
+    "want need think say explain joke poem story funny something anything please thank thanks yes yeah okay "
+    "where why which should would could today tomorrow time day work business service plan free trial "
+    "much many just really very good great best better than our us they he his".split()
 )
 # Spanish words that say nothing about the topic (left out of keyword matching, like English "the").
 SPANISH_STOP = frozenset(

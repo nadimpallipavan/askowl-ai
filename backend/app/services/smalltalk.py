@@ -64,6 +64,20 @@ _RULES = {
             rf"|(?:you'?re|you are|that'?s|that was) (?:great|awesome|amazing|helpful|so helpful|very helpful|"
             rf"nice|kind|smart|the best|wonderful)){_END}",
         ),
+        (
+            "about_me",
+            rf"^\W*(?:what(?:'?s| is| r| are)? (?:your|ur|u r|you r) "
+            rf"(?:age|colou?r|fav(?:ou?rite)? \w+|gender|sex|birthday|"
+            rf"height|weight|religion|nationality|hobby|hobbies|real name|salary|mood|zodiac"
+            rf"(?: sign)?|star sign|family|wife|husband|girlfriend|boyfriend|pet)"
+            rf"|how old (?:are|r) (?:you|u)|when (?:were|was) (?:you|u) born|where (?:do|r|are) (?:you|u) live"
+            rf"|(?:are|r) (?:you|u) (?:married|single|male|female|a (?:boy|girl|man|woman|guy)"
+            rf"|happy|sad|tired|bored|alive|sentient|conscious|in love|my friend|chatgpt|gpt|claude|gemini|siri|alexa)"
+            rf"|do (?:you|u) (?:have (?:a family|feelings|emotions|friends|a body|kids|a boyfriend|a girlfriend|a life)"
+            rf"|eat|sleep|dream|get tired|love me|like me|feel)|what (?:ai|model|llm|bot) (?:are|r) (?:you|u)"
+            rf"|who (?:made|built|created|programmed|owns) (?:you|u)|(?:can|will) (?:you|u) (?:marry|date) me"
+            rf"|what do (?:you|u) look like|what(?:'?s| is) (?:your|ur) favou?rite colou?r){_END}",
+        ),
         ("nevermind", rf"^\W*(?:nvm|never ?mind|forget it|no worries|doesn'?t matter|it'?s fine|nothing){_END}"),
         ("sorry", rf"^\W*(?:sorry|my bad|oops|apologies|i'?m sorry)(?: about that| for that)?{_END}"),
         ("laugh", r"^\W*(?:lol+|lmao|haha+|hehe+|ha ha|rofl|😂|🤣)+\W*$"),
@@ -118,6 +132,11 @@ _RULES = {
         ("who", r"^\W*¿?\s*(?:qui[eé]n (?:es|eres|habla)|c[oó]mo (?:se llama|te llamas))(?: usted)?\W*$"),
         ("help", r"^\W*¿?\s*(?:qu[eé] (?:puede|puedes) hacer|(?:en )?qu[eé] me (?:puede|puedes) ayudar)\W*$"),
         ("thanks", r"^\W*(?:muchas )?gracias(?: por (?:todo|su ayuda|tu ayuda))?\W*$"),
+        (
+            "about_me",
+            r"^\W*¿?\s*(?:cu[aá]ntos a[ñn]os tienes|cu[aá]l es tu (?:edad|color(?: favorito)?|comida favorita)"
+            r"|d[oó]nde vives|eres (?:hombre|mujer|casad[oa]|solter[oa]|chatgpt)|qui[eé]n te (?:hizo|cre[oó]))\W*$",
+        ),
         ("nevermind", r"^\W*(?:olv[ií]delo|no importa|da igual|nada)\W*$"),
         ("sorry", r"^\W*(?:perd[oó]n|disculpe?|lo siento)\W*$"),
         ("confused", r"^\W*(?:¿?\s*qu[eé]\?+|no entiendo|no comprendo|¿?\s*c[oó]mo\?+)\W*$"),
@@ -153,6 +172,8 @@ REPLIES = {
         "thanks": "You're welcome! Is there anything else I can help you with?",
         "ok": "Great! What else can I help you with?",
         "praise": "Thank you, that's really kind of you to say! If there's anything I can help you with, just ask.",
+        "about_me": "I'm {org}'s AI assistant, so I don't have personal things like that! 😊 I'm here to help with "
+        "anything about {org}. What would you like to know?",
         "nevermind": "No problem! If you need anything, just ask.",
         "sorry": "No worries at all! How can I help?",
         "laugh": "😊 Anything I can help you with?",
@@ -178,6 +199,8 @@ REPLIES = {
         "thanks": "¡De nada! ¿Hay algo más en que pueda ayudarle?",
         "ok": "¡Perfecto! ¿En qué más puedo ayudarle?",
         "praise": "¡Muchas gracias, es muy amable! Si hay algo en que pueda ayudarle, solo pregunte.",
+        "about_me": "Soy el asistente de IA de {org}, así que no tengo cosas personales como esa. 😊 Estoy aquí para "
+        "ayudarle con todo lo relacionado con {org}. ¿Qué le gustaría saber?",
         "nevermind": "¡No hay problema! Si necesita algo, solo pregunte.",
         "sorry": "¡No se preocupe! ¿En qué puedo ayudarle?",
         "laugh": "😊 ¿En qué puedo ayudarle?",

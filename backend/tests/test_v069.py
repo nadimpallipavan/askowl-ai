@@ -186,3 +186,41 @@ def test_yes_after_offering_the_team_passes_it_on(client):
     yes = client.post(f"/api/public/{slug}/ask", json={"question": "yes", "chat_id": a["chat_id"]},
                       headers={"X-Chat-Key": a["chat_key"]}).json()  # fmt: skip
     assert yes["handoff"]
+
+
+def test_personal_questions_to_the_assistant(client):
+    from app.services import smalltalk
+
+    slug = _biz(client)["org"]["slug"]
+    for q in ("what is u r color", "how old r u", "are you married", "are you chatgpt", "do you sleep"):
+        a = _ask(client, slug, q)
+        assert "AI assistant" in a["answer"] and not a["handoff"], q
+    assert smalltalk.kind("are you a robot") == "robot"  # the robot answer still wins
+    for q in ("where are you", "what is your phone number", "what is your address", "where are you based"):
+        assert smalltalk.kind(q) == "", q  # business questions: answered from the documents
+
+
+def test_english_isnt_mistaken_for_spanish():
+    from app.services import language
+
+    for q in ("tell me a joke", "write me a poem", "teach me python", "give me a discount", "me too"):
+        assert language.detect(q) in ("en", None), q
+    for q in ("me encanta", "hola, cuánto cuesta?", "quiero usar su servicio", "cuéntame un chiste"):
+        assert language.detect(q) == "es", q
+
+
+def test_code_words_and_setup_talk_never_reach_customers():
+    from app.services import guard
+
+    assert guard.check_reply("OFFTOPIC:Sorry, I can't check that.")[0] == "Sorry, I can't check that."
+    clean, _ = guard.check_reply("The context doesn't list a phone number. You can email hello@x.com.")
+    assert clean == "You can email hello@x.com."
+    assert guard.check_reply("We open at 8.") == ("We open at 8.", [])
+
+
+def test_date_and_time_questions_use_the_business_clock(client):
+    slug = _biz(client)["org"]["slug"]
+    a = _ask(client, slug, "what day is it today")
+    assert a["answer"].startswith("Today is") and not a["handoff"]
+    assert "It's" in _ask(client, slug, "whats the time")["answer"]
+    assert not rag._DATE_Q.match("what time do you open")  # the business's hours, from its documents

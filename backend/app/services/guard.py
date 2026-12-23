@@ -62,6 +62,15 @@ def leaks_prompt(reply: str) -> bool:
     return bool(_ngrams(reply) & _prompt_grams())
 
 
+# Code words the AI uses with AskOwl, and talk about its own setup, never shown to a customer
+_MARKERS = re.compile(r"^\s*(?:OFFTOPIC|CLARIFY|PARTIAL)\s*:\s*|\s*\b(?:HANDOFF|UNKNOWN)\b[.!]?", re.M)
+_BEHIND_SCENES = re.compile(
+    r"\b(?:the|my|this) (?:context|documents? (?:provided|given)|information (?:provided|given)|instructions|"
+    r"system prompt)\b|\bin the context\b",
+    re.I,
+)
+
+
 def check_reply(reply: str) -> tuple[str, list[str]]:
     """The reply made safe to show, and what was changed ("private", "prompt")."""
     if not reply:
@@ -70,7 +79,14 @@ def check_reply(reply: str) -> tuple[str, list[str]]:
     if leaks_prompt(reply):
         log.warning("Guardrail: a reply repeated the assistant's instructions; replaced")
         return "", ["prompt"]
-    clean, found = privacy.scrub(reply)
+    unmarked = _MARKERS.sub("", reply).strip()
+    inside = [x for x in re.split(r"(?<=[.!?])\s+", unmarked) if not _BEHIND_SCENES.search(x)]
+    if inside and len(inside) < len(re.split(r"(?<=[.!?])\s+", unmarked)):
+        log.warning("Guardrail: a sentence about the assistant's own setup was removed from a reply")
+        unmarked = " ".join(inside)
+    if unmarked != reply.strip():
+        changed.append("markers")
+    clean, found = privacy.scrub(unmarked)
     if found:
         log.warning("Guardrail: private details removed from a reply: %s", privacy.summary(found))
         changed.append("private")

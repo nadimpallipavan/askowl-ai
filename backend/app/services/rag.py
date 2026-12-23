@@ -788,6 +788,30 @@ def _offline(hits: list[Hit], question: str, mode: str) -> str:
 
 
 # "Can you speak Hindi?", "what languages do you speak", "hablas inglés?"
+_DATE_Q = re.compile(
+    r"^\W*(?:(?:what|which) (?:day|date|time|year|month) (?:is it|is today|is it today|is it now|is it there)"
+    r"|what(?:'?s| is) (?:the )?(?:date|time|day)(?: today| now| right now| there)?|what(?:'?s| is) today'?s date"
+    r"|what day is today|today'?s date|is it (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)"
+    r"(?: today)?)(?:\s+(?:please|now|today|there))?\W*$",
+    re.I,
+)
+
+
+def _date_reply(org: Organization, question: str) -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    try:
+        now = datetime.now(ZoneInfo(org.timezone or "America/New_York"))
+    except Exception:  # noqa: BLE001 - an unknown time zone name: UTC
+        now = datetime.now(ZoneInfo("UTC"))
+    day = f"{now:%A}, {now:%B} {now.day}, {now.year}"
+    clock = now.strftime("%I:%M %p").lstrip("0")
+    if re.search(r"\btime\b", question, re.I):
+        return f"It's {clock} on {day} here at {org.name}. Anything I can help you with?"
+    return f"Today is {day}. Anything I can help you with?"
+
+
 _LANGS = (
     r"english|spanish|espa[ñn]ol|ingl[eé]s|french|fran[cç]ais|german|italian|portuguese|chinese|mandarin|"
     r"cantonese|japanese|korean|hindi|urdu|arabic|russian|polish|vietnamese|tagalog|turkish|dutch|greek|"
@@ -909,6 +933,8 @@ def _prepare(db: Session, org: Organization, question: str, history, channel: st
         return Answer(question, _languages_reply(org), 1.0, False, mode="languages")
     if wants_human(question):
         return Answer(question, i18n.t("en", "human"), 1.0, True)
+    if _DATE_Q.match(question):  # "what day is it?", "what time is it?": the business's own clock
+        return Answer(question, _date_reply(org, question), 1.0, False, mode="clock")
     index = get_index(db, org)
     if not index.items:
         return Answer(question, i18n.t("en", "empty"), 0.0, True, mode="keyword")
@@ -1035,7 +1061,12 @@ def _answer(
     score = d.hits[0].score
     written = _write(org, d.context, d.search, channel, history)
     if written == "UNKNOWN":
-        chat = _converse(org, d.context, d.search, channel, history)  # an everyday question, or partial facts
+        index = get_index(db, org)
+        chat = _converse(org, d.context, d.search, channel, history, about=_about(org, index))  # everyday / partial
+        if chat and chat.startswith("OFFTOPIC:"):  # not something this business does: say so kindly
+            return Answer(question, chat.removeprefix("OFFTOPIC:"), score, False, mode="offtopic")
+        if chat and chat.startswith("CLARIFY:"):
+            return Answer(question, chat.removeprefix("CLARIFY:"), score, False, mode="clarify")
         if chat and chat.startswith("PARTIAL:"):
             text = chat.removeprefix("PARTIAL:")
             return Answer(question, f"{text} {i18n.t('en', 'handoff_partial')}", score, True, d.sources, d.context,
