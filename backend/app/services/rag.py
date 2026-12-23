@@ -49,6 +49,8 @@ _HUMAN_PATTERNS = re.compile(
     r"|\b(speak|talk|chat|connect|transfer|put|pass|get|send)( me)?"
     r"( (to|with|through to|over to|in touch with|through))? " + _PEOPLE + r"\b"
     r"|\bis (there|anyone|somebody|someone) (a |any )?(person|human|real person|one) (there|available|around)\b"
+    # "can you call me", "please call me back", "give me a call", "can someone ring me"
+    r"|\b(call|ring|phone) me( back)?\b|\bgive me a (call|ring)\b|\b(can|could) (someone|somebody|anyone) call\b"
     r"|\b(angry|furious|ridiculous|unacceptable|lawyer|sue)\b"
     # Spanish: "una persona", "un agente", "hablar con alguien", "gerente", "abogado", "demandar"
     r"|\b(una persona|persona real|un agente|representante|operador(a)?|hablar con (alguien|una persona|el equipo)"
@@ -885,13 +887,19 @@ class _Draft:
 
 def _prepare(db: Session, org: Organization, question: str, history, channel: str = "chat") -> "Answer | _Draft":
     """Everything before writing (English): small talk, office hours, asks for a person, search, checker."""
+    last = next((t for role, t in reversed(history or []) if role == "assistant"), "")
+    offered = any(smalltalk.REPLIES[lg]["wrong"] in last for lg in ("en", "es"))
+    yes = r"\W*(yes|yeah|yep|sure|ok(ay)?|please( do)?|yes please|do it|s[ií]|claro|por favor)\W*"
+    if offered and re.fullmatch(yes, question, re.I):
+        return Answer(question, i18n.t("en", "human"), 1.0, True)  # "yes" to "I can pass it to our team"
     chat = smalltalk.reply(org, question, "en")
     if chat:  # "How are you?", "Who am I speaking with?": answered like a receptionist, nothing to look up
         return Answer(question, chat, 1.0, False, mode="smalltalk")
     if re.fullmatch(r"\W*(yes|yeah|yep|no|nope|nah|s[ií]|no gracias)\W*", question, re.I) and (
         not history or not llm.is_enabled()
     ):  # a bare yes/no with nothing to answer: never searched (it would match any "Yes, we ..." sentence)
-        return Answer(question, smalltalk.REPLIES["en"]["ok"], 1.0, False, mode="smalltalk")
+        no = re.fullmatch(r"\W*(no|nope|nah|no gracias)\W*", question, re.I)
+        return Answer(question, smalltalk.REPLIES["en"]["no" if no else "ok"], 1.0, False, mode="smalltalk")
     said, question = question, smalltalk.strip_greeting(question) or question  # "Hi, how much is HBO?"
     if org.office_hours_enabled and office.asks_if_open(question):  # live answer from the office hours
         return Answer(question, office.open_answer(org, "en"), 1.0, False, mode="hours")

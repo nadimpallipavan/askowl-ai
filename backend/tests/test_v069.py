@@ -148,3 +148,41 @@ def test_written_answers_are_polished(monkeypatch):
     monkeypatch.setattr(llm, "generate", lambda *a, **k: "Great question! A cleaning is $120.")
     monkeypatch.setattr(rag, "_prompt", lambda *a, **k: ("s", "u", 300))
     assert rag._write(None, "A cleaning is $120.", "how much is a cleaning", "chat", []) == "A cleaning is $120."
+
+
+# ---------------- Everyday messages that aren't questions
+def test_everyday_messages_get_natural_replies(client):
+    slug = _biz(client)["org"]["slug"]
+    cases = {"u r service is good": "kind of you", "nvm": "No problem", "no": "No problem", "lol": "😊",
+             "what?": "wasn't clear", "that's wrong": "Sorry about that", "great job": "kind of you"}  # fmt: skip
+    for msg, want in cases.items():
+        a = _ask(client, slug, msg)
+        assert want in a["answer"] and not a["handoff"], msg
+    assert _ask(client, slug, "can you call me")["handoff"]  # a callback request goes to the team
+
+
+def test_while_waiting_for_the_team(client):
+    b = _biz(client)
+    h, slug = b["headers"], b["org"]["slug"]
+    a = _ask(client, slug, "can I talk to a person")
+    cid, key = a["chat_id"], {"X-Chat-Key": a["chat_key"]}
+    first_form = bool(a.get("contact_key"))
+    w = client.post(f"/api/public/{slug}/ask", json={"question": "when will they reply?", "chat_id": cid},
+                    headers=key).json()  # fmt: skip
+    assert "with our team" in w["answer"] and not w.get("contact_key")
+    again = client.post(f"/api/public/{slug}/ask", json={"question": "is there a student discount?", "chat_id": cid},
+                        headers=key).json()  # fmt: skip
+    assert first_form and not again.get("contact_key")  # the email form shows once per conversation
+    e = client.post(f"/api/public/{slug}/ask", json={"question": "my email is sam@example.com", "chat_id": cid},
+                    headers=key).json()  # fmt: skip
+    assert "sam@example.com" in e["answer"]
+    t = client.get(f"/api/tickets/{a['ticket_id']}", headers=h).json()
+    assert t["contact"] == "sam@example.com"
+
+
+def test_yes_after_offering_the_team_passes_it_on(client):
+    slug = _biz(client)["org"]["slug"]
+    a = _ask(client, slug, "that's wrong")
+    yes = client.post(f"/api/public/{slug}/ask", json={"question": "yes", "chat_id": a["chat_id"]},
+                      headers={"X-Chat-Key": a["chat_key"]}).json()  # fmt: skip
+    assert yes["handoff"]

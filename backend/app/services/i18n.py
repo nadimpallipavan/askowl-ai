@@ -21,12 +21,15 @@ TEXT = {
         "langs_any": "I can chat in {langs}, and in the website chat I can also reply in most other languages: "
         "just write in yours. How can I help?",
         "clarify": "Happy to help! Could you tell me a little more about what you're looking for?",
+        "waiting": "Your message is with our team, and they'll reply here or by email as soon as they can. "
+        "In the meantime, I'm happy to answer anything else.",
+        "contact_saved": "Thanks! Our team will get back to you at {contact}.",
         "clarify_topics": "Happy to help! I can answer questions about {topics}. What would you like to know?",
         "guardrail": "I'm here to help with questions about our business, so I can't do that. What would you like "
         "to know?",
         "private_removed": "For your safety I removed the card or ID number from your message, so it isn't stored. "
         "Please don't share it in chat; our team will never ask for it here.",
-        "human": "Of course. I'll let our team know you'd like to talk to a person.",
+        "human": "I'll let our team know you'd like to talk to a person.",
         "routed": "{name} from our team will be with you in a moment.",
         "file_received": "Thanks, I've got your file. I can't open files myself, so I've passed it to our team.",
         "action_ask": "Sure, I can check that for you. What's your {label}?",
@@ -116,6 +119,9 @@ TEXT = {
         "langs_any": "Puedo conversar en {langs}, y en el chat del sitio web también puedo responder en la "
         "mayoría de los idiomas: escriba en el suyo. ¿En qué puedo ayudarle?",
         "clarify": "¡Con gusto le ayudo! ¿Me puede contar un poco más sobre lo que busca?",
+        "waiting": "Su mensaje ya está con nuestro equipo y le responderán aquí o por correo lo antes posible. "
+        "Mientras tanto, con gusto respondo cualquier otra pregunta.",
+        "contact_saved": "¡Gracias! Nuestro equipo le contactará en {contact}.",
         "clarify_topics": "¡Con gusto le ayudo! Puedo responder preguntas sobre {topics}. ¿Qué le gustaría saber?",
         "guardrail": "Estoy aquí para ayudar con preguntas sobre nuestro negocio, así que no puedo hacer eso. "
         "¿Qué le gustaría saber?",

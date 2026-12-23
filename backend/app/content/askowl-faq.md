@@ -21,6 +21,9 @@ AskOwl reads the website pages and documents you add. When a customer asks somet
 ## What happens when AskOwl doesn't know the answer?
 It never guesses. If the question is about your business but your information doesn't cover it, AskOwl tells the customer it's checking with your team and passes it on, with their email or phone. If the question has nothing to do with your business (like car parts at a dental office), it says so kindly and tells them what it can help with. If the message is unclear, like "help", it asks what they need instead of passing it on.
 
+## What if AskOwl gives a wrong answer?
+AskOwl is built to avoid wrong answers: it answers only from your own information, checks every price and number against it before saying it, and checks every reply before the customer reads it. If your information doesn't cover a question, it passes it to your team instead of guessing. If an answer ever needs fixing, update the document or teach AskOwl the right answer in your Knowledge base, and it uses the new answer straight away.
+
 ## Does AskOwl learn and get smarter over time?
 Yes. When your team answers a question AskOwl passed on, that answer appears in your Knowledge base under "Teach AskOwl what your team answered". Check it and click Teach AskOwl, and from then on it answers that question itself for every customer. Insights also lists the questions customers asked that your information doesn't cover yet, so you can fill the gaps.
 

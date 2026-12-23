@@ -4,6 +4,8 @@
 The caller has already found or started the chat and saved the customer's message.
 """
 
+import re
+
 from sqlalchemy.orm import Session
 
 from app.db.models import Chat, Organization
@@ -35,6 +37,12 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
     answer (None while a person is in the chat), handoff, human, booking, ticket_id, message_id, routing…"""
     if chat.status == "human":  # someone from the team is in the chat: AskOwl stays quiet
         return {"answer": None, "handoff": False, "human": True}
+
+    if chat.status == "waiting":  # the team already has this conversation
+        waiting = _while_waiting(db, org, chat, text, lang)
+        if waiting is not None:
+            m = chats.add(db, chat, "ai", waiting)
+            return {"answer": waiting, "handoff": False, "message_id": m.id}
 
     if rag.complaint(text) and chat.pending_action_id:  # an unhappy customer: no more "what's your order number?"
         chat.pending_action_id = None
@@ -93,6 +101,61 @@ def respond(db: Session, org: Organization, chat: Chat, text: str, lang: str, bo
     if answer.handoff and office.is_closed(org):
         back = office.team_back(org, lang if lang in ("en", "es") else "en")
         out["after_hours"] = i18n.say(lang, back) if lang not in ("en", "es") else back
-    if answer.handoff:
+    if answer.handoff and not _asked_for_contact(db, chat, ticket.id):
         out["contact_key"] = tickets.contact_key(ticket.id)  # lets this visitor leave an email or phone
     return out
+
+
+def _asked_for_contact(db: Session, chat: Chat, current_ticket: int) -> bool:
+    """The visitor already left their details, or was already shown the form in this chat: don't show it again."""
+    if chat.visitor_contact:
+        return True
+    from sqlalchemy import func, select
+
+    from app.db.models import Ticket
+
+    earlier = db.scalar(select(func.count(Ticket.id)).where(Ticket.chat_id == chat.id, Ticket.id != current_ticket,
+                                                           Ticket.status != "ai_resolved"))  # fmt: skip
+    return bool(earlier)
+
+
+_EMAIL_IN = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_PHONE_IN = re.compile(r"(?<![\w])\+?\d[\d\s().-]{6,18}\d(?![\w])")
+_WAITING = re.compile(
+    r"\b(when will (they|someone|you|anyone|the team|somebody) (reply|respond|answer|get back|call|contact|be here)"
+    r"|how long (will|until|do i|does it|is the wait|till)|still waiting|any (update|news)|hurry( up)?"
+    r"|is (anyone|someone|somebody) (coming|there|going to reply)|i'?m waiting|waiting for (a|an|the|someone|your)"
+    r"|cu[aá]ndo (me )?(responden|contestan|llaman)|sigo esperando)\b",
+    re.I,
+)
+
+
+def _while_waiting(db: Session, org: Organization, chat: Chat, text: str, lang: str) -> str | None:
+    """While the team has the conversation: an email or phone number typed in the chat is saved as the
+    customer's contact details, and "when will they reply?" gets a straight answer instead of a search."""
+    email = _EMAIL_IN.search(text)
+    phone = None if email else _PHONE_IN.search(text)
+    contact = (email or phone).group(0).strip() if (email or phone) else ""
+    if contact:
+        from sqlalchemy import select
+
+        from app.db.models import Ticket
+
+        waiting = db.scalars(select(Ticket).where(Ticket.chat_id == chat.id, Ticket.status == "handoff")).all()
+        saved = False
+        for t in waiting:  # every open question in this conversation gets the contact details
+            try:
+                tickets.add_contact(db, org, t.id, tickets.contact_key(t.id), chat.visitor_name or "", contact, {})
+                saved = True
+            except tickets.TicketError:
+                pass
+        if saved:
+            chat.visitor_contact = contact
+            db.commit()
+            return i18n.say(lang, "contact_saved").format(contact=contact)
+    if _WAITING.search(text):
+        if office.is_closed(org):
+            back = office.team_back(org, lang if lang in ("en", "es") else "en")
+            return i18n.say(lang, "waiting") + " " + (i18n.say(lang, back) if lang not in ("en", "es") else back)
+        return i18n.say(lang, "waiting")
+    return None

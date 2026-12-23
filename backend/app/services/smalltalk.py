@@ -64,6 +64,31 @@ _RULES = {
             rf"|(?:you'?re|you are|that'?s|that was) (?:great|awesome|amazing|helpful|so helpful|very helpful|"
             rf"nice|kind|smart|the best|wonderful)){_END}",
         ),
+        ("nevermind", rf"^\W*(?:nvm|never ?mind|forget it|no worries|doesn'?t matter|it'?s fine|nothing){_END}"),
+        ("sorry", rf"^\W*(?:sorry|my bad|oops|apologies|i'?m sorry)(?: about that| for that)?{_END}"),
+        ("laugh", r"^\W*(?:lol+|lmao|haha+|hehe+|ha ha|rofl|😂|🤣)+\W*$"),
+        ("surprise", r"^\W*(?:wow+|oh+|ohh+|omg|really|seriously|interesting|no way)\W*$"),
+        (
+            "confused",
+            rf"^\W*(?:what\?+|huh\??|i don'?t (?:understand|get it)|i do not understand|what do you mean"
+            rf"|that doesn'?t make sense|confus(?:ed|ing)|can you explain(?: that)?(?: again)?|come again){_END}",
+        ),
+        (
+            "wrong",
+            rf"^\W*(?:that'?s (?:wrong|not right|incorrect|not true|not what i asked)|you'?re wrong|you are wrong"
+            rf"|you (?:didn'?t|did not) answer(?: my question)?|that (?:didn'?t|did not) answer(?: my question)?"
+            rf"|not (?:helpful|what i asked)|wrong answer|i already (?:told|asked) you){_END}",
+        ),
+        (
+            "praise",
+            rf"^\W*(?:(?:your|ur|u r|you r|you'?re|the|this) ?(?:service|services|product|app|chat|chatbot|bot|"
+            rf"assistant|team|website|site|work|help|support|business|shop|place|food|staff)? ?(?:is|are|r|was|were|"
+            rf"looks|seems|sounds)? ?(?:really |very |so |super |pretty )?(?:good|great|amazing|awesome|excellent|"
+            rf"nice|cool|fantastic|brilliant|impressive|helpful|useful|the best|perfect|wonderful|fast|smart)"
+            rf"|(?:i |we )?(?:really )?(?:love|like) (?:it|this|that|you|your \w+|the \w+)"
+            rf"|(?:good|great|nice|amazing|awesome|excellent) (?:job|work|service|stuff|product|bot|app|chat)"
+            rf"|well done|keep it up|impressive|love it|so cool|10/10|five stars|5 stars){_END}",
+        ),
         (
             "ok",
             rf"^\W*(?:ok(?:ay)?|alright|all right|got it|cool|great|perfect|awesome|sounds good|i see"
@@ -93,6 +118,17 @@ _RULES = {
         ("who", r"^\W*¿?\s*(?:qui[eé]n (?:es|eres|habla)|c[oó]mo (?:se llama|te llamas))(?: usted)?\W*$"),
         ("help", r"^\W*¿?\s*(?:qu[eé] (?:puede|puedes) hacer|(?:en )?qu[eé] me (?:puede|puedes) ayudar)\W*$"),
         ("thanks", r"^\W*(?:muchas )?gracias(?: por (?:todo|su ayuda|tu ayuda))?\W*$"),
+        ("nevermind", r"^\W*(?:olv[ií]delo|no importa|da igual|nada)\W*$"),
+        ("sorry", r"^\W*(?:perd[oó]n|disculpe?|lo siento)\W*$"),
+        ("confused", r"^\W*(?:¿?\s*qu[eé]\?+|no entiendo|no comprendo|¿?\s*c[oó]mo\?+)\W*$"),
+        ("wrong", r"^\W*(?:eso (?:est[aá] mal|no es correcto)|no (?:me )?respondi[oó](?: mi pregunta)?)\W*$"),
+        (
+            "praise",
+            r"^\W*(?:(?:su|tu|el|este) (?:servicio|atenci[oó]n|chat|asistente|equipo|trabajo) "
+            r"(?:es |est[aá] )?(?:muy )?(?:bueno|buena|excelente|genial|incre[ií]ble|perfecto)"
+            r"|excelente (?:servicio|trabajo|atenci[oó]n)"
+            r"|buen trabajo|me encanta|me gusta(?: mucho)?)\W*$",
+        ),
         ("ok", r"^\W*(?:perfecto|muy bien|vale|excelente|de acuerdo|entiendo|bueno)\W*$"),
         (
             "bye",
@@ -116,6 +152,15 @@ REPLIES = {
         "know something, I can pass you to our team. What would you like to know?",
         "thanks": "You're welcome! Is there anything else I can help you with?",
         "ok": "Great! What else can I help you with?",
+        "praise": "Thank you, that's really kind of you to say! If there's anything I can help you with, just ask.",
+        "nevermind": "No problem! If you need anything, just ask.",
+        "sorry": "No worries at all! How can I help?",
+        "laugh": "😊 Anything I can help you with?",
+        "surprise": "😊 Anything you'd like to know?",
+        "confused": "Sorry, that wasn't clear. Could you tell me what you'd like to know, in your own words?",
+        "wrong": "Sorry about that. Could you ask it again in other words? If you'd rather, I can pass it to our "
+        "team.",
+        "no": "No problem. If you think of anything, just ask.",
         "here": "Yes, I'm here! How can I help?",
         "bye": "Thanks for chatting with {org}! Have a great day.",
         "emoji": "😊 Anything else I can help you with?",
@@ -132,6 +177,14 @@ REPLIES = {
         "no sé algo, puedo comunicarle con nuestro equipo. ¿Qué le gustaría saber?",
         "thanks": "¡De nada! ¿Hay algo más en que pueda ayudarle?",
         "ok": "¡Perfecto! ¿En qué más puedo ayudarle?",
+        "praise": "¡Muchas gracias, es muy amable! Si hay algo en que pueda ayudarle, solo pregunte.",
+        "nevermind": "¡No hay problema! Si necesita algo, solo pregunte.",
+        "sorry": "¡No se preocupe! ¿En qué puedo ayudarle?",
+        "laugh": "😊 ¿En qué puedo ayudarle?",
+        "surprise": "😊 ¿Hay algo que le gustaría saber?",
+        "confused": "Perdón, no fue claro. ¿Me puede decir con sus palabras qué le gustaría saber?",
+        "wrong": "Perdón. ¿Puede hacer la pregunta de otra forma? Si prefiere, se la paso a nuestro equipo.",
+        "no": "No hay problema. Si se le ocurre algo, solo pregunte.",
         "here": "Sí, aquí estoy. ¿En qué puedo ayudarle?",
         "bye": "¡Gracias por escribir a {org}! Que tenga un buen día.",
         "emoji": "😊 ¿Algo más en que pueda ayudarle?",
